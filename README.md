@@ -172,6 +172,72 @@ console.log(certifiedVoltage.isCompatibleWith(liveVoltage)); // true
 
 ---
 
+### 3. Sign and verify a DCC in Node or a browser
+
+The XML API is part of the core. Import `@vanaheimr/dcc/crypto` when you need
+key generation, import, export or the bundled signature providers. Use a
+secure browser context (HTTPS or localhost) with WebCrypto.
+
+```ts
+import { DCCXmlSignature, DigitalCalibrationCertificate } from '@vanaheimr/dcc';
+import { DCCKey } from '@vanaheimr/dcc/crypto';
+
+async function signAndCheck(xml: string) {
+    const certificate = DigitalCalibrationCertificate.parse(xml);
+    const signingKey = await DCCKey.generateKey('mldsa44-ecdsa-p256-sha256');
+    try {
+        const trustedKey = await DCCKey.importSubjectPublicKeyInfo(
+            signingKey.algorithm, signingKey.exportSubjectPublicKeyInfo()
+        );
+        const signed = await certificate.signToXmlString({ signingKey });
+        const result = await DCCXmlSignature.verify(signed, {
+            trustedKeys: [trustedKey], policy: 'RequireHybrid'
+        });
+        if (!result.allValid) throw Error(result.errors.join(', '));
+        return signed;
+    } finally {
+        signingKey.destroy();
+    }
+}
+```
+
+In a receiving application, obtain trusted keys independently of the XML.
+`verify` fails without a key. Passing `importEmbeddedKey: DCCKey.importSubjectPublicKeyInfo`
+explicitly enables an integrity check using the embedded SPKI. It cannot
+establish the signer's identity. An explicit `trustedKeys` list always takes
+precedence, including an empty list. `fromTrustedCertificate` extracts SPKI
+from an already trusted X.509 certificate and performs no chain checks.
+
+Verify the **original XML string** before parsing or reformatting it. The
+supported profile uses one whole-document reference, exclusive canonicalization
+without comments, and either the enveloped transform or the fixed XPath Filter
+2.0 subtraction of root signatures used by DCC.NET. Schema validation is on by
+default. General XPath, external references, nested signatures and processing
+instructions are unsupported.
+
+- Use `DCCXmlSignature.sign(xml, { signingKey })` to preserve the input XML.
+  To co-sign, set `allowCoSigning: true` on both calls and pass the first
+  signed XML directly to the second call. Verify all signatures afterwards.
+- Use `certificate.signHybridDualToXmlString(classicalKey, pqKey)` for two
+  signatures. `RequireHybrid` accepts a classical plus post-quantum pair or
+  one atomic composite. `RequirePostQuantum` also accepts a single PQ key.
+  The default `RequireAllPresentValid` accepts any nonempty set of valid signatures.
+- `DCCSignatureAlgorithm` lists ECDSA P-256/384/521, Ed25519, Ed448, RSA
+  PKCS#1 v1.5 and PSS, ML-DSA-44/65/87, twelve SLH-DSA variants and all
+  18 [RFC 10073](https://www.rfc-editor.org/rfc/rfc10073.html) composites.
+  The XML binding follows the DCC.NET interoperability profile.
+- Automatic selection uses WebCrypto for RSA and NIST ECDSA, and bundled
+  Noble code for EdDSA and post-quantum signatures. RSA composites also
+  require WebCrypto. Use `DCCKey.fromCryptoKeyPair` for application-held
+  WebCrypto keys, including non-extractable private keys. Custom providers
+  can implement `DCCSigningKey` and `DCCVerificationKey` directly.
+- Exportable keys support raw bytes, SPKI, PKCS#8 and PEM. Use
+  `exportEncryptedPkcs8PrivateKeyPem(password)` and
+  `DCCKey.importFromPem(algorithm, pem, password)` for password-protected
+  private keys (PBES2, PBKDF2-HMAC-SHA256, AES-256-CBC). Protect the
+  integrity of stored key files separately. `destroy()` disables a handle
+  and clears owned buffers on a best-effort basis.
+
 ## Package Architecture
 
 | Module | Responsibility |

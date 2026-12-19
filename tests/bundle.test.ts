@@ -244,6 +244,9 @@ describe.runIf(built)('npm pack --dry-run publishable tarball contents', () => {
         expect(paths).toContain('dist/index.js');
         expect(paths).toContain('dist/index.cjs');
         expect(paths).toContain('dist/index.d.ts');
+        expect(paths).toContain('dist/crypto.js');
+        expect(paths).toContain('dist/crypto.cjs');
+        expect(paths).toContain('dist/crypto.d.ts');
         expect(paths).toContain('schemas/v3.4.0/dcc.xsd');
         expect(paths).toContain('schemas/v3.4.0/SI_Format.xsd');
         expect(paths).toContain('schemas/v3.4.0/xmldsig-core-schema.xsd');

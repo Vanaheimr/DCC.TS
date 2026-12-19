@@ -1,17 +1,21 @@
-import { defineConfig } from 'tsup';
+import { defineConfig, type Options } from 'tsup';
 
-export default defineConfig({
-    entry:      ['src/index.ts'],
+const shared: Options = {
     format:     ['esm', 'cjs'],
     target:     'es2023',
     platform:   'neutral',
     dts:        false,
     sourcemap:  true,
-    clean:      true,
+    clean:      false,
     treeshake:  true,
     splitting:  false,
     tsconfig:   'tsconfig.build.json',
     outExtension({ format }) {
         return { js: format === 'esm' ? '.js' : '.cjs' };
     },
-});
+};
+
+export default defineConfig([
+    { ...shared, entry: ['src/index.ts'] },
+    { ...shared, entry: ['src/crypto.ts'], noExternal: [/^@noble\//], minify: true, sourcemap: false },
+]);

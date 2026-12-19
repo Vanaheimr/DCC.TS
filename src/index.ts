@@ -30,6 +30,8 @@ export * from './schemas/index.js';
 export * from './dsi/index.js';
 export * from './dcc/index.js';
 export * from './metrology/index.js';
+export * from './signatures/profiles.js';
+export * from './signatures/xml.js';
 
 
 

@@ -36,6 +36,11 @@
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
+    "./crypto": {
+      "types": "./dist/crypto.d.ts",
+      "import": "./dist/crypto.js",
+      "require": "./dist/crypto.cjs"
+    },
     "./package.json": "./package.json"
   },
   "main": "./dist/index.cjs",
@@ -89,6 +94,9 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@noble/curves": "2.5.1",
+    "@noble/hashes": "2.5.1",
+    "@noble/post-quantum": "0.8.0",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",

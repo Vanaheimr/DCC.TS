@@ -32,6 +32,8 @@ import {
 } from '../xml/ast.js';
 import { parseXml, type XmlParseOptions } from '../xml/parser.js';
 import { serializeXml, type XmlWriteOptions } from '../xml/writer.js';
+import { DCCXmlSignature, type DCCSignOptions } from '../signatures/xml.js';
+import { family, type DCCSigningKey } from '../signatures/profiles.js';
 import {
     DCCAdministrativeData,
     type DCCAdministrativeDataOptions,
@@ -186,6 +188,20 @@ export class DigitalCalibrationCertificate {
     /** Serializes this certificate deterministically to an XML 1.0 string. */
     toXmlString(options?: XmlWriteOptions): string {
         return serializeXml(this.toXmlDocument(), options);
+    }
+
+    /** Signs a new DCC. Co-sign existing documents directly with DCCXmlSignature.sign. */
+    async signToXmlString(options: DCCSignOptions): Promise<string> {
+        if (this.signatures?.length) throw Error('Co-sign the original XML to preserve existing signatures');
+        return DCCXmlSignature.sign(this.toXmlString({pretty:false}),options);
+    }
+
+    /** Creates two independent root signatures bound to the same unsigned payload. */
+    async signHybridDualToXmlString(classical: DCCSigningKey, pq: DCCSigningKey): Promise<string> {
+        if (family(classical.algorithm) !== 'classical' || family(pq.algorithm) !== 'pq')
+            throw Error('Expected a classical and a post-quantum key');
+        const first = await this.signToXmlString({signingKey:classical,allowCoSigning:true});
+        return DCCXmlSignature.sign(first,{signingKey:pq,allowCoSigning:true});
     }
 
     /** Validates this certificate against the bundled offline PTB DCC v3.4.0 + D-SI v2.3.0 + XMLDSig XSD suite. */

@@ -81,6 +81,11 @@ jobs:
           npm install /tmp/*.tgz
           node --input-type=module -e '
             import { DCCSchema, kilowattHours, toDSIHybridWithCoherentSI } from "@vanaheimr/dcc";
+            import { DCCKey } from "@vanaheimr/dcc/crypto";
+            const key = await DCCKey.generateKey("mldsa44-ed25519-sha512");
+            const input = new TextEncoder().encode("DCC");
+            if (!await key.verify(input, await key.sign(input))) throw new Error("signature check failed");
+            key.destroy();
             if (DCCSchema.SCHEMA_VERSION !== "3.4.0-rc.4") throw new Error("unexpected schema version");
             const hybrid = toDSIHybridWithCoherentSI(kilowattHours("50.000"));
             if (!hybrid.areRealsPhysicallyConsistent()) throw new Error("hybrid consistency check failed");
@@ -88,6 +93,8 @@ jobs:
           '
           node --input-type=commonjs -e '
             const { DCCSchema, kilowattHours, toDSIHybridWithCoherentSI } = require("@vanaheimr/dcc");
+            const { DCCKey } = require("@vanaheimr/dcc/crypto");
+            if (typeof DCCKey.generateKey !== "function") throw new Error("missing crypto export");
             if (DCCSchema.SI_SCHEMA_VERSION !== "2.3.0") throw new Error("unexpected D-SI version");
             const hybrid = toDSIHybridWithCoherentSI(kilowattHours("1.10"));
             if (hybrid.representations.length !== 2) throw new Error("unexpected hybrid representations");
