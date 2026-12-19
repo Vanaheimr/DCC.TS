@@ -60,6 +60,7 @@
     "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\"",
     "generate:schemas": "tsx scripts/embed-schemas.ts",
     "check:schemas": "tsx scripts/embed-schemas.ts --check",
+    "check:audit": "npm audit --audit-level=moderate",
     "build": "npm run clean && npm run build:js && npm run build:types && npm run build:finish",
     "build:js": "tsup",
     "build:types": "tsc -p tsconfig.build.json --emitDeclarationOnly",

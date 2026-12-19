@@ -102,6 +102,36 @@ const positiveUncertaintyMagnitudeArb: fc.Arbitrary<DecimalNumber> = fc.oneof(
     ).map(([m, e]) => decimal(m, e)),
 );
 
+function readPositiveIntEnv(name: string, fallback: number): number {
+    const raw = typeof process !== 'undefined' ? process.env[name] : undefined;
+    if (raw === undefined || raw.trim().length === 0) {
+        return fallback;
+    }
+    const parsed = Number.parseInt(raw.trim(), 10);
+    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function readOptionalSeedEnv(name: string): number | undefined {
+    const raw = typeof process !== 'undefined' ? process.env[name] : undefined;
+    if (raw === undefined || raw.trim().length === 0) {
+        return undefined;
+    }
+    const parsed = Number.parseInt(raw.trim(), 10);
+    return Number.isSafeInteger(parsed) ? parsed : undefined;
+}
+
+const FUZZ_RUNS     = readPositiveIntEnv('DCC_FUZZ_RUNS', 200);
+const CERT_RUNS     = readPositiveIntEnv('DCC_FUZZ_RUNS', 50) === 200
+    ? 50
+    : Math.max(50, Math.floor(FUZZ_RUNS / 4));
+const PROPERTY_SEED = readOptionalSeedEnv('DCC_PROPERTY_SEED');
+
+function fcParams(numRuns: number): fc.Parameters<unknown> {
+    return PROPERTY_SEED !== undefined
+        ? { numRuns, seed: PROPERTY_SEED }
+        : { numRuns };
+}
+
 describe('Property-based roundtrip and fuzz testing (fast-check)', () => {
 
     it('round-trips arbitrary exact MetrologicalValues across all 50 units through D-SI v2.3.0 XML and CBOR Tag 44252', () => {
@@ -167,7 +197,7 @@ describe('Property-based roundtrip and fuzz testing (fast-check)', () => {
                     expect(equalsExact(cborMv.value, scaleDecimalByPowerOfTen(mv.value, mv.prefix))).toBe(true);
                 }
             }),
-            { numRuns: 200 },
+            fcParams(FUZZ_RUNS),
         );
     });
 
@@ -238,7 +268,7 @@ describe('Property-based roundtrip and fuzz testing (fast-check)', () => {
                 const reparsed = DigitalCalibrationCertificate.parse(xmlText);
                 expect(reparsed.toXmlString()).toBe(xmlText);
             }),
-            { numRuns: 50 },
+            fcParams(CERT_RUNS),
         );
     });
 
@@ -269,7 +299,7 @@ describe('Property-based roundtrip and fuzz testing (fast-check)', () => {
                 expect(typeof res.isValid).toBe('boolean');
                 expect(Array.isArray(res.errors)).toBe(true);
             }),
-            { numRuns: 200 },
+            fcParams(FUZZ_RUNS),
         );
     });
 

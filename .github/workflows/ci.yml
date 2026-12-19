@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Pull requests: one run per branch, newest wins. Pushes: one run per commit SHA so every pushed commit gets its own verdict.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+
+  verify:
+    name: Node ${{ matrix.node }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Exact minimum Node version declared in package.json (and required by tsup v9).
+          - os:   ubuntu-latest
+            node: '22.18'
+          - os:   ubuntu-latest
+            node: '24'
+          - os:   ubuntu-latest
+            node: '26'
+          # Cross-OS legs verifying Windows paths, line-ending preservation (.gitattributes), and macOS.
+          - os:   windows-latest
+            node: '24'
+          - os:   macos-latest
+            node: '24'
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify (schemas, Node & browser typecheck, lint, build, tests & browser-VM sandbox)
+        run: npm run verify
+
+      - name: Run DC fast-charger calibration showcase
+        run: npm run examples
+
+  package:
+    name: Package smoke test
+    runs-on: ubuntu-latest
+    needs: verify
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.18'
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+
+      - name: Pack tarball
+        run: npm pack --pack-destination /tmp
+
+      - name: Install tarball into a clean project and verify ESM import & CommonJS require
+        run: |
+          mkdir -p /tmp/smoke && cd /tmp/smoke
+          npm init -y > /dev/null
+          npm install /tmp/*.tgz
+          node --input-type=module -e "
+            import { DCCSchema, kilowattHours, toDSIHybridWithCoherentSI } from '@vanaheimr/dcc';
+            if (DCCSchema.SCHEMA_VERSION !== '3.4.0-rc.4') throw new Error('unexpected schema version');
+            const hybrid = toDSIHybridWithCoherentSI(kilowattHours('50.000'));
+            if (!hybrid.areRealsPhysicallyConsistent()) throw new Error('hybrid consistency check failed');
+            console.log('ESM import ok');
+          "
+          node --input-type=commonjs -e "
+            const { DCCSchema, kilowattHours, toDSIHybridWithCoherentSI } = require('@vanaheimr/dcc');
+            if (DCCSchema.DSI_SCHEMA_VERSION !== '2.3.0') throw new Error('unexpected D-SI version');
+            const hybrid = toDSIHybridWithCoherentSI(kilowattHours('1.10'));
+            if (hybrid.representations.length !== 2) throw new Error('unexpected hybrid representations');
+            console.log('CommonJS require ok');
+          "

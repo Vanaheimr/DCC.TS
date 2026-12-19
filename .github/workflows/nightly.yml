@@ -1,0 +1,186 @@
+name: Nightly
+
+# Counterpart to ci.yml: checks everything that moves without a commit in this repository —
+# floating semver ranges, newest @vanaheimr/metrological-cbor releases beyond caret range,
+# deep rotating-seed fast-check fuzz corpora, v8 coverage artifacts, and npm security advisories.
+on:
+  schedule:
+    # 03:23 UTC — off the hour to avoid GitHub Actions top-of-hour scheduler congestion.
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+
+  verify-floating:
+    name: Floating dependencies on Node ${{ matrix.node }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os:   ubuntu-latest
+            node: '22.18'
+          - os:   ubuntu-latest
+            node: '24'
+          - os:   ubuntu-latest
+            node: '26'
+          - os:   ubuntu-latest
+            node: 'latest'
+          - os:   windows-latest
+            node: '24'
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Install newest permitted dependencies without lockfile
+        # Catches upstream breakage in semver ranges before a lockfile refresh reaches a pull request.
+        run: npm install --no-package-lock
+
+      - name: Full verification under rotating nightly seed
+        env:
+          DCC_PROPERTY_SEED: ${{ github.run_number }}
+        run: npm run verify
+
+      - name: Run DC fast-charger calibration showcase
+        run: npm run examples
+
+  newest-metrological-cbor:
+    name: Newest @vanaheimr/metrological-cbor (@latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+
+      - name: Install lockfile and upgrade @vanaheimr/metrological-cbor to @latest
+        # Below 1.0.0 a caret range (^0.13.0) accepts patch updates only; this job detects
+        # upcoming 0.x minor changes in @vanaheimr/metrological-cbor early.
+        run: |
+          npm ci
+          npm install --no-save --no-package-lock @vanaheimr/metrological-cbor@latest
+          node --input-type=commonjs -e '
+            const pkg = require("./node_modules/@vanaheimr/metrological-cbor/package.json");
+            console.log(`Tested against \`@vanaheimr/metrological-cbor@${pkg.version}\`.`);
+          ' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify against @vanaheimr/metrological-cbor@latest
+        env:
+          DCC_PROPERTY_SEED: ${{ github.run_number }}
+        run: npm run verify
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Run test suite with v8 coverage
+        env:
+          DCC_PROPERTY_SEED: ${{ github.run_number }}
+        run: npm run test:coverage
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 14
+
+  fuzz:
+    name: Fuzz corpus
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Run deep fast-check property & adversarial fuzz corpus
+        env:
+          DCC_PROPERTY_SEED: ${{ github.run_number }}
+          DCC_FUZZ_RUNS: '5000'
+        run: |
+          echo "Nightly fuzz corpus: \`DCC_PROPERTY_SEED=${DCC_PROPERTY_SEED}\`, \`DCC_FUZZ_RUNS=${DCC_FUZZ_RUNS}\`" >> "$GITHUB_STEP_SUMMARY"
+          npx vitest run tests/fuzz --reporter=dot
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Render npm audit summary
+        run: |
+          npm audit --omit=dev --json > audit-prod.json || true
+          npm audit            --json > audit-all.json  || true
+          node --input-type=commonjs -e '
+            const fs = require("fs");
+            const render = (file, title) => {
+              let report;
+              try { report = JSON.parse(fs.readFileSync(file, "utf8")); }
+              catch { return `### ${title}\n\nCould not be read.\n`; }
+              const counts = report.metadata?.vulnerabilities ?? {};
+              const rows   = Object.values(report.vulnerabilities ?? {})
+                                   .map(v => `| \`${v.name}\` | ${v.severity} | ${v.fixAvailable ? "yes" : "**no**"} |`);
+              return `### ${title}\n\n`
+                   + `critical ${counts.critical ?? 0} · high ${counts.high ?? 0} · `
+                   + `moderate ${counts.moderate ?? 0} · low ${counts.low ?? 0}\n\n`
+                   + (rows.length ? `| Package | Severity | Fix available |\n| --- | --- | --- |\n${rows.join("\n")}\n` : `Nothing reported.\n`);
+            };
+            console.log("## npm audit\n");
+            console.log(render("audit-prod.json", "Runtime dependencies"));
+            console.log(render("audit-all.json",  "Including build-time dependencies"));
+          ' >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: nightly-audit
+          path: audit-*.json
+          retention-days: 14
+
+      - name: Enforce moderate+ audit threshold
+        run: npm run check:audit
