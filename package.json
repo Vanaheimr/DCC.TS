@@ -1,6 +1,6 @@
 {
   "name": "@vanaheimr/dcc",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "TypeScript implementation of the PTB Digital Calibration Certificate (DCC v3.4.0) and Digital System of Units (D-SI v2.3.0) standards, integrated with @vanaheimr/metrological-cbor (IANA CBOR Tag 44252).",
   "keywords": [
     "dcc",

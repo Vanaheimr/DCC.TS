@@ -118,7 +118,7 @@ const certifiedVoltage = samplesToDSIReal(
 const cert = new DigitalCalibrationCertificate({
     reportTitle: { de: 'Kalibrierschein', en: 'Calibration Certificate' },
     administrativeData: {
-        dccSoftware: [new DCCSoftware({ name: '@vanaheimr/dcc', release: '0.1.0' })],
+        dccSoftware: [new DCCSoftware({ name: '@vanaheimr/dcc', release: '0.2.0' })],
         coreData: {
             countryCodeISO3166_1:      'DE',
             usedLangCodeISO639_1:      ['de', 'en'],
