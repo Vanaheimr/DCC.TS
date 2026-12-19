@@ -59,11 +59,16 @@ heading and update the comparison links at the bottom of the file. Until
 npm renders, and it is frozen at whatever it said when it was published. Every
 link in it must be absolute.
 
-**4. Rehearse the tarball.**
+**4. Rehearse the tarball, then build it.**
 
 ```bash
 npm pack --dry-run
+npm pack
 ```
+
+`npm pack` writes `vanaheimr-dcc-X.Y.Z.tgz` into the repository root (ignored
+by git via `*.tgz`) and prints its `shasum` and `integrity`. Note both: they
+identify the exact bytes that will be published.
 
 The file list should be `dist/` (ESM + CJS bundles, source maps and `.d.ts`
 declarations), `schemas/v3.4.0/` (PTB XSDs plus `COPYING.LESSER`), `LICENSE`,
@@ -84,24 +89,29 @@ A signed tag, because the release is identified by it — and "npm carries the
 bytes of this commit" is only a checkable claim while the tag still points
 where it pointed at publish time.
 
-**6. Only once the tag workflow is green, publish by hand.**
+**6. Only once the tag workflow is green, publish the inspected tarball by hand.**
 
 ```bash
 npm login
 npm whoami
-npm publish
+npm publish vanaheimr-dcc-X.Y.Z.tgz
 ```
 
 npm asks for the second factor. `publishConfig.access` is `public`, which a
-scoped package needs on its first publish. `prepublishOnly` runs
-`npm run verify` once more before the upload.
+scoped package needs on its first publish. Publishing the tarball uploads
+exactly the bytes inspected in step 4; it does not run `prepublishOnly`, which
+is fine because step 1 and the tag workflow already verified the commit. (A
+plain `npm publish` would instead re-pack from the working tree and run
+`npm run verify` once more.)
 
 **7. Check what arrived.**
 
 ```bash
-npm view @vanaheimr/dcc version dist.fileCount dist.unpackedSize
-npm view @vanaheimr/dcc readmeFilename
+npm view @vanaheimr/dcc@X.Y.Z version dist.shasum dist.integrity dist.fileCount dist.unpackedSize readmeFilename
 ```
+
+`dist.shasum` and `dist.integrity` must equal the values `npm pack` printed in
+step 4.
 
 If the npm website briefly shows no README right after a first publish, ask
 the registry (above) before suspecting the `files` manifest — the page usually
@@ -111,4 +121,4 @@ catches up on its own.
 
 | Version | Content | Tagged | Published |
 | --- | --- | --- | --- |
-| 0.1.0 | PTB DCC v3.4.0 + D-SI v2.3.0 domain model, offline XSD validation, mCBOR (Tag 44252) bridge | 2026-12-19 | pending |
+| 0.1.0 | PTB DCC v3.4.0 + D-SI v2.3.0 domain model, offline XSD validation, mCBOR (Tag 44252) bridge | 2026-12-19 | **npm, 2026-12-19** — the first (77 files, 4.67 MB unpacked, shasum `9e3365a0aec228369f71ac2dba5dd555e18dfa95`) |
