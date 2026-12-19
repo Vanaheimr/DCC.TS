@@ -3,11 +3,14 @@
 [![CI](https://github.com/Vanaheimr/DCC.TS/actions/workflows/ci.yml/badge.svg)](https://github.com/Vanaheimr/DCC.TS/actions/workflows/ci.yml)
 [![Nightly](https://github.com/Vanaheimr/DCC.TS/actions/workflows/nightly.yml/badge.svg)](https://github.com/Vanaheimr/DCC.TS/actions/workflows/nightly.yml)
 [![npm](https://img.shields.io/npm/v/@vanaheimr/dcc.svg)](https://www.npmjs.com/package/@vanaheimr/dcc)
+[![DCC Conformance](https://github.com/Vanaheimr/DCCConformanceTests/actions/workflows/ci.yml/badge.svg)](https://github.com/Vanaheimr/DCCConformanceTests)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
 Pure TypeScript implementation of the **PTB Digital Calibration Certificate (DCC v3.4.0)** and **Digital System of Units (D-SI v2.3.0)** standards, tightly integrated with [`@vanaheimr/metrological-cbor`](https://github.com/Vanaheimr/MetrologicalCBOR.TS) (**IANA CBOR Tag 44252**).
 
 This package is the TypeScript counterpart of [`Vanaheimr/DCC.NET`](https://github.com/Vanaheimr/DCC.NET) (.NET), running identically in **Node.js `>= 22.18`** and **modern Browsers / Web Workers / Edge runtimes** without any Node built-in dependencies or third-party XML/XSD parsers.
+
+Cross-implementation interoperability is checked continuously by [`Vanaheimr/DCCConformanceTests`](https://github.com/Vanaheimr/DCCConformanceTests): `@vanaheimr/dcc`, [`DCC.NET`](https://github.com/Vanaheimr/DCC.NET), PTB [`dcclib`](https://gitlab1.ptb.de/d-ptb/dcc/dcclib) (lxml XSD validation), and PTB [`dcc-js`](https://gitlab1.ptb.de/d-ptb/dcc/development/dcc-js) validate shared positive and negative DCC 3.4.0-rc.4 test vectors, and every writer's serialized certificates are read back by the other implementations and re-validated against the PTB XSD.
 
 ---
 

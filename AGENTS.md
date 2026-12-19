@@ -8,6 +8,7 @@ Guidelines and invariants for AI coding agents working in this repository.
 - **Related Repositories:**
   - [`Vanaheimr/MetrologicalCBOR.TS`](https://github.com/Vanaheimr/MetrologicalCBOR.TS) (`@vanaheimr/metrological-cbor`, IANA CBOR Tag 44252) — the **only** permitted runtime dependency.
   - [`Vanaheimr/DCC.NET`](https://github.com/Vanaheimr/DCC.NET) — the .NET sister implementation.
+  - [`Vanaheimr/DCCConformanceTests`](https://github.com/Vanaheimr/DCCConformanceTests) — cross-implementation DCC 3.4.0-rc.4 conformance suite (DCC.TS, DCC.NET, PTB `dcclib`, PTB `dcc-js`); changes to XML serialization or the bundled XSDs can surface there.
 - **Licensing:** Library source files use `Apache-2.0` (`GraphDefined GmbH`, matching file headers across `src/`, `tests/`, `scripts/`, `examples/`). Bundled PTB XSD files in `schemas/v3.4.0/` remain under PTB's `LGPL-3.0` (`COPYING.LESSER`) and W3C's software/document license, documented in `NOTICE`.
 
 ## 2. Non-Negotiable Architecture & Metrology Invariants

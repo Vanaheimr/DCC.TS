@@ -9,6 +9,10 @@ Until 1.0.0 the public API may change in minor releases.
 
 ## [Unreleased]
 
+### Documentation
+
+- Link the cross-implementation conformance suite [`Vanaheimr/DCCConformanceTests`](https://github.com/Vanaheimr/DCCConformanceTests) (DCC.TS, DCC.NET, PTB `dcclib`, PTB `dcc-js`) from the README, including a CI badge.
+
 ## [0.1.0] - 2026-12-19
 
 ### Added
