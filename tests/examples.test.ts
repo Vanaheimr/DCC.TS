@@ -18,12 +18,13 @@
 import { bytesToHex } from '@vanaheimr/metrological-cbor';
 import { describe, expect, it } from 'vitest';
 import { buildDcChargerCalibrationShowcase } from '../examples/dc-charger-calibration.js';
-import { DigitalCalibrationCertificate } from '../src/index.js';
+import { DCCKey } from '../src/crypto.js';
+import { DCCSchema, DCCXmlSignature, DigitalCalibrationCertificate } from '../src/index.js';
 
 describe('DC fast-charger calibration example showcase', () => {
 
-    it('constructs an XSD-valid PTB DCC v3.4.0 certificate, projects to CBOR Tag 44252, and passes GUM check', () => {
-        const res = buildDcChargerCalibrationShowcase();
+    it('constructs an XSD-valid PTB DCC v3.4.0 certificate, projects to CBOR Tag 44252, passes GUM check, and verifies hybrid PQ+classical XMLDSig', async () => {
+        const res = await buildDcChargerCalibrationShowcase();
 
         expect(res.isValidXsd).toBe(true);
         expect(res.liveReadingMatch).toBe(true);
@@ -33,6 +34,25 @@ describe('DC fast-charger calibration example showcase', () => {
         const reparsed = DigitalCalibrationCertificate.parse(res.xml);
         expect(reparsed.validate().isValid).toBe(true);
         expect(reparsed.toXmlString()).toBe(res.xml);
+
+        expect(res.signatureVerification.allValid).toBe(true);
+        expect(res.signatureVerification.isHybridProtected).toBe(true);
+        expect(res.signatureVerification.isQuantumResistant).toBe(true);
+        expect(res.signatureVerification.signatures).toStrictEqual(['mldsa65-ecdsa-p384-sha512']);
+        expect(res.signatureVerification.errors).toStrictEqual([]);
+
+        expect(DCCSchema.validate(res.signedXml).isValid).toBe(true);
+        const reparsedSigned = DigitalCalibrationCertificate.parse(res.signedXml);
+        expect(reparsedSigned.signatures).toHaveLength(1);
+
+        // Tampering with a certified measurement digit must fail signature verification
+        const tamperedXml = res.signedXml.replace('50.000', '50.001');
+        expect(tamperedXml).not.toBe(res.signedXml);
+        const tamperedResult = await DCCXmlSignature.verify(tamperedXml, {
+            importEmbeddedKey: DCCKey.importSubjectPublicKeyInfo,
+            policy:            'RequireHybrid',
+        });
+        expect(tamperedResult.allValid).toBe(false);
     });
 
 });

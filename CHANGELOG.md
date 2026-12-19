@@ -14,6 +14,7 @@ Until 1.0.0 the public API may change in minor releases.
 - DCC XML signature creation, co-signing and verification with explicit trust and hybrid policies.
 - Optional `@vanaheimr/dcc/crypto` entry for Node and browsers with WebCrypto, Noble, all 18 RFC 10073 profiles, SPKI and encrypted PKCS#8 support.
 - TypeDoc API reference build (`npm run docs:api`, `typedoc.json`, `scripts/typedoc/`), integrated into `npm run verify` with strict `notExported` and `invalidLink` checks.
+- RFC 10073 hybrid post-quantum + classical XMLDSig signing (`mldsa65-ecdsa-p384-sha512`) and `RequireHybrid` verification in the DC fast-charger calibration showcase (`examples/dc-charger-calibration.ts`).
 
 ### Documentation
 

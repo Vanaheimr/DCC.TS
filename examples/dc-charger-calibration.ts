@@ -39,6 +39,7 @@ import {
     DCCStatementMetaData,
     DCCUncertainty,
     DCCUsedMethod,
+    DCCXmlSignature,
     DigitalCalibrationCertificate,
     amperes,
     celsius,
@@ -50,22 +51,26 @@ import {
     toDSIHybridWithCoherentSI,
     toDSIReal,
     volts,
+    type DCCSignatureResult,
 } from '../src/index.js';
+import { DCCKey } from '../src/crypto.js';
 
 export interface DcChargerCalibrationShowcaseResult {
-    readonly certificate:      DigitalCalibrationCertificate;
-    readonly xml:              string;
-    readonly isValidXsd:       boolean;
-    readonly mcborBytes:       Uint8Array;
-    readonly mcborHexPreview:  string;
-    readonly liveReadingMatch: boolean;
+    readonly certificate:           DigitalCalibrationCertificate;
+    readonly xml:                   string;
+    readonly signedXml:             string;
+    readonly isValidXsd:            boolean;
+    readonly mcborBytes:            Uint8Array;
+    readonly mcborHexPreview:       string;
+    readonly liveReadingMatch:      boolean;
+    readonly signatureVerification: DCCSignatureResult;
 }
 
 /**
- * End-to-end showcase constructing, validating, and projecting a German Eichrecht / PTB DCC v3.4.0
- * calibration certificate for a 400 kW DC fast-charging station.
+ * End-to-end showcase constructing, validating, projecting, and hybrid-PQ signing a German
+ * Eichrecht / PTB DCC v3.4.0 calibration certificate for a 400 kW DC fast-charging station.
  */
-export function buildDcChargerCalibrationShowcase(): DcChargerCalibrationShowcaseResult {
+export async function buildDcChargerCalibrationShowcase(): Promise<DcChargerCalibrationShowcaseResult> {
     // 1. Live / reference mCBOR readings with exact decimal scale & GUM expanded uncertainties (k=2, p=0.95)
     const transferredEnergyReading = kilowattHours('50.000', {
         uncertainty: uncertainty({
@@ -300,13 +305,35 @@ export function buildDcChargerCalibrationShowcase(): DcChargerCalibrationShowcas
     });
     const liveReadingMatch = repeatedDcVoltage.isCompatibleWith(liveFieldVoltage);
 
+    // 6. Sign the DCC with an RFC 10073 hybrid post-quantum + classical composite key
+    //    (ML-DSA-65 + ECDSA P-384 + SHA-512), wipe private key material, and verify under 'RequireHybrid'
+    const signingKey = await DCCKey.generateKey('mldsa65-ecdsa-p384-sha512');
+    let signedXml: string;
+    let trustedVerifierKey: DCCKey;
+    try {
+        trustedVerifierKey = await DCCKey.importSubjectPublicKeyInfo(
+            signingKey.algorithm,
+            signingKey.exportSubjectPublicKeyInfo(),
+        );
+        signedXml = await certificate.signToXmlString({ signingKey });
+    } finally {
+        signingKey.destroy();
+    }
+
+    const signatureVerification = await DCCXmlSignature.verify(signedXml, {
+        trustedKeys: [trustedVerifierKey],
+        policy:      'RequireHybrid',
+    });
+
     return {
         certificate,
         xml,
+        signedXml,
         isValidXsd:      validation.isValid,
         mcborBytes,
         mcborHexPreview: bytesToHex(mcborBytes).slice(0, 96),
         liveReadingMatch,
+        signatureVerification,
     };
 }
 
@@ -316,10 +343,11 @@ const isMainModule = typeof process !== 'undefined' &&
     process.argv[1]?.replace(/\\/g, '/').endsWith('examples/dc-charger-calibration.ts') === true;
 
 if (isMainModule) {
-    const res = buildDcChargerCalibrationShowcase();
-    console.log(`DCC v3.4.0 ID:       ${res.certificate.administrativeData.coreData.uniqueIdentifier}`);
-    console.log(`Offline XSD valid:   ${String(res.isValidXsd)}`);
-    console.log(`XML size:            ${String(res.xml.length)} chars`);
-    console.log(`mCBOR Tag 44252:     ${String(res.mcborBytes.byteLength)} bytes (${res.mcborHexPreview}...)`);
+    const res = await buildDcChargerCalibrationShowcase();
+    console.log(`DCC v3.4.0 ID:        ${res.certificate.administrativeData.coreData.uniqueIdentifier}`);
+    console.log(`Offline XSD valid:    ${String(res.isValidXsd)}`);
+    console.log(`XML size:             ${res.xml.length} chars (signed: ${res.signedXml.length} chars)`);
+    console.log(`mCBOR Tag 44252:      ${res.mcborBytes.byteLength} bytes (${res.mcborHexPreview}...)`);
     console.log(`GUM live check (k=2): ${String(res.liveReadingMatch)}`);
+    console.log(`Hybrid XMLDSig:       ${String(res.signatureVerification.allValid)} (${res.signatureVerification.signatures.join(', ')}, policy=RequireHybrid)`);
 }
