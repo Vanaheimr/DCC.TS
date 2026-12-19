@@ -255,7 +255,7 @@ describe.runIf(built)('npm pack --dry-run publishable tarball contents', () => {
     });
 
     it('excludes tests, examples, build scripts, and raw TypeScript sources', () => {
-        for (const excluded of ['tests/', 'examples/', 'scripts/', 'src/', '.github/']) {
+        for (const excluded of ['tests/', 'examples/', 'scripts/', 'src/', 'docs/', '.github/']) {
             expect(paths.filter(p => p.startsWith(excluded))).toStrictEqual([]);
         }
     });

@@ -5,6 +5,10 @@ All notable changes to `@vanaheimr/dcc` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+Until 1.0.0 the public API may change in minor releases.
+
+## [Unreleased]
+
 ## [0.1.0] - 2026-12-19
 
 ### Added
@@ -23,3 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Whole-certificate JSON and CBOR Tag 44252 projection (`projectCertificateToJson`, `encodeCertificateProjectionToMcbor`, `decodeCertificateProjectionFromMcbor`).
 - **Dual Neutral Build & Verification Suite:**
   - Dual ESM (`dist/index.js`) + CommonJS (`dist/index.cjs`) + TypeScript declarations (`dist/index.d.ts`) running identically in Node.js `>= 22.18` and Browsers (verified inside a zero-Node-global V8 VM sandbox and `fast-check` property-based test suite).
+
+[Unreleased]: https://github.com/Vanaheimr/DCC.TS/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Vanaheimr/DCC.TS/releases/tag/v0.1.0

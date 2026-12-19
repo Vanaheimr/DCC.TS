@@ -1,0 +1,63 @@
+name: Tag
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+# Read-only, and there is nothing here to write with. This workflow does not
+# publish: publishing to npm is a hand operation with multi-factor
+# authentication from a trusted machine (see docs/releasing.md), and no
+# credential that could publish lives in this repository. It answers the one
+# question a maintainer has right after pushing a tag: is the tagged commit good?
+permissions:
+  contents: read
+
+jobs:
+
+  verify:
+    name: Verify the tagged commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          # Exact minimum Node version declared in package.json "engines".
+          node-version: '22.18'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Check that the tag matches the package version
+        if: github.ref_type == 'tag'
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG=$(node -p "require('./package.json').version")
+          if [ "$TAG" != "$PKG" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package version $PKG" >&2
+            exit 1
+          fi
+
+      - name: Check that the changelog has an entry for the package version
+        run: |
+          PKG=$(node -p "require('./package.json').version")
+          if ! grep -q "^## \[$PKG\]" CHANGELOG.md; then
+            echo "CHANGELOG.md has no '## [$PKG]' heading" >&2
+            exit 1
+          fi
+
+      - name: Verify (schemas, Node & browser typecheck, lint, build, tests & browser-VM sandbox)
+        run: npm run verify
+
+      - name: Run DC fast-charger calibration showcase
+        run: npm run examples
+
+      - name: Rehearse the tarball
+        run: npm pack --dry-run
+
+      - name: Say what is left to do
+        run: |
+          echo "::notice title=Ready to publish::The tagged commit verifies. Publishing is manual: npm publish, with MFA, from a trusted machine. See docs/releasing.md."

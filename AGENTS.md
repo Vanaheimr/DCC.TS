@@ -50,6 +50,7 @@ This executes, in order:
   1. `origin` — `git@github.com:Vanaheimr/DCC.TS.git`
   2. `git1` — `ssh://git@git1.graphdefined.com:5001/Vanaheimr/DCC.TS.git`
   3. `git2` — `ssh://git@git2.graphdefined.com:5002/Vanaheimr/DCC.TS.git`
+- **Releases:** Follow `docs/releasing.md`. Tags are signed (`git tag -s vX.Y.Z -m "vX.Y.Z"`) and must match `package.json` `version` and a `## [X.Y.Z]` heading in `CHANGELOG.md` (enforced by `.github/workflows/tag.yml`). Never add npm tokens or publish steps to CI — `npm publish` is a manual maintainer action with MFA.
 
 ## 5. Language & Style Conventions
 
