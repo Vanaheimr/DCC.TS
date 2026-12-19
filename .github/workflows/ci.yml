@@ -79,17 +79,17 @@ jobs:
           mkdir -p /tmp/smoke && cd /tmp/smoke
           npm init -y > /dev/null
           npm install /tmp/*.tgz
-          node --input-type=module -e "
-            import { DCCSchema, kilowattHours, toDSIHybridWithCoherentSI } from '@vanaheimr/dcc';
-            if (DCCSchema.SCHEMA_VERSION !== '3.4.0-rc.4') throw new Error('unexpected schema version');
-            const hybrid = toDSIHybridWithCoherentSI(kilowattHours('50.000'));
-            if (!hybrid.areRealsPhysicallyConsistent()) throw new Error('hybrid consistency check failed');
-            console.log('ESM import ok');
-          "
-          node --input-type=commonjs -e "
-            const { DCCSchema, kilowattHours, toDSIHybridWithCoherentSI } = require('@vanaheimr/dcc');
-            if (DCCSchema.DSI_SCHEMA_VERSION !== '2.3.0') throw new Error('unexpected D-SI version');
-            const hybrid = toDSIHybridWithCoherentSI(kilowattHours('1.10'));
-            if (hybrid.representations.length !== 2) throw new Error('unexpected hybrid representations');
-            console.log('CommonJS require ok');
-          "
+          node --input-type=module -e '
+            import { DCCSchema, kilowattHours, toDSIHybridWithCoherentSI } from "@vanaheimr/dcc";
+            if (DCCSchema.SCHEMA_VERSION !== "3.4.0-rc.4") throw new Error("unexpected schema version");
+            const hybrid = toDSIHybridWithCoherentSI(kilowattHours("50.000"));
+            if (!hybrid.areRealsPhysicallyConsistent()) throw new Error("hybrid consistency check failed");
+            console.log("ESM import ok");
+          '
+          node --input-type=commonjs -e '
+            const { DCCSchema, kilowattHours, toDSIHybridWithCoherentSI } = require("@vanaheimr/dcc");
+            if (DCCSchema.SI_SCHEMA_VERSION !== "2.3.0") throw new Error("unexpected D-SI version");
+            const hybrid = toDSIHybridWithCoherentSI(kilowattHours("1.10"));
+            if (hybrid.representations.length !== 2) throw new Error("unexpected hybrid representations");
+            console.log("CommonJS require ok");
+          '
