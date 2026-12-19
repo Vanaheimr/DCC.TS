@@ -1,0 +1,102 @@
+{
+  "name": "@vanaheimr/dcc",
+  "version": "0.1.0",
+  "description": "TypeScript implementation of the PTB Digital Calibration Certificate (DCC v3.4.0) and Digital System of Units (D-SI v2.3.0) standards, integrated with @vanaheimr/metrological-cbor (IANA CBOR Tag 44252).",
+  "keywords": [
+    "dcc",
+    "digital-calibration-certificate",
+    "ptb",
+    "d-si",
+    "si-units",
+    "metrology",
+    "legal-metrology",
+    "eichrecht",
+    "gum",
+    "uncertainty",
+    "mcbor",
+    "cbor",
+    "tag-44252",
+    "e-mobility",
+    "smart-metering"
+  ],
+  "homepage": "https://github.com/Vanaheimr/DCC.TS#readme",
+  "bugs": {
+    "url": "https://github.com/Vanaheimr/DCC.TS/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vanaheimr/DCC.TS.git"
+  },
+  "license": "Apache-2.0",
+  "author": "GraphDefined GmbH <achim.friedland@graphdefined.com>",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "schemas/v3.4.0",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\"",
+    "generate:schemas": "tsx scripts/embed-schemas.ts",
+    "check:schemas": "tsx scripts/embed-schemas.ts --check",
+    "build": "npm run clean && npm run build:js && npm run build:types && npm run build:finish",
+    "build:js": "tsup",
+    "build:types": "tsc -p tsconfig.build.json --emitDeclarationOnly",
+    "build:finish": "tsx scripts/finish-build.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.browser.json",
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "eslint . --fix --max-warnings=0",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:fuzz": "vitest run tests/fuzz",
+    "examples": "tsx examples/dc-charger-calibration.ts",
+    "verify": "npm run check:schemas && npm run typecheck && npm run lint && npm run build && npm test",
+    "prepublishOnly": "npm run verify"
+  },
+  "dependencies": {
+    "@vanaheimr/metrological-cbor": "^0.13.0"
+  },
+  "peerDependencies": {
+    "typescript": ">=5.4"
+  },
+  "peerDependenciesMeta": {
+    "typescript": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
+    "fast-check": "^4.11.0",
+    "globals": "^17.15.0",
+    "tsup": "^9.0.0",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}

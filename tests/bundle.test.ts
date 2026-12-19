@@ -1,0 +1,268 @@
+/*
+ * Copyright (c) 2026 GraphDefined GmbH <achim.friedland@graphdefined.com>
+ * This file is part of Digital Calibration Certificate (DCC) <https://github.com/Vanaheimr/DCC.TS>
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/**
+ * Browser-VM & npm tarball verification for `@vanaheimr/dcc`.
+ *
+ * Evaluates both `@vanaheimr/metrological-cbor` and `dist/index.cjs` inside a sterile V8 VM
+ * context exposing **only** standard Web/ECMAScript globals (no `process`, no `Buffer`,
+ * no `__dirname`, no Node built-ins), then exercises offline XSD 1.0 validation,
+ * DCC v3.4.0 construction/parsing, CBOR Tag 44252 round-tripping, and 24-digit `bigint` precision.
+ */
+
+import { execSync }                               from 'node:child_process';
+import { existsSync, readFileSync, rmSync }       from 'node:fs';
+import { dirname, resolve }                       from 'node:path';
+import { fileURLToPath }                          from 'node:url';
+import { createContext, runInContext }            from 'node:vm';
+import { beforeAll, describe, expect, it }        from 'vitest';
+
+const root        = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const cjsBundle   = resolve(root, 'dist', 'index.cjs');
+const esmBundle   = resolve(root, 'dist', 'index.js');
+const mcborBundle = resolve(root, 'node_modules', '@vanaheimr', 'metrological-cbor', 'dist', 'index.cjs');
+const built       = existsSync(cjsBundle) && existsSync(esmBundle) && existsSync(mcborBundle);
+
+function createBrowserGlobals(): Record<string, unknown> {
+    const globals: Record<string, unknown> = {
+        TextEncoder,
+        TextDecoder,
+        Uint8Array,
+        DataView,
+        ArrayBuffer,
+        BigInt,
+        Math,
+        JSON,
+        Object,
+        Array,
+        String,
+        Number,
+        Boolean,
+        Date,
+        Error,
+        TypeError,
+        RangeError,
+        SyntaxError,
+        Map,
+        Set,
+        WeakMap,
+        WeakSet,
+        Symbol,
+        Reflect,
+        Proxy,
+        RegExp,
+        Function,
+        Promise,
+        Intl,
+        globalThis: undefined,
+    };
+    globals['globalThis'] = globals;
+    return globals;
+}
+
+function loadInBrowserSandbox(): {
+    readonly dccLib: Record<string, unknown>;
+    readonly mcbor:  Record<string, unknown>;
+} {
+    // 1. Load @vanaheimr/metrological-cbor in its own zero-Node-global browser VM
+    const mcborSandbox: Record<string, unknown> = {
+        ...createBrowserGlobals(),
+        module:  { exports: {} },
+        exports: {},
+    };
+    mcborSandbox['globalThis'] = mcborSandbox;
+    runInContext(readFileSync(mcborBundle, 'utf8'), createContext(mcborSandbox), {
+        filename: 'metrological-cbor.cjs',
+    });
+    const mcborExports: Record<string, unknown> = {
+        ...(mcborSandbox['exports'] as Record<string, unknown>),
+        ...((mcborSandbox['module'] as { exports: Record<string, unknown> }).exports),
+    };
+
+    // 2. Load @vanaheimr/dcc in a zero-Node-global browser VM whose CJS `require`
+    //    can ONLY resolve its single declared runtime dependency `@vanaheimr/metrological-cbor`.
+    const dccSandbox: Record<string, unknown> = {
+        ...createBrowserGlobals(),
+        module:  { exports: {} },
+        exports: {},
+        require(specifier: string): unknown {
+            if (specifier === '@vanaheimr/metrological-cbor') {
+                return mcborExports;
+            }
+            throw new Error(`Forbidden runtime require('${specifier}') inside browser bundle.`);
+        },
+    };
+    dccSandbox['globalThis'] = dccSandbox;
+    runInContext(readFileSync(cjsBundle, 'utf8'), createContext(dccSandbox), {
+        filename: 'dcc.cjs',
+    });
+
+    const dccExports: Record<string, unknown> = {
+        ...(dccSandbox['exports'] as Record<string, unknown>),
+        ...((dccSandbox['module'] as { exports: Record<string, unknown> }).exports),
+    };
+
+    return { dccLib: dccExports, mcbor: mcborExports };
+}
+
+describe.runIf(built)('built bundle inside a pure browser VM (zero Node globals)', () => {
+
+    let dccLib: Record<string, unknown>;
+    const minimalXml = readFileSync(resolve(root, 'tests', 'assets', 'minimal_v3.4.0.xml'), 'utf8');
+
+    beforeAll(() => {
+        const loaded = loadInBrowserSandbox();
+        dccLib = loaded.dccLib;
+    });
+
+    it('loads without touching process, Buffer, __dirname, or any Node built-in', () => {
+        expect(typeof dccLib['DigitalCalibrationCertificate']).toBe('function');
+        expect(typeof dccLib['DCCSchema']).toBe('object');
+        expect(typeof (dccLib['DCCSchema'] as Record<string, unknown>)['validate']).toBe('function');
+        expect(typeof dccLib['toDSIHybridWithCoherentSI']).toBe('function');
+    });
+
+    it('validates minimal_v3.4.0.xml offline against bundled PTB XSDs inside the browser VM', () => {
+        const DCCSchema = dccLib['DCCSchema'] as {
+            validate(xml: string): { isValid: boolean; errors: readonly string[] };
+        };
+        const result = DCCSchema.validate(minimalXml);
+        expect(result.errors).toEqual([]);
+        expect(result.isValid).toBe(true);
+    });
+
+    it('round-trips a 24-digit precision Eichrecht reading through DSIReal, XML, and CBOR Tag 44252 in the browser VM', () => {
+        const kilowattHours          = dccLib['kilowattHours'] as (val: string) => unknown;
+        const toDSIReal              = dccLib['toDSIReal'] as (mv: unknown) => { toXml(): unknown };
+        const formatDSIDecimal       = dccLib['formatDSIDecimal'] as (d: unknown) => string;
+        const encodeDSIRealToMcbor   = dccLib['encodeDSIRealToMcbor'] as (r: unknown) => Uint8Array;
+        const decodeDSIRealFromMcbor = dccLib['decodeDSIRealFromMcbor'] as (b: Uint8Array) => { value: unknown; unit: { text: string } };
+
+        // 24 significant digits — impossible to preserve in IEEE-754 float64
+        const exact24 = '12345678901234567890.1234';
+        const mv      = kilowattHours(exact24);
+        const real    = toDSIReal(mv);
+        const cbor    = encodeDSIRealToMcbor(real);
+        const decoded = decodeDSIRealFromMcbor(cbor);
+
+        expect(formatDSIDecimal(decoded.value)).toBe(exact24);
+        expect(decoded.unit.text).toBe('\\kilo\\watt\\hour');
+    });
+
+    it('throws typed DCCError codes on prohibited DTD/XXE payloads in the browser VM', () => {
+        const parseXml = dccLib['parseXml'] as (xml: string) => unknown;
+        try {
+            parseXml('<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY xxe "boom">]><foo>&xxe;</foo>');
+            expect.unreachable('DTD payload must be rejected');
+        } catch (err) {
+            expect((err as { code?: string }).code).toBe('ERR_XML_DTD_PROHIBITED');
+        }
+    });
+
+});
+
+describe.runIf(built)('bundle source hygiene', () => {
+
+    let cjsSource: string;
+    let esmSource: string;
+
+    beforeAll(() => {
+        cjsSource = readFileSync(cjsBundle, 'utf8');
+        esmSource = readFileSync(esmBundle, 'utf8');
+    });
+
+    it.each([
+        ['process.<prop>', /(?<![.#\w$])process\s*\.[A-Za-z_$]/],
+        ['Buffer',         /(?<![.#\w$])Buffer\b/],
+        ['__dirname',      /\b__dirname\b/],
+        ['node: imports',  /["']node:/],
+    ])('contains no %s in ESM or CJS output', (_label, pattern) => {
+        expect(pattern.test(cjsSource)).toBe(false);
+        expect(pattern.test(esmSource)).toBe(false);
+    });
+
+    it('only externalizes @vanaheimr/metrological-cbor', () => {
+        const cjsRequires = [...cjsSource.matchAll(/(?<![.#\w$])require\s*\(\s*["']([^"']+)["']\s*\)/g)].map(m => m[1]);
+        expect(cjsRequires.every(spec => spec === '@vanaheimr/metrological-cbor')).toBe(true);
+
+        const esmImports = [...esmSource.matchAll(/\bfrom\s*["']([^"']+)["']/g)].map(m => m[1]);
+        expect(esmImports).toEqual(['@vanaheimr/metrological-cbor']);
+    });
+
+    it('carries exactly one sourceMappingURL comment per bundle', () => {
+        expect(cjsSource.match(/\/\/# sourceMappingURL=/g)?.length).toBe(1);
+        expect(esmSource.match(/\/\/# sourceMappingURL=/g)?.length).toBe(1);
+    });
+
+});
+
+describe.runIf(built)('npm pack --dry-run publishable tarball contents', () => {
+
+    interface PackedFile { readonly path: string }
+    interface PackReport { readonly files: readonly PackedFile[]; readonly unpackedSize: number }
+
+    let report: PackReport;
+    let paths:  string[];
+
+    beforeAll(() => {
+        const localCacheDir = resolve(root, 'node_modules', '.cache', 'npm-pack-test');
+        try {
+            const packed = JSON.parse(
+                execSync('npm pack --dry-run --json --cache node_modules/.cache/npm-pack-test', {
+                    cwd:      root,
+                    encoding: 'utf8',
+                    stdio:    ['ignore', 'pipe', 'ignore'],
+                }),
+            ) as PackReport[] | Record<string, PackReport>;
+
+            const first = Array.isArray(packed) ? packed[0] : Object.values(packed)[0];
+            if (first === undefined) {
+                throw new Error('npm pack --dry-run --json returned no package report.');
+            }
+            report = first;
+            paths  = report.files.map(f => f.path.replace(/\\/g, '/'));
+        } finally {
+            rmSync(localCacheDir, { recursive: true, force: true });
+        }
+    });
+
+    it('includes dual ESM/CJS bundles, TypeScript declarations, bundled PTB XSDs, and license/docs', () => {
+        expect(paths).toContain('dist/index.js');
+        expect(paths).toContain('dist/index.cjs');
+        expect(paths).toContain('dist/index.d.ts');
+        expect(paths).toContain('schemas/v3.4.0/dcc.xsd');
+        expect(paths).toContain('schemas/v3.4.0/SI_Format.xsd');
+        expect(paths).toContain('schemas/v3.4.0/xmldsig-core-schema.xsd');
+        expect(paths).toContain('schemas/v3.4.0/COPYING.LESSER');
+        expect(paths).toContain('LICENSE');
+        expect(paths).toContain('NOTICE');
+        expect(paths).toContain('README.md');
+        expect(paths).toContain('CHANGELOG.md');
+    });
+
+    it('excludes tests, examples, build scripts, and raw TypeScript sources', () => {
+        for (const excluded of ['tests/', 'examples/', 'scripts/', 'src/', '.github/']) {
+            expect(paths.filter(p => p.startsWith(excluded))).toStrictEqual([]);
+        }
+    });
+
+    it('stays within a compact package size budget', () => {
+        expect(report.unpackedSize).toBeLessThan(5_500_000);
+        expect(paths.length).toBeLessThan(100);
+    });
+
+});

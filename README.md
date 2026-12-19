@@ -1,3 +1,212 @@
-# Digital Calibration Certificate
+# Digital Calibration Certificate — `@vanaheimr/dcc`
 
-Digital Calibration Certificates - Type Script
+Pure TypeScript implementation of the **PTB Digital Calibration Certificate (DCC v3.4.0)** and **Digital System of Units (D-SI v2.3.0)** standards, tightly integrated with [`@vanaheimr/metrological-cbor`](https://github.com/Vanaheimr/MetrologicalCBOR.TS) (**IANA CBOR Tag 44252**).
+
+This package is the TypeScript counterpart of [`Vanaheimr/DCC.NET`](https://github.com/Vanaheimr/DCC.NET) (.NET), running identically in **Node.js `>= 22.18`** and **modern Browsers / Web Workers / Edge runtimes** without any Node built-in dependencies or third-party XML/XSD parsers.
+
+---
+
+## Highlights
+
+- **Complete PTB DCC v3.4.0 Domain Model (`src/dcc/`)**
+  - Strongly-typed immutable classes and lossless XML parser/serializer covering all five root DCC sections:
+    - `<dcc:reportTitle>` *(ISO/IEC 17025 report title, new in v3.4.0)*
+    - `<dcc:administrativeData>` *(order-independent `xs:all` parsing, canonical PTB serialization, `dcc:release` on `refTypeDefinition`, recursive `subItems`, `statements`)*
+    - `<dcc:measurementResults>` *(v3.4.0 `measurands`, `informationSources`, `measurandSpecifications`, `@listDimension` tensor lists, `uncertainties` with `relativeUncertainty` & `formulaUncertainty`, `usedMethods`, `measuringEquipments`, `influenceConditions`)*
+    - `<dcc:comment>` *(unregulated `xs:any` extensibility)*
+    - `<dcc:document>` *(embedded Base64 binary files such as PDF/HTML without `Buffer`)*
+    - `<ds:Signature>` *(W3C XMLDSig envelopes)*
+- **Complete PTB D-SI v2.3.0 Domain Model (`src/dsi/`)**
+  - All 11 D-SI quantity & list types: `DSIReal`, `DSIRealInterval`, `DSIConstant`, `DSIComplex` (Cartesian & Polar), `DSIHybrid`, `DSIRealList`, `DSIRealListXmlList`, `DSIRealIntervalXmlList`, `DSIComplexList`, `DSIComplexListXmlList`, and recursive `DSIList`.
+  - Complete GUM uncertainty model: `DSIStandardMU`, `DSIExpandedMU`, `DSICoverageIntervalMU`, `DSIDependenciesMU`, `DSICovarianceMatrix`, `DSIRegionMU` (ellipsoidal & rectangular), and `DSIMultiDependenciesMU`.
+  - BIPM SIDF & QUDT v3 persistent identifier (PID) support (`DSIUnitPid`, `DSIQuantityKindPid`), including automatic disambiguation of active (`W`), apparent (`VA`), and reactive (`var`) electric power.
+- **Zero-Float Arbitrary-Precision Metrology**
+  - Every numeric value, interval bound, covariance entry, and uncertainty magnitude is backed by `@vanaheimr/metrological-cbor` `DecimalNumber` (`bigint` mantissa + exact base-10 exponent).
+  - Trailing significant zeros (`"800.00"` vs `"800"`) and 20+ digit mantissas survive `CBOR Tag 44252 ⇄ MetrologicalValue ⇄ D-SI XML ⇄ DCC` completely intact.
+  - Division-free / `Math.sqrt`-free `bigint` GUM compatibility checks (`DSIReal.isCompatibleWith`) and pure `bigint` Newton-Raphson Type A sample statistics (`computeExactSampleStatistics`, `samplesToDSIReal`).
+- **Self-Contained Offline XSD 1.0 Validation (`DCCSchema`)**
+  - Embeds the official PTB `dcc.xsd` (`v3.4.0-rc.4`), `SI_Format.xsd` (`v2.3.0`), and W3C `xmldsig-core-schema.xsd`.
+  - Validates element sequences, choices, `xs:all` groups, substitution groups (`si:quantityType`, `si:unitPid`), regex/numeric facets, list types, wildcards (`strict` vs `lax`), and document-wide `xs:ID` / `xs:IDREF` / `xs:IDREFS` integrity completely offline (`0` network requests).
+  - Hardened XML 1.0 parser prohibiting `<!DOCTYPE>` / `<!ENTITY>` (`ERR_XML_DTD_PROHIBITED`, immune to XXE and Billion Laughs attacks).
+- **First-Class `@vanaheimr/metrological-cbor` & Legal Metrology (Eichrecht) Bridge (`src/metrology/`)**
+  - Bidirectional mapping across all **50 standard mCBOR units** and all **24 SI prefixes** (`\quecto` $10^{-30}$ to `\quetta` $10^{30}$), safely handling `\kilogram` and exponentiated units (`m²`, `m³`).
+  - `toDSIHybridWithCoherentSI(...)` pairs legal-metrology units with coherent SI units (`kWh ⇄ MJ`, `Wh ⇄ J`, `MWh ⇄ GJ`, `Ah/mAh ⇄ C`, `t ⇄ kg`, `l ⇄ m³`, `min/h/d ⇄ s`).
+  - Whole-certificate projection to JSON and binary CBOR Tag 44252 (`projectCertificateToJson`, `encodeCertificateProjectionToMcbor`, `decodeCertificateProjectionFromMcbor`) using schema-aware reading detection.
+
+---
+
+## Installation
+
+```bash
+npm install @vanaheimr/dcc @vanaheimr/metrological-cbor
+```
+
+- **Runtime dependencies:** Only `@vanaheimr/metrological-cbor` (`^0.13.0`)
+- **Module formats:** Dual ESM (`dist/index.js`) + CommonJS (`dist/index.cjs`) + TypeScript declarations (`dist/index.d.ts`)
+- **Environments:** Node.js `>= 22.18`, Browsers, Web Workers, Deno, Cloudflare Workers (`platform: "neutral"`)
+
+---
+
+## Quick Start
+
+### 1. Validate an Existing DCC XML Document Offline
+
+```ts
+import { DCCSchema, DigitalCalibrationCertificate } from '@vanaheimr/dcc';
+
+const result = DCCSchema.validate(dccXmlString);
+if (!result.isValid) {
+    console.error('XSD validation errors:', result.errors);
+}
+
+// Accept final "3.4.0" @schemaVersion in addition to bundled "3.4.0-rc.4":
+const releaseResult = DCCSchema.validate(dccXmlString, { allowFinalReleaseVersion: true });
+
+// Parse into the strongly-typed immutable DCC v3.4.0 domain model:
+const cert = DigitalCalibrationCertificate.parse(dccXmlString);
+console.log(cert.administrativeData.coreData.uniqueIdentifier);
+```
+
+### 2. Build an Eichrecht DC Fast-Charger Calibration Certificate with `MetrologicalCBOR`
+
+```ts
+import { parseDecimal, uncertainty } from '@vanaheimr/metrological-cbor';
+import {
+    DCCData,
+    DCCIdentification,
+    DCCItem,
+    DCCMeasurementResult,
+    DCCQuantity,
+    DCCResult,
+    DCCSoftware,
+    DigitalCalibrationCertificate,
+    encodeCertificateProjectionToMcbor,
+    kilowattHours,
+    samplesToDSIReal,
+    toDSIHybridWithCoherentSI,
+    volts,
+} from '@vanaheimr/dcc';
+
+// Exact decimal Eichrecht energy reading: (50.000 +/- 0.025) kWh, k=2, p=0.95
+const energyReading = kilowattHours('50.000', {
+    uncertainty: uncertainty({
+        magnitude:           parseDecimal('0.025'),
+        coverageFactor:      parseDecimal('2'),
+        coverageProbability: parseDecimal('0.95'),
+        distribution:        'normal',
+    }),
+});
+
+// Coherent SI + legal unit <si:hybrid>: [180.000 MJ, 50.000 kWh]
+const hybridEnergy = toDSIHybridWithCoherentSI(energyReading);
+
+// GUM Type A statistical evaluation from repeated 800 V measurements (pure BigInt arithmetic)
+const certifiedVoltage = samplesToDSIReal(
+    ['800.01', '799.99', '800.00', '800.02', '799.98'],
+    '\\volt',
+    { decimalPlaces: 4, coverageFactor: '2', coverageProbability: '0.95' },
+);
+
+const cert = new DigitalCalibrationCertificate({
+    reportTitle: { de: 'Kalibrierschein', en: 'Calibration Certificate' },
+    administrativeData: {
+        dccSoftware: [new DCCSoftware({ name: '@vanaheimr/dcc', release: '0.1.0' })],
+        coreData: {
+            countryCodeISO3166_1:      'DE',
+            usedLangCodeISO639_1:      ['de', 'en'],
+            mandatoryLangCodeISO639_1: ['de'],
+            uniqueIdentifier:          'DCC-VANAHEIMR-2026-0042',
+            beginPerformanceDate:      '2026-12-19',
+            endPerformanceDate:        '2026-12-19',
+            performanceLocation:       'laboratory',
+        },
+        items: [
+            new DCCItem({
+                name:            '400 kW DC Fast Charger',
+                identifications: [new DCCIdentification({ issuer: 'manufacturer', value: 'HPC-400-42' })],
+            }),
+        ],
+        calibrationLaboratory: {
+            contact: { name: 'GraphDefined Metrology Lab', location: { city: 'Jena', countryCode: 'DE' } },
+        },
+        respPersons: [{ person: { name: 'Dr.-Ing. Metrologe' }, mainSigner: true }],
+        customer:    { name: 'EV Operator GmbH', location: { city: 'Berlin', countryCode: 'DE' } },
+    },
+    measurementResults: [
+        new DCCMeasurementResult({
+            name:    'DC Calibration',
+            results: [
+                new DCCResult({
+                    name: '800 V Load Point',
+                    data: new DCCData([
+                        new DCCQuantity({ id: 'q_u', name: 'DC Voltage', value: certifiedVoltage }),
+                        new DCCQuantity({ id: 'q_e', name: 'Transferred Energy', value: hybridEnergy }),
+                    ]),
+                }),
+            ],
+        }),
+    ],
+});
+
+// 1. Offline PTB XSD 1.0 validation
+console.log(cert.validate().isValid); // true
+
+// 2. Deterministic XML 1.0 output
+const xml = cert.toXmlString();
+
+// 3. Compact binary CBOR Tag 44252 projection
+const mcborBytes = encodeCertificateProjectionToMcbor(cert);
+
+// 4. Exact BigInt GUM compatibility check against a live charger reading
+const liveVoltage = volts('800.01', { uncertainty: uncertainty({ magnitude: parseDecimal('0.01') }) });
+console.log(certifiedVoltage.isCompatibleWith(liveVoltage)); // true
+```
+
+---
+
+## Package Architecture
+
+| Module | Responsibility |
+| --- | --- |
+| `src/errors.ts` | Typed error hierarchy (`DCCError`, `DCCXmlError`, `DCCSchemaError`, `DSIError`, `DCCModelError`) with machine-readable `code`, `line`, `column`, and `path`. |
+| `src/xml/` | Security-hardened, zero-dependency XML 1.0 parser (`parseXml`) and deterministic namespace-aware serializer (`serializeXml`). |
+| `src/schemas/` | Bundled PTB DCC `v3.4.0-rc.4` + D-SI `v2.3.0` + W3C XMLDSig XSDs, structural XSD 1.0 compiler/validator, `DCCSchema`, and `DCCValidationResult`. |
+| `src/dsi/` | Complete PTB D-SI `v2.3.0` domain model (`DSIUnit`, `DSIUnitPid`, `DSIQuantityKindPid`, all 7 GUM uncertainty classes, and all 11 D-SI quantity/list classes). |
+| `src/dcc/` | Complete PTB DCC `v3.4.0` certificate domain model (`DigitalCalibrationCertificate`, `DCCAdministrativeData`, `DCCMeasurementResultList`, formulas, lists, uncertainties, contacts, hashes, binary documents). |
+| `src/metrology/` | `@vanaheimr/metrological-cbor` (IANA CBOR Tag 44252) bridges, Eichrecht `<si:hybrid>` builders, pure `bigint` Type A sample statistics, SI unit helpers, and schema-aware JSON/mCBOR certificate projections. |
+
+---
+
+## Development & Verification
+
+```bash
+# Regenerate or verify embedded TypeScript XSD module
+npm run generate:schemas
+npm run check:schemas
+
+# Type-check against both Node and DOM-free Browser/Neutral tsconfigs
+npm run typecheck
+
+# Strict ESLint (including floating-point ban inside src/dsi/ and src/metrology/)
+npm run lint
+
+# Build dual ESM + CJS bundles and .d.ts declarations
+npm run build
+
+# Run unit, XSD conformance, fast-check fuzzing, and sterile browser-VM bundle tests
+npm test
+npm run test:coverage
+
+# Execute the end-to-end DC fast-charger calibration example
+npm run examples
+
+# Full pre-publish verification pipeline
+npm run verify
+```
+
+---
+
+## License
+
+- **Library source code:** Licensed under the **Apache License 2.0 (`Apache-2.0`)** — Copyright (c) 2026 GraphDefined GmbH. See [`LICENSE`](./LICENSE) and [`NOTICE`](./NOTICE).
+- **Bundled PTB XML Schemas (`schemas/v3.4.0/`):** `dcc.xsd` (Copyright (c) 2019–2026 Physikalisch-Technische Bundesanstalt) and `SI_Format.xsd` (Copyright (c) 2018–2026 Physikalisch-Technische Bundesanstalt) are distributed under the **GNU Lesser General Public License v3.0 (`LGPL-3.0`)**; see [`schemas/v3.4.0/COPYING.LESSER`](./schemas/v3.4.0/COPYING.LESSER). `xmldsig-core-schema.xsd` is distributed under the W3C Software and Document Notice and License.

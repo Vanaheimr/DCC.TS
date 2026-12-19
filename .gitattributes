@@ -1,0 +1,3 @@
+* text=auto eol=lf
+schemas/v3.4.0/** -text
+tests/assets/** -text

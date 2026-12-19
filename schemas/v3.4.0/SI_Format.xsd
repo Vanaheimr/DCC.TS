@@ -1,0 +1,3254 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema version="2.3.0" xmlns:xs="http://www.w3.org/2001/XMLSchema"
+  targetNamespace="https://ptb.de/si"
+  xmlns:si="https://ptb.de/si"
+  elementFormDefault="qualified">
+  
+  <xs:annotation>
+    <xs:documentation xml:lang="en">
+      D-SI - Digital System of Units
+      Copyright (c) 2018 - 2026 Physikalisch-Technische Bundesanstalt (PTB), all rights reserved.
+      
+      This XML Scheme Definition (XSD) is free software: you can redistribute it and/or modify
+      it under the terms of the GNU Lesser General Public License as published by
+      the Free Software Foundation, version 3 of the License.
+      
+      This XSD is distributed in the hope that it will be useful,
+      but WITHOUT ANY WARRANTY; without even the implied warranty of
+      MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+      GNU Lesser General Public License for more details.
+      
+      You should have received a copy of the GNU Lesser General Public License
+      along with this XSD.  If not, see http://www.gnu.org/licenses.
+      
+      CONTACT:            d-si@ptb.de
+      DEVELOPMENT:        https://gitlab1.ptb.de/d-ptb/d-si/xsd-d-si
+      D-SI XSD VERSION:   2.3.0
+      RELEASE DATE:       2026-12-09
+      DOI:                10.5281/zenodo.24689062
+    </xs:documentation>
+    <xs:documentation xml:lang="en">
+      User Guideline
+      Please, refer to the D-SI Wiki to access the latest user guideline for
+      version 2.3.0 of the D-SI XML schema. The Wiki will also provide an overview
+      on D-SI versions, associated user guidelines, and a change history across D-SI versions.
+      This XSD version is issued with guideline version 2026-12
+      
+      Wiki Home: https://gitlab1.ptb.de/d-ptb/d-si/xsd-d-si/-/wikis/home
+      
+      Note: XML annotations within this file do only provide a basic definition of elements
+      and data types. Overarching concepts and principles for the correct implementation of
+      data within XML are exclusively provided within the Wiki. In particular, these are definitions
+      of applicable unit codes, listings of probability density functions and guidance for handling
+      lists of quantity values with univariate and multivariate metadata for uncertainty.
+    </xs:documentation>
+    <xs:documentation xml:lang="en">
+      External sources used with version 2.3.0 of the D-SI
+      - BIPM SI Digital Framework - SI Reference point ontology of units of measurement:
+        # RDF: a https://si-digital-framework.org/SI#MeasurementUnit
+        # Applicable version: SI Digital Framework - SI Reference Point Version 1, including release 1.0.0 and all minor updates 1.x.y with backwards compatible PIDs
+        # PID prefix: https://si-digital-framework.org/SI/units/
+                
+      - BIPM SI Digital Framework ontology of kinds of quantities:
+        # RDF: a https://si-digital-framework.org/SI#QuantityKind
+        # Applicable version: SI Digital Framework - Quantities - Version 1, including release 1.0.0 and all minor updates 1.x.y with backwards compatible PIDs
+        # PID prefix: https://si-digital-framework.org/quantities/
+                
+      - QUDT ontology of units of measurement:
+        # RDF: http://qudt.org/schema/qudt/Unit
+        # Applicable version: QUDT - Version 3,  including release 3.0.0 and all minor updates 3.x.y with backwards compatible PIDs
+        # PID prefix: http://qudt.org/vocab/unit/
+                
+      - QUDT ontology of kinds of quantities:
+        # RDF: http://qudt.org/schema/qudt/QuantityKind
+        # Applicable version: QUDT - Version 3, including release 3.0.0 and all minor updates 3.x.y with backwards compatible PIDs
+        # PID prefix: http://qudt.org/vocab/quantitykind/  
+    </xs:documentation>
+    <xs:documentation xml:lang="en">
+      ACKNOWLEDGEMENT:
+      The development of early versions of the XML scheme was part of the research project EMPIR 17IND02 (title: SmartCom). 
+      This project (17IND02) has received funding from the EMPIR programme, co-financed by the Participating States and 
+      from the European Union's Horizon 2020 research and innovation programme.
+      Further development was supported by project GEMIMEG II and PTB.
+      Finally, thanks to all developers from PTB and our partners around the world for fruitful exchange on requirements
+      and updates.
+    </xs:documentation>
+  </xs:annotation>
+  
+  
+  <!-- ############## D-SI XML ELEMENT DEFINITIONS FOR MEASUREMENT DATA EXCHANGE #################### -->
+  
+  
+  <!-- real quantity values, real value interval and constant -->
+  
+  <xs:element name="real" type="si:realQuantityType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Metadata element definition for a real measurement quantity.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        The following statements of a real quantity are possible.
+        [(m)-mandatory, (o)-optional]
+        
+        1. Basic quantity value
+           (o) - element uniqueID          (si:uniqueIdentifierType, unique identifier (ID))
+           (o) - element label             (xs:string)
+           (o) - element quantityTypeSIDF  (si:sidfQuantityKindType)
+                      or quantityTypeQUDT  (si:qudtQuantityKindType)
+           (m) - element value             (si:decimalType)
+           (m) - element unit              (si:unitType)
+           (o) - element unitPidSIDF       (si:sidfMeasurementUnitType)
+                      or unitPidQUDT       (si:qudtUnitType)
+           (o) - element significantDigit  (si:significantDigitType)
+           (o) - element dateTime          (xs:dateTime)
+           
+        2. Measured quantity value with univariate measurement uncertainty
+           (o) - element uniqueID          (si:uniqueIdentifierType, a unique identifier (ID))
+           (o) - element label             (xs:string)
+           (o) - element quantityTypeSIDF  (si:sidfQuantityKindType)
+                      or quantityTypeQUDT  (si:qudtQuantityKindType)
+           (m) - element value             (si:decimalType)
+           (m) - element unit              (si:unitType)
+           (o) - element unitPidSIDF       (si:sidfMeasurementUnitType)
+                      or unitPidQUDT       (si:qudtUnitType)
+           (o) - element significantDigit  (si:significantDigitType)
+           (o) - element dateTime          (xs:dateTime)
+           
+           (m) - element measurementUncertaintyUnivariate (si:measurementUncertaintyUnivariateType)
+                   # with choice   si:standardMU
+                                or si:expandedMU
+                                or si:coverageIntervalMU
+                                or si:dependenciesMU
+           
+        Note: In case of doubts due to inconsistency between si:unit and si:unitPidSIDF 
+        or si:unitPidQUDT, si:unit will be the binding (compulsory) unit.
+        
+        Deprecated elements:
+           # or [deprecated] si:expandedUnc
+           # or [deprecated] si:coverageInterval
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        <![CDATA[
+          Integration into external XML:
+          <myXML xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:si="https://ptb.de/si">
+            <xs:element name="individualElement">
+              <xs:complexType>
+                <xs:sequence>
+                  <xs:element ref="si:real"/>
+                </xs:sequence>
+              </xs:complexType>
+            </xs:element>
+          </myXML>
+        ]]>
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:complexType name="realQuantityType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Data type defining the elements and structure for a real quantity value.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <!-- optional unique identifier (ID), label and quantity type-->
+      <xs:element name="uniqueID" type="si:uniqueIdentifierType"  minOccurs="0"/>
+      <xs:element name="label" type="xs:string" minOccurs="0"/>
+      <xs:element ref="si:quantityType" minOccurs="0"/>
+      
+      <!-- mandatory information -->
+      <xs:element name="value" type="si:decimalType"/>
+      <xs:element name="unit"  type="si:unitType"/>
+      
+      <!-- optional unit PID, time stamp and significant digit -->
+      <xs:element ref="si:unitPid" minOccurs="0"/>
+      <xs:element name="significantDigit" type="si:significantDigitType" minOccurs="0"/>
+      <xs:element name="dateTime" type="xs:dateTime" minOccurs="0"/>
+      
+      <!-- optional choice of uncertainty statements -->
+      <xs:choice minOccurs="0">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            univariate measurement uncertainty
+          </xs:documentation>
+        </xs:annotation>
+        <xs:element name="measurementUncertaintyUnivariate" type="si:measurementUncertaintyUnivariateType"/>
+        <xs:element name="expandedUnc" type="si:expandedUncType">
+          <xs:annotation>
+            <xs:documentation xml:lang="en">
+              [deprecated element] Use si:measurementUncertaintyUnivariate instead.
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="coverageInterval" type="si:coverageIntervalType">
+          <xs:annotation>
+            <xs:documentation xml:lang="en">
+              [deprecated element] Use si:measurementUncertaintyUnivariate instead.
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+      </xs:choice>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="measurementUncertaintyUnivariateType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+         Data type defining univariate measurement uncertainty elements.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        Applicable elements are:
+        - standard measurement uncertainty (si:standardMU),
+        - expanded measurement uncertainty (si:expandedMU),
+        - a coverage interval (si:coverageIntervalMU), or
+        - dependency model for measurement uncertainty (si:dependenciesMU).
+        
+        Note: Whenever the dependencies model is used, input quantities are required to match
+        the dependency model. For details please refer to the note at the definition of
+        si:dependenciesMUType.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:choice>
+      <xs:element name="standardMU" type="si:standardMUType"/>
+      <xs:element name="expandedMU" type="si:expandedMUType"/>
+      <xs:element name="coverageIntervalMU" type="si:coverageIntervalMUType"/>
+      <xs:element name="dependenciesMU" type="si:dependenciesMUType"/>
+    </xs:choice>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="standardMUType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of standard measurement uncertainty data.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        The following elements are possible:
+        [(m)-mandatory, (o)-optional]
+        
+        (m) - element valueStandardMU       (si:valueStandardMUType)
+        (o) - element distribution          (si:distributionType)
+        (o) - element distrParameter1       (si:distributionParameterType)
+        (o) - element distrParameter2       (si:distributionParameterType)
+        (o) - element degreesOfFreedom      (si:dofType)
+        (o) - element correlations          (si:correlationsType)
+        
+        Note: Element degreesOfFreedom is required, if the data represents input to
+        the dependency model uncertainty (si:dependenciesMU) and in cases where
+        distributions are stated which demand to provide the degrees of freedom as a parameter.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="valueStandardMU" type="si:valueStandardMUType"/>
+      <xs:element name="distribution" type="si:distributionType" minOccurs="0"/>
+      <xs:element name="distrParameter1" type="si:distributionParameterType" minOccurs="0"/>
+      <xs:element name="distrParameter2" type="si:distributionParameterType" minOccurs="0"/>
+      <xs:element name="degreesOfFreedom" type="si:dofType" minOccurs="0"/>
+      <xs:element name="correlations" type="si:correlationsType" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="expandedMUType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of expanded measurement uncertainty data.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        The following elements are possible:
+        [(m)-mandatory, (o)-optional]
+        
+        (m) - element valueExpandedMU      (si:valueExpandedMUType)
+        (m) - element coverageFactor       (si:kValueType)
+        (m) - element coverageProbability  (si:probabilityValueType)
+        (o) - element distribution         (si:distributionType)
+        (o) - element distrParameter1      (si:distributionParameterType)
+        (o) - element distrParameter2      (si:distributionParameterType)
+        (o) - element degreesOfFreedom     (si:dofType)
+        (o) - element correlations         (si:correlationsType)
+        
+        Note: Element degreesOfFreedom is required, if the data represents input to
+        the dependency model uncertainty (si:dependenciesMU) and in cases where
+        distributions are stated which demand to provide the degrees of freedom as a parameter.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="valueExpandedMU" type="si:valueExpandedMUType"/>
+      <xs:element name="coverageFactor" type="si:kValueType"/>
+      <xs:element name="coverageProbability" type="si:probabilityValueType"/>
+      <xs:element name="distribution" type="si:distributionType" minOccurs="0"/>
+      <xs:element name="distrParameter1" type="si:distributionParameterType" minOccurs="0"/>
+      <xs:element name="distrParameter2" type="si:distributionParameterType" minOccurs="0"/>
+      <xs:element name="degreesOfFreedom" type="si:dofType" minOccurs="0"/>
+      <xs:element name="correlations" type="si:correlationsType" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="coverageIntervalMUType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of coverage interval measurement uncertainty data.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        The following elements are possible:
+        [(m)-mandatory, (o)-optional]
+        
+        (m) - element valueStandardMU       (si:valueStandardMUType)
+        (m) - element intervalMin           (si:intervalMinType)
+        (m) - element intervalMax           (si:intervalMaxType)
+        (m) - element coverageProbability   (si:probabilityValueType)
+        (o) - element distribution          (si:distributionType)
+        (o) - element distrParameter1       (si:distributionParameterType)
+        (o) - element distrParameter2       (si:distributionParameterType)
+        (o) - element degreesOfFreedom      (si:dofType)
+        (o) - element correlations          (si:correlationsType)
+        
+        Note: Element degreesOfFreedom is required, if the data represents input to
+        the dependency model uncertainty (si:dependenciesMU) and in cases where
+        distributions are stated which demand to provide the degrees of freedom as a parameter.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="valueStandardMU" type="si:valueStandardMUType"/>
+      <xs:element name="intervalMin" type="si:intervalMinType"/>
+      <xs:element name="intervalMax" type="si:intervalMaxType"/>
+      <xs:element name="coverageProbability" type="si:probabilityValueType"/>
+      <xs:element name="distribution" type="si:distributionType" minOccurs="0"/>
+      <xs:element name="distrParameter1" type="si:distributionParameterType" minOccurs="0"/>
+      <xs:element name="distrParameter2" type="si:distributionParameterType" minOccurs="0"/>
+      <xs:element name="degreesOfFreedom" type="si:dofType" minOccurs="0"/>
+      <xs:element name="correlations" type="si:correlationsType" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="dependenciesMUType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a list of uncertainty components d1,...,dn (dependencies).
+        A combined standard measurement uncertainty is calculated from these dependencies by
+        u = sqrt(d1*d1 + ... + dn*dn + 2*d1*d2*r12 +...).
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        The following elements are possible:
+        [(m)-mandatory, (o)-optional]
+        
+        (o) - element valueStandardMU            (si:valueStandardMUType, combined standard measurement uncertainty value based on dependencies)
+        (o) - element label                      (XML list of xs:string)
+        (m) - element inputQuantityID            (XML list of si:uniqueIdentifierType, unique identifiers (IDs))
+        (m) - element valueContributionMU           (XML list of si:valueContributionMUXMLListType)
+        (o) - element effectiveDegreesOfFreedom  (si:dofType - xs:double)
+        
+        Note 1: Whenever the dependency model is used, the following requirements must be fulfilled:
+         # 1 The measured quantity Y has unit [A] and for the dependency model for the uncertainty
+             of Y, all contributions ci*ui apply to the unit [A] too.
+         # 2 For all input quantities Xi linked to this dependency model, uncertainties must be
+             provided including the kind of distribution and the degrees of freedom.
+         # 3 For all input quantities Xi, the unit [Bi] must match the unit which allows to calculate
+             the Jacobian value by dividing the associated contribution by the standard measurement
+             uncertainty value vi [Bi] of the input quantity. Practically this means ci*ui [A] / vi [Bi] = ci.
+        
+        Note 2: Element si:valueStandardMU reports the combined standard measurement uncertainty
+        value that was evaluated according to the dependency model including known correlations
+        across input data. In case of inconsistencies between the provided data on dependencies and
+        their linked input and the combined standard measurement uncertainty value, si:valueStandardMU
+        is the prevailing value. If the data is reported as part of a traceability chain (e.g., a
+        result of calibration), it is strongly recommended to report si:valueStandardMU.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="valueStandardMU" type="si:valueStandardMUType" minOccurs="0"/>
+      <xs:element name="label" type="si:stringXMLListType" minOccurs="0"/>
+      <xs:element name="inputQuantityID" type="si:uniqueIdentifierXMLListType"/>
+      <xs:element name="valueContributionMU" type="si:valueContributionMUXMLListType"/>
+      <xs:element name="effectiveDegreesOfFreedom" type="si:dofType" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="correlationsType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        A list of correlation values for a given
+        measurement uncertainty (part of dependency model.)
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        The following elements are possible:
+        [(m)-mandatory]
+        
+        (m) - element valueCorrelation		(XML list of correlation values - si:valueCorrelationXMLListType)
+        (m) - element correlatedQuantityID	(XML list of unique identifiers - si:uniqueIdentifierXMLListType)
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="valueCorrelation" type="si:valueCorrelationXMLListType"/>
+      <xs:element name="correlatedQuantityID" type="si:uniqueIdentifierXMLListType"/>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:element name="realInterval" type="si:realIntervalType">
+    <xs:annotation>
+      <xs:documentation>
+        A real valued interval. The interval is defined by a
+        lower bound and an upper bound value. The boundaries can be inclusive or
+        exclusive. The interval defines a set (or domain) of real values.
+        Each interval must be provided with the unit of measurement.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        Definition of a realInterval element:
+        [(m)-mandatory, (o)-optional]
+        
+        (o) - element label                     (xs:string)
+        (m) - element valueLowerBoundIncluded   (si:intervalMinType)
+                   or valueLowerBoundExcluded   (si:intervalMinExcludedType)
+        (m) - element valueUpperBoundIncluded   (si:intervalMaxType)
+                   or valueUpperBoundExcluded   (si:intervalMaxExcludedType)
+        (m) - element unit                      (si:unitType)
+        (o) - element unitPidSIDF               (si:sidfMeasurementUnitType)
+                    or unitPidQUDT              (si:qudtUnitType)
+        (o) - element quantityTypeSIDF          (si:sidfQuantityKindType)
+                   or quantityTypeQUDT          (si:qudtQuantityKindType)
+        (o) - element dateTime                  (xs:dateTime)
+        
+        Note: In case of doubts due to inconsistency between si:unit and si:unitPidSIDF
+        or si:unitPidQUDT, si:unit will be the binding (compulsory) unit.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:complexType name="realIntervalType">
+    <xs:annotation>
+      <xs:documentation>
+        Definition of a data type to represent real valued intervals.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+    
+    <!-- optional label element -->
+    <xs:element name="label" type="xs:string" minOccurs="0"/>
+    
+    <!-- mandatory information -->
+    <xs:choice>
+      <xs:element name="valueLowerBoundIncluded" type="si:intervalMinType"/>
+      <xs:element name="valueLowerBoundExcluded" type="si:intervalMinExcludedType"/>
+    </xs:choice>
+    <xs:choice>
+      <xs:element name="valueUpperBoundIncluded" type="si:intervalMaxType"/>
+      <xs:element name="valueUpperBoundExcluded" type="si:intervalMaxExcludedType"/>
+    </xs:choice>
+    <xs:element name="unit" type="si:unitType"/>
+    
+    <!-- optional unit PID, quantity type and time stamp -->
+    <xs:element ref="si:unitPid" minOccurs="0"/>
+    <xs:element ref="si:quantityType"  minOccurs="0"/>
+    <xs:element name="dateTime" type="xs:dateTime" minOccurs="0"/>
+   </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:element name="constant" type="si:constantQuantityType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a structure for real quantity values, that represent for fundamental
+        physical constants and mathematical constants.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        The element has the following components:
+        [(m)-mandatory, (o)-optional]
+        
+        (o) - element uniqueID                  (si:uniqueIdentifierType, unique identifier (ID))
+        (o) - element label                     (xs:string)
+        (o) - element quantityTypeSIDF          (si:sidfQuantityKindType)
+                   or quantityTypeQUDT          (si:qudtQuantityKindType)
+        (m) - element value                     (si:decimalType)
+        (m) - element unit                      (si:unitType)
+        (o) - element unitPidSIDF               (si:sidfMeasurementUnitType)
+                   or unitPidQUDT               (si:qudtUnitType)
+        (o) - element significantDigit          (si:significantDigitType)
+        (o) - element dateTime                  (xs:dateTime)
+        (o) - element valueStandardMU           (si:valueStandardMUType, decimal >= 0)
+        (o) - element distribution              (xs:ditributionType)
+        (o) - element distrParameter1           (si:distributionParameterType)
+        (o) - element distrParameter2           (si:distributionParameterType)
+        (o) - element degreesOfFreedom          (si:dofType)
+        (o) - element correlations              (si:correlationsType)
+        
+        Note 1: The value and the uncertainty have the unit specified by the element unit.
+        For fundamental physical constants, that are defined experimentally, the
+        uncertainty is the standard deviation.
+        
+        Note 2: For rounded mathematical constants, the uncertainty is the standard deviation
+        of a rectangular distribution (element value defines center point), that
+        contains the exact value of the constant with 100 percent probability.
+        
+        Note 3: Element degreesOfFreedom is required, if the data represents input to
+        the dependency model uncertainty (si:dependenciesMU) and in cases where
+        distributions are stated which demand to provide the degrees of freedom as a parameter.
+        
+        Note 4: In case of doubts due to inconsistency between si:unit and si:unitPidSIDF
+        or si:unitPidQUDT, si:unit will be the binding (compulsory) unit.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:complexType name="constantQuantityType">
+    <xs:sequence>
+      <!-- optional unique identifier (ID), label and quantity type-->
+      <xs:element name="uniqueID" type="si:uniqueIdentifierType"  minOccurs="0"/>
+      <xs:element name="label" type="xs:string" minOccurs="0"/>
+      <xs:element ref="si:quantityType" minOccurs="0"/>
+      
+      <!-- mandatory information -->
+      <xs:element name="value" type="si:decimalType"/>
+      <xs:element name="unit"  type="si:unitType"/>
+      
+      <!-- optional unit PID, quantity type, time stamp and significant digit -->
+      <xs:element ref="si:unitPid" minOccurs="0"/>
+      <xs:element name="significantDigit" type="si:significantDigitType" minOccurs="0"/>
+      <xs:element name="dateTime" type="xs:dateTime" minOccurs="0"/>
+      
+      <!-- optional uncertainty -->
+      <xs:element name="valueStandardMU" type="si:valueStandardMUType" minOccurs="0"/>
+      
+      <!-- deprecated element uncertainty: use valueStandardMU instead -->
+      <xs:element name="uncertainty" type="si:uncertaintyValueType" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            [deprecated element] Use si:valueStandardMU instead.
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      
+      <!-- optional uncertainty properties -->
+      <xs:element name="distribution" type="xs:string" minOccurs="0"/>
+      <xs:element name="distrParameter1" type="si:distributionParameterType" minOccurs="0"/>
+      <xs:element name="distrParameter2" type="si:distributionParameterType" minOccurs="0"/>
+      <xs:element name="degreesOfFreedom" type="si:dofType" minOccurs="0"/>
+      <xs:element name="correlations" type="si:correlationsType" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <!-- real quantity value list (vector) -->    
+  
+  <xs:element name="realList" type="si:realListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Meta data element definition for a list of real measurement quantities.
+        The list can represent independent measurement quantities, either single-valued or multivariate (vectors, or measurement series).
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        A list can provide the following structures:
+        - list of one or more si:real elements
+        - optional list timestamp, list label, list quantityType  and/or list unit (including unit PIDs)
+        - optional list univariate uncertainty statement with list unit
+        - optional multivariate hyper-elliptical or hyper-rectangular coverage region
+        
+        Note: In case of doubts due to inconsistency between si:listUnit and si:listUnitPidSIDF
+        or si:listUnitPidQUDT, si:listUnit will be the binding (compulsory) unit.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+   
+   
+  <xs:complexType name="realListType">
+    <xs:sequence>
+      <!-- optional label of the list-->
+      <xs:element name="label" type="xs:string" minOccurs="0"/>
+      <!-- optional list time stamp -->
+      <xs:element name="dateTime" type="xs:dateTime" minOccurs="0"/>
+      <!-- optional list quantityType -->
+      <xs:element ref="si:listQuantityType" minOccurs="0"/>
+      <!-- optional list unit -->
+      <xs:element name="listUnit" type="si:unitType" minOccurs="0"/>
+      <!-- optional list unit PID -->
+      <xs:element ref="si:listUnitPid" minOccurs="0"/>
+      <!-- optional list significant digit -->
+      <xs:element name="listSignificantDigit" type="si:significantDigitType" minOccurs="0"/>
+      
+      <!-- deprecated wrong spelled element listsignificantDigit-->
+      <xs:element name="listsignificantDigit" type="si:significantDigitType" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            [deprecated element] Use si:listSignificantDigit instead.
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      
+      <!-- optional list uncertainty -->
+      <xs:element name="listMeasurementUncertaintyUnivariate" type="si:listMeasurementUncertaintyUnivariateType" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            Definition of a structure, for a global univariate uncertainty, that
+            is used within the list structure with a list of real quantities.
+            The global univariate uncertainty can either be given as an expanded
+            measurement uncertainty or as a coverage interval.
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      
+      <xs:element name="listUnivariateUnc" type="si:listUnivariateUncType" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            [deprecated element] use si:listMeasurementUncertaintyUnivariate instead.
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      
+      <!-- mandatory list of real elements -->
+      <xs:element name="real" type="si:realInListType" maxOccurs="unbounded">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            Meta data element definition for a real measurement quantity in list.
+            This implementation differs from the pure real quantity in the way that
+            the unit component is optional in order to allow a combination with
+            a global unit in the list of real quantities.
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      
+      <!-- optional multivariate uncertainty statement -->
+      <xs:choice minOccurs="0">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            multivariate measurement uncertainty
+          </xs:documentation>
+        </xs:annotation>
+        <xs:element name="measurementUncertaintyMultivariate" type="si:measurementUncertaintyMultivariateType"/>
+        
+        <xs:element name="ellipsoidalRegion" type="si:ellipsoidalRegionType">
+          <xs:annotation>
+            <xs:documentation xml:lang="en">
+              [deprecated element] Use si:measurementUncertaintyMultivariate instead.
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="rectangularRegion" type="si:rectangularRegionType">
+          <xs:annotation>
+            <xs:documentation xml:lang="en">
+              [deprecated element] Use si:measurementUncertaintyMultivariate instead.
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+      </xs:choice>
+    </xs:sequence>
+  </xs:complexType>
+   
+   
+  <xs:complexType name="realInListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        The following statements of a real quantity in a list are possible:
+        [(m)-mandatory, (o)-optional]
+        
+        1. Basic quantity value
+           (o) - element uniqueID           (si:uniqueIdentifierType, unique identifier (ID))
+           (o) - element label              (xs:string)
+           (o) - element quantityTypeSIDF   (si:sidfQuantityKindType)
+                      or quantityTypeQUDT   (si:qudtQuantityKindType)
+           (m) - element value              (si:decimalType)
+           (o) - element unit               (si:unitType, si:unit or si:listUnit must be provided)
+           (o) - element unitPidSIDF        (si:sidfMeasurementUnitType)
+                      or unitPidQUDT        (si:qudtUnitType)
+           (o) - element significantDigit   (si:significantDigitType)
+           (o) - element dateTime           (xs:dateTime)
+           
+        2. Measured quantity value with univariate measurement uncertainty
+           (o) - element uniqueID           (si:uniqueIdentifierType, unique identifier (ID))
+           (o) - element label              (xs:string)
+           (o) - element quantityTypeSIDF   (si:sidfQuantityKindType)
+                      or quantityTypeQUDT   (si:qudtQuantityKindType)
+           (m) - element value              (si:decimalType)
+           (m) - element unit               (si:unitType, si:unit or si:listUnit must be provided)
+           (o) - element unitPidSIDF        (si:sidfMeasurementUnitType)
+                      or unitPidQUDT        (si:qudtUnitType)
+           (o) - element significantDigit   (si:significantDigitType)
+           (o) - element dateTime           (xs:dateTime)
+           
+           (m) - element measurementUncertaintyUnivariate (si:measurementUncertaintyUnivariateType)
+                     # with choice   si:standardMU
+                                  or si:expandedMU
+                                  or si:coverageIntervalMU
+                                  or si:dependenciesMU 
+                
+        Note: In case of doubts due to inconsistency between si:unit and si:unitPidSIDF
+        or si:unitPidQUDT, si:unit will be the binding (compulsory) unit.
+        
+        Deprecated elements are:
+           # [deprecated]  si:expandedUnc
+           # [deprecated]  si:coverageInterval
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <!-- optional unique identifier (ID), local label and local quantity type-->
+      <xs:element name="uniqueID" type="si:uniqueIdentifierType"  minOccurs="0"/>
+      <xs:element name="label" type="xs:string" minOccurs="0"/>
+      <xs:element ref="si:quantityType" minOccurs="0"/>
+      
+      <!-- mandatory information -->
+      <xs:element name="value" type="si:decimalType"/>
+      <!-- if list unit, then do not write this local unit -->
+      <xs:element name="unit"  type="si:unitType" minOccurs="0"/>
+      <!-- optional unit PID, local time stamp and significant digit -->
+      <xs:element ref="si:unitPid" minOccurs="0"/>
+      <xs:element name="significantDigit" type="si:significantDigitType" minOccurs="0"/>
+      <xs:element name="dateTime" type="xs:dateTime" minOccurs="0"/>
+      
+      <!-- optional choice of local uncertainty statements -->
+      <xs:choice minOccurs="0">
+        <xs:element name="measurementUncertaintyUnivariate" type="si:measurementUncertaintyUnivariateType">
+          <xs:annotation>
+            <xs:documentation xml:lang="en">
+              univariate measurement uncertainty
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        
+        <xs:element name="measurementUncertaintyUnivaraite" type="si:measurementUncertaintyUnivariateType">
+          <xs:annotation>
+            <xs:documentation xml:lang="en">
+              [deprecated element] Use si:measurementUncertaintyUnivariate instead.
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="expandedUnc" type="si:expandedUncType">
+          <xs:annotation>
+            <xs:documentation xml:lang="en">
+              [deprecated element] Use si:measurementUncertaintyUnivariate instead.
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="coverageInterval" type="si:coverageIntervalType">
+          <xs:annotation>
+            <xs:documentation xml:lang="en">
+              [deprecated element] Use si:measurementUncertaintyUnivariate instead.
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+      </xs:choice>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="listMeasurementUncertaintyUnivariateType">
+    <xs:choice>
+      <xs:annotation>
+        <xs:documentation xml:lang="en">Data type defining univariate measurement uncertainty elements
+          for specifying uncertainty valid for all si:real elements in a list. Applicable elements are:
+          - standard measurement uncertainty (si:standardMU),
+          - expanded measurement uncertainty (si:expandedMU),
+          - a coverage interval (si:coverageIntervalMU), or
+          - dependency model for measurement uncertainty (si:dependenciesMU).
+          
+          Note: Whenever the dependencies model is used, input quantities are required to match 
+          the dependency model. For details please refer to the note at the definition of 
+          si:dependenciesMUType.
+        </xs:documentation>
+      </xs:annotation>
+      <xs:element name="standardMU" type="si:standardMUType"/>
+      <xs:element name="expandedMU" type="si:expandedMUType"/>
+      <xs:element name="coverageIntervalMU" type="si:coverageIntervalMUType"/>
+      <xs:element name="dependenciesMU" type="si:dependenciesMUType"/>
+      
+      <!-- deprecated types -->
+      <xs:element name="expandedUnc" type="si:expandedUncType">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            [deprecated element] Use si:expandedMU instead.
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="coverageInterval" type="si:coverageIntervalType">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            [deprecated element] Use si:coverageIntervalMU instead.
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+    </xs:choice>
+  </xs:complexType>
+    
+    
+  <xs:complexType name="measurementUncertaintyMultivariateType">
+    <xs:choice>
+      <xs:annotation>
+        <xs:documentation xml:lang="en">
+          Data type defining multivariate measurement uncertainty models
+          for use in lists of real and complex quantity values. Applicable elements are:
+          - hyper-ellipsoidal coverage region (si:ellipsoidalRegionMU),
+          - hyper-rectangular coverage region (si:rectangularRegionMU)
+          
+          Note: Multivariate dependencies are established through si:real and si:complex
+          elements in lists.
+        </xs:documentation>
+      </xs:annotation>
+      <xs:element name="ellipsoidalRegionMU" type="si:ellipsoidalRegionMUType"/>
+      <xs:element name="rectangularRegionMU" type="si:rectangularRegionMUType"/>
+    </xs:choice>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="ellipsoidalRegionMUType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Hyper-ellipsoidal coverage region type.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        The element has the following components:
+        [(m)-mandatory, (o)-optional]
+        
+        (m) - element covarianceMatrix          (si:covarianceMatrixType)
+        (m) - element coverageFactor            (si:kValueType)
+        (m) - element coverageProbability       (si:probabilityValueType)
+        (o) - element distribution              (si:distributionType)
+        (o) - element degreesOfFreedom          (si:dofType)
+        
+        Note: Element degreesOfFreedom is required, if the data represents input to
+        the dependency model uncertainty (si:dependenciesMU) and in cases where
+        distributions are stated which demand to provide the degrees of freedom as a parameter.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <!-- covariance matrix data -->
+      <xs:element name="covarianceMatrix" type="si:covarianceMatrixType"/>
+      <!-- coverage properties of region -->
+      <xs:element name="coverageFactor" type="si:kValueType"/>
+      <xs:element name="coverageProbability" type="si:probabilityValueType"/>
+      <!-- optional information about distribution -->
+      <xs:element name="distribution" type="si:distributionType" minOccurs="0"/>
+      <xs:element name="degreesOfFreedom" type="si:dofType" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="rectangularRegionMUType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Hyper-rectangular coverage region type.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        The element has the following components:
+        [(m)-mandatory, (o)-optional]
+        
+        (m) - element covarianceMatrix          (si:covarianceMatrixType)
+        (m) - element coverageFactor            (si:kValueType)
+        (m) - element coverageProbability       (si:probabilityValueType)
+        (o) - element distribution              (si:distributionType)
+        (o) - element degreesOfFreedom          (si:dofType)
+        
+        Note: Element degreesOfFreedom is required, if the data represents input to
+        the dependency model uncertainty (si:dependenciesMU) and in cases where
+        distributions are stated which demand to provide the degrees of freedom as a parameter.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <!-- covariance matrix data -->
+      <xs:element name="covarianceMatrix" type="si:covarianceMatrixType"/>
+      <!-- coverage properties of region -->
+      <xs:element name="coverageFactor" type="si:kValueType"/>
+      <xs:element name="coverageProbability" type="si:probabilityValueType"/>
+      <!-- optional information about distribution -->
+      <xs:element name="distribution" type="si:distributionType" minOccurs="0"/>
+      <xs:element name="degreesOfFreedom" type="si:dofType" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:element name="covarianceMatrix" type="si:covarianceMatrixType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a covariance matrix element that is used for
+        multidimensional uncertainty statements in the D-SI format.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        A covariance matrix has n column elements.
+        The dimension of the covariance matrix is the amount of columns.
+        Each column contains the covariance values of one column of the
+        covariance matrix.
+        The order of the columns is from left to right column in the
+        covariance matrix.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:complexType name="covarianceMatrixType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a covariance matrix. It is a list of columns of the matrix.
+        Each column provides a list of covariance values.
+        
+        Note: If the covariance matrix is  used within the bivariate uncertainty of si:complex
+        or within the multivariate uncertainty of a list of si:complex, then the dimensions
+        of columns and lines refer to the kind of coordinates used in si:complex (either
+        covariance values for Cartesian coordinates or for polar-coordinate form).
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="column" minOccurs="1" maxOccurs="unbounded">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            Definition of a column in the covariance matrix.
+          </xs:documentation>
+          <xs:documentation xml:lang="en">
+            The column has n covariance elements, where
+            n is the amount of columns in the covariance matrix.
+            
+            The covariance elements are ordered as in the covariance matrix, started
+            at the element in the first row of the matrix and going to the
+            last row of the matrix.
+          </xs:documentation>
+        </xs:annotation>
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="covariance" minOccurs="1" maxOccurs="unbounded">
+              <xs:annotation>
+                <xs:documentation xml:lang="en">
+                  Each covariance component is defined by
+                  - element value     (si:decimalType)
+                  - element unit      (si:unitType)
+                </xs:documentation>
+              </xs:annotation>
+              <xs:complexType>
+                <xs:sequence>
+                  <xs:element name="value" type="si:decimalType"/>
+                  <xs:element name="unit" type="si:unitType"/>
+                </xs:sequence>
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:element name="realListXMLList" type="si:realListXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Meta data element definition for a list of real measurement quantities based on
+        the XML type xsd:list. The list can represent independent measurement or multivariate
+        vector quantities. The listed data is separated by blank spaces allowing a memory
+        saving implementation of large data sets.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        A list can provide the following structures:
+        - list of one or more si:value elements separated by blank spaces
+        - list of one or more si:unit elements separated by blank spaces
+        - optional listing of labels, significantDigit elements,  unit PIDs (SIRP, QUDT),
+          quantity type PIDs (SIDF, QUDT), timestamps, list labels, unique identifiers (IDs)
+        - optional list univariate uncertainty statements and
+        - optional multivariate hyper-elliptical or hyper-rectangular coverage region
+        
+        Note: In case of doubts due to inconsistency between si:unitXMLList and si:unitPidSIDFXMLList
+        or si:unitPidQUDTXMLList, si:unitXMLList will be the binding (compulsory) unit list.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:complexType name="realListXMLListType">
+    <xs:sequence>
+      <!-- optional lists of unique identifiers (IDs), labels and quantity types-->
+      <xs:element name="uniqueIDXMLList" type="si:uniqueIdentifierXMLListType"  minOccurs="0"/>
+      <xs:element name="labelXMLList" type="si:stringXMLListType" minOccurs="0"/>
+      <xs:element ref="si:quantityTypeXMLList" minOccurs="0"/>
+      
+      <!-- mandatory information -->
+      <xs:element name="valueXMLList" type="si:decimalXMLListType"/>
+      <xs:element name="unitXMLList"  type="si:unitXMLListType"/>
+      
+      <!-- optional unit PID, local time stamp and significant digit -->
+      <xs:element ref="si:unitPidXMLList" minOccurs="0"/>
+      <xs:element name="significantDigitXMLList" type="si:significantDigitXMLListType" minOccurs="0"/>
+      <xs:element name="dateTimeXMLList" type="si:dateTimeXMLListType" minOccurs="0"/>
+      
+      <!-- optional choice of uncertainty statements -->
+      <xs:choice minOccurs="0">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            univariate measurement uncertainty
+          </xs:documentation>
+        </xs:annotation>
+        <xs:element name="measurementUncertaintyUnivariateXMLList" type="si:measurementUncertaintyUnivariateXMLListType"/>
+        <xs:element name="expandedUncXMLList" type="si:expandedUncXMLListType">
+          <xs:annotation>
+            <xs:documentation xml:lang="en">
+              [deprecated element] Use si:measurementUncertaintyUnivariateXMLList instead.
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="coverageIntervalXMLList" type="si:coverageIntervalXMLListType">
+          <xs:annotation>
+            <xs:documentation xml:lang="en">
+              [deprecated element] Use si:measurementUncertaintyUnivariateXMLList instead.
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+      </xs:choice>
+      
+      <xs:choice minOccurs="0">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            multivariate measurement uncertainty
+          </xs:documentation>
+        </xs:annotation>
+        <xs:element name="measurementUncertaintyMultivariateXMLList" type="si:measurementUncertaintyMultivariateXMLListType"/>
+        
+        <!-- deprecated elements -->
+        <xs:element name="ellipsoidalRegionXMLList" type="si:ellipsoidalRegionType">
+          <xs:annotation>
+            <xs:documentation xml:lang="en">
+              [deprecated element] Use si:measurementUncertaintyMultivariateXMLList instead.
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="rectangularRegionXMLList" type="si:rectangularRegionType">
+          <xs:annotation>
+            <xs:documentation xml:lang="en">
+              [deprecated element] Use si:measurementUncertaintyMultivariateXMLList instead.
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+      </xs:choice>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="measurementUncertaintyUnivariateXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        univariate measurement uncertainty as XML List
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        Data type defining univariate measurement uncertainty elements in the XML List format.
+        Applicable elements are:
+        - XML List of standard measurement uncertainties (si:standardMUXMLList),
+        - XML List of expanded measurement uncertainties (si:expandedMUXMLList),
+        - XML List of coverage intervals (si:coverageIntervalMUXMLList), or
+        - XML List of dependency based measurement uncertainties (si:dependenciesMUXMLList).
+        
+        Note: Whenever the dependencies model is used, input quantities are required to match 
+        the dependency model. For details please refer to the note at the definition of 
+        si:dependenciesMUType.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:choice>
+      <xs:element name="standardMUXMLList" type="si:standardMUXMLListType"/>
+      <xs:element name="expandedMUXMLList" type="si:expandedMUXMLListType"/>
+      <xs:element name="coverageIntervalMUXMLList" type="si:coverageIntervalMUXMLListType"/>
+      <xs:element name="dependenciesMUXMLList" type="si:dependenciesMUXMLListType"/>
+    </xs:choice>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="standardMUXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a standard measurement uncertainty data list based on xs:list.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        The following elements are possible:
+        [(m)-mandatory, (o)-optional]
+        
+        (m) - element valueStandardMUXMLList        (XML list of si:valueStandardMUType)
+        (o) - element distributionXMLList           (XML list of si:distributionType)
+        (o) - element distrParameter1XMLList        (XML list of si:distributionParameterXMLListType)
+        (o) - element distrParameter2XMLList        (XML list of si:distributionParameterXMLListType)
+        (o) - element degreesOfFreedomXMLList       (XML list of si:dofXMLListType)
+        
+        Note: Element degreesOfFreedomXMLList is required for all components of the list, if the data represents input to
+        the dependency model uncertainty (si:dependenciesMU) and in cases where
+        distributions are stated which demand to provide the degrees of freedom as a parameter.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="valueStandardMUXMLList" type="si:valueStandardMUXMLListType"/>
+      <xs:element name="distributionXMLList" type="si:distributionXMLListType" minOccurs="0"/>
+      <xs:element name="distrParameter1XMLList" type="si:distributionParameterXMLListType" minOccurs="0"/>
+      <xs:element name="distrParameter2XMLList" type="si:distributionParameterXMLListType" minOccurs="0"/>
+      <xs:element name="degreesOfFreedomXMLList" type="si:dofXMLListType" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="expandedMUXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of expanded measurement uncertainty data within xs:list
+        structure of data separated by blank spaces.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        The following elements are possible:
+        [(m)-mandatory, (o)-optional]
+        
+        (m) - element valueExpandedMUXMLList        (XML list of si:valueExpandedMUType)
+        (m) - element coverageFactorXMLList         (XML list of si:kValueType)
+        (m) - element coverageProbabilityXMLList    (XML list of si:probabilityValueType)
+        (o) - element distributionXMLList           (XML list of si:distributionType)
+        (o) - element distrParameter1XMLList        (XML list of si:distributionParameterXMLListType)
+        (o) - element distrParameter2XMLList        (XML list of si:distributionParameterXMLListType)
+        (o) - element degreesOfFreedomXMLList       (XML list of si:dofXMLListType)
+        
+        Note: Element degreesOfFreedomXMLList is required for all components of the list, if the data represents input to
+        the dependency model uncertainty (si:dependenciesMU) and in cases where
+        distributions are stated which demand to provide the degrees of freedom as a parameter.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="valueExpandedMUXMLList" type="si:valueExpandedMUXMLListType"/>
+      <xs:element name="coverageFactorXMLList" type="si:kValueXMLListType"/>
+      <xs:element name="coverageProbabilityXMLList" type="si:probabilityValueXMLListType"/>
+      <xs:element name="distributionXMLList" type="si:distributionXMLListType" minOccurs="0"/>
+      <xs:element name="distrParameter1XMLList" type="si:distributionParameterXMLListType" minOccurs="0"/>
+      <xs:element name="distrParameter2XMLList" type="si:distributionParameterXMLListType" minOccurs="0"/>
+      <xs:element name="degreesOfFreedomXMLList" type="si:dofXMLListType" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="coverageIntervalMUXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of coverage interval measurement uncertainty data within xs:list
+        structure of data separated by blank spaces.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        The following elements are possible:
+        [(m)-mandatory, (o)-optional]
+        
+        (m) - element valueStandardMUXMLList        (XML list of si:valueStandardMUType)
+        (m) - element intervalMinXMLList            (XML list of si:intervalMinType)
+        (m) - element intervalMaxXMLList            (XML list of si:intervalMaxType)
+        (m) - element coverageProbabilityXMLList    (XML list of si:probabilityValueType)
+        (o) - element distributionXMLList           (XML list of si:distributionType)
+        (o) - element distrParameter1XMLList        (XML list of si:distributionParameterXMLListType)
+        (o) - element distrParameter2XMLList        (XML list of si:distributionParameterXMLListType)
+        (o) - element degreesOfFreedomXMLList       (XML list of si:dofXMLListType)
+        
+        Note: Element degreesOfFreedomXMLList is required for all components of the list, if the data represents input to
+        the dependency model uncertainty (si:dependenciesMU) and in cases where
+        distributions are stated which demand to provide the degrees of freedom as a parameter.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="valueStandardMUXMLList" type="si:valueStandardMUXMLListType"/>
+      <xs:element name="intervalMinXMLList" type="si:intervalMinXMLListType"/>
+      <xs:element name="intervalMaxXMLList" type="si:intervalMaxXMLListType"/>
+      <xs:element name="coverageProbabilityXMLList" type="si:probabilityValueXMLListType"/>
+      <xs:element name="distributionXMLList" type="si:distributionXMLListType" minOccurs="0"/>
+      <xs:element name="distrParameter1XMLList" type="si:distributionParameterXMLListType" minOccurs="0"/>
+      <xs:element name="distrParameter2XMLList" type="si:distributionParameterXMLListType" minOccurs="0"/>
+      <xs:element name="degreesOfFreedomXMLList" type="si:dofXMLListType" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="measurementUncertaintyMultivariateXMLListType">
+    <xs:choice>
+      <xs:annotation>
+        <xs:documentation xml:lang="en">
+          Data type defining multivariate measurement uncertainty models within the XML List framework.
+          Applicable elements are:
+          - hyper-ellipsoidal coverage region encoded in XML Lists (si:ellipsoidalRegionMUXMLList),
+          - hyper-rectangular coverage region encoded in XML Lists  (si:rectangularRegionMUXMLList)
+          - multivariate dependencies encoded in XML Lists  (si:multiDependenciesMUXMLList)
+          
+          Note: Whenever the dependencies model is used, input quantities are required to match 
+          the dependency model. For details please refer to the note at the definition of 
+          si:dependenciesMUType.
+        </xs:documentation>
+      </xs:annotation>
+      <xs:element name="ellipsoidalRegionMUXMLList" type="si:ellipsoidalRegionMUXMLListType"/>
+      <xs:element name="rectangularRegionMUXMLList" type="si:rectangularRegionMUXMLListType"/>
+      <xs:element name="multiDependenciesMUXMLList" type="si:multiDependenciesMUXMLListType"/>
+    </xs:choice>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="ellipsoidalRegionMUXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Hyper-ellipsoidal coverage region type within xs:list
+        structure of data separated by blank spaces.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        The element has the following components:
+        [(m)-mandatory, (o)-optional]
+        
+        (m) - element covarianceMatrixXMLList       (substructure si:covarianceMatrixXMLListType)
+        (m) - element coverageFactorXMLList         (XML List of si:kValueXMLListType - only single entry)
+        (m) - element coverageProbabilityXMLList    (XML List of si:probabilityValueXMLListType - only single entry)
+        (o) - element distributionXMLList           (XML List of si:distributionType - only single entry)
+        (o) - element degreesOfFreedomXMLList       (XML List of si:dofXMLListType - only single entry)
+        
+        Note: Element degreesOfFreedomXMLList is required, if the data represents input to
+        the dependency model uncertainty (si:dependenciesMU) and in cases where
+        distributions are stated which demand to provide the degrees of freedom as a parameter.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <!-- covariance matrix data -->
+      <xs:element name="covarianceMatrixXMLList" type="si:covarianceMatrixXMLListType"/>
+      <!-- coverage properties of region -->
+      <xs:element name="coverageFactorXMLList" type="si:kValueXMLListType"/>
+      <xs:element name="coverageProbabilityXMLList" type="si:probabilityValueXMLListType"/>
+      <!-- optional information about distribution -->
+      <xs:element name="distributionXMLList" type="si:distributionXMLListType" minOccurs="0"/>
+      <xs:element name="degreesOfFreedomXMLList" type="si:dofXMLListType" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="rectangularRegionMUXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Hyper-rectangular coverage region type within xs:list
+        structure of data separated by blank spaces.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        The element has the following components:
+        [(m)-mandatory, (o)-optional]
+        
+        (m) - element covarianceMatrixXMLList       (substructure si:covarianceMatrixXMLListType)
+        (m) - element coverageFactorXMLList         (XML List of si:kValueXMLListType - only single entry)
+        (m) - element coverageProbabilityXMLList    (XML List of si:probabilityValueXMLListType - only single entry)
+        (o) - element distributionXMLList           (XML List of si:distributionType - only single entry)
+        (o) - element degreesOfFreedomXMLList       (XML List of si:dofXMLListType - only single entry)
+        
+        Note: Element degreesOfFreedomXMLList is required, if the data represents input to
+        the dependency model uncertainty (si:dependenciesMU) and in cases where
+        distributions are stated which demand to provide the degrees of freedom as a parameter.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <!-- covariance matrix data -->
+      <xs:element name="covarianceMatrixXMLList" type="si:covarianceMatrixXMLListType"/>
+      <!-- coverage properties of region -->
+      <xs:element name="coverageFactorXMLList" type="si:kValueXMLListType"/>
+      <xs:element name="coverageProbabilityXMLList" type="si:probabilityValueXMLListType"/>
+      <!-- optional information about distribution -->
+      <xs:element name="distributionXMLList" type="si:distributionXMLListType" minOccurs="0"/>
+      <xs:element name="degreesOfFreedomXMLList" type="si:dofXMLListType" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="covarianceMatrixXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a covariance matrix within xs:list structure of data separated by blank spaces.
+        It is a list of columns of the matrix. Each column provides the covariance values encoded as xs:list.
+        
+        Note: If the covariance matrix is  used within the bivariate uncertainty of si:complex or
+        within the multivariate uncertainty of a list of si:complex, then the dimensions of columns and
+        lines refer to the kind of coordinates used in si:complex (either covariance values for Cartesian
+        coordinates or for polar-coordinate form).
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="columnXMLList" minOccurs="1" maxOccurs="unbounded">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            Definition of a column in the covariance matrix within xs:list
+            structure of data separated by blank spaces. Each column has
+            element si:covarianceXMLList.
+          </xs:documentation>
+        </xs:annotation>
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="covarianceXMLList" type="si:covarianceXMLListType" minOccurs="1" maxOccurs="unbounded">
+              <xs:annotation>
+                <xs:documentation xml:lang="en">
+                  Each covarianceXMLList component is defined by 
+                  - element valueXMLList     (XML List of si:decimalType)
+                  - element unitXMLList      (XML List of si:unitType)
+                </xs:documentation>
+              </xs:annotation>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="covarianceXMLListType">
+    <xs:sequence>
+      <xs:element name="valueXMLList" type="si:decimalXMLListType"/>
+      <xs:element name="unitXMLList" type="si:unitXMLListType"/>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="dependenciesMUXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        A list of si:dependenciesMU elements for independent univariate uncertainty statements.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="dependenciesMU" type="si:dependenciesMUType" minOccurs="1" maxOccurs="unbounded"/>    
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="multiDependenciesMUXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        A list of si:dependenciesMU elements for multivariate uncertainty.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="dependenciesMU" type="si:dependenciesMUType" minOccurs="1" maxOccurs="unbounded"/>    
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+
+
+  <xs:element name="realIntervalXMLList" type="si:realIntervalXMLListType">
+    <xs:annotation>
+      <xs:documentation>
+        A list of real valued intervals within xs:list
+        structure of data separated by blank spaces. The intervals are defined bya
+        lower bound and an upper bound value. The boundaries can be inclusive or
+        exclusive. The interval defines a set (or domain) of real values.
+        Each interval must be provided with the unit of measurement.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        Definition of a realInterval element:
+        [(m)-mandatory, (o)-optional]
+        
+        (o) - element labelXMLList                     (XML list of xs:string)
+        (m) - element valueLowerBoundIncludedXMLList   (XML list of si:intervalMinType)
+                   or valueLowerBoundExcludedXMLList   (XML list of si:intervalMinExcludedType)
+        (m) - element valueUpperBoundIncludedXMLList   (XML list of si:intervalMaxType)
+                   or valueUpperBoundExcludedXMLList   (XML list of si:intervalMaxExcludedType)
+        (m) - element unitXMLList                      (XML list of si:unitType)
+        (o) - element unitPidSIDFXMLList               (XML list of si:sidfMeasurementUnitType)
+                   or unitPidQUDTXMLList               (XML list of si:qudtUnitType)
+        (o) - element quantityTypeSIDFXMLList          (XML list of si:sidfQuantityKindType)
+                   or quantityTypeQUDTXMLList          (XML list of si:qudtQuantityKindType)
+        (o) - element dateTimeXMLList                  (XML list of xs:dateTime)
+        
+        Note: In case of doubts due to inconsistency between si:unitXMLList and si:unitPidSIDFXMLList
+        or si:unitPidQUDTXMLList, si:unitXMLList will be the binding (compulsory) unit list.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:complexType name="realIntervalXMLListType">
+    <xs:annotation>
+      <xs:documentation>
+        Definition of a data type to represent a list of real valued intervals.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="labelXMLList" type="xs:string" minOccurs="0"/>
+      <xs:choice>
+        <xs:element name="valueLowerBoundIncludedXMLList" type="si:intervalMinXMLListType"/>
+        <xs:element name="valueLowerBoundExcludedXMLList" type="si:intervalMinExcludedXMLListType"/>
+      </xs:choice>
+      <xs:choice>
+        <xs:element name="valueUpperBoundIncludedXMLList" type="si:intervalMaxXMLListType"/>
+        <xs:element name="valueUpperBoundExcludedXMLList" type="si:intervalMaxExcludedXMLListType"/>
+      </xs:choice>
+      <xs:element name="unitXMLList" type="si:unitXMLListType"/>
+      <!-- optional unit PID, type of quantity, local time stamp and significant digit -->
+      <xs:element ref="si:unitPidXMLList" minOccurs="0"/>
+      <xs:element ref="si:quantityTypeXMLList"  minOccurs="0"/> 
+      <xs:element name="dateTimeXMLList" type="si:dateTimeXMLListType" minOccurs="0"/>     
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <!-- complex quantity values  -->     
+  
+  <xs:element name="complex" type="si:complexQuantityType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        The definition of complex quantities in the D-SI metadata model.
+        Complex quantities allow two representations of complex numerical values:
+        One is the Cartesian coordinate form, the other representation is the
+        polar coordinate form.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        The following statements of a complex quantity are possible:
+        [(m)-mandatory, (o)-optional]
+        
+        1. Basic quantity value in Cartesian form
+           (o) - element uniqueIDXMLList    (si:uniqueIdentifierXMLListType - must provide two unique identifiers (IDs))
+           (o) - element label              (xs:string)
+           (o) - element quantityTypeSIDF   (si:sidfQuantityKindType)
+                      or quantityTypeQUDT   (si:qudtQuantityKindType)
+           (m) - element valueReal          (si:decimalType)
+           (m) - element valueImag          (si:decimalType)
+           (m) - element unit               (si:unitType)
+           (o) - element unitPidSIDF        (si:sidfMeasurementUnitType)
+                      or unitPidQUDT        (si:qudtUnitType)
+           (o) - element dateTime           (xs:dateTime)
+           
+        2. Basic quantity value in polar form
+           (o) - element uniqueIDXMLList    (si:uniqueIdentifierXMLListType - must provide two unique identifiers (IDs))
+           (o) - element label              (xs:string)
+           (o) - element quantityTypeSIDF   (si:sidfQuantityKindType)
+                      or quantityTypeQUDT   (si:qudtQuantityKindType)
+           (m) - element valueMagnitude     (si:decimalType)
+           (m) - element valuePhase         (si:decimalType)
+           (m) - element unit               (si:unitType)
+           (m) - element unitPhase          (si:unitType - SI unit for an angular quantity)
+           (o) - element unitPidSIDF        (si:sidfMeasurementUnitType)
+                      or unitPidQUDT        (si:qudtUnitPhType)
+           (o) - element unitPhPidSIDF      (si:sidfMeasurementUnitPhType)
+                      or unitPhPidQUDT      (si:qudtUnitType)
+           (o) - element dateTime           (xs:dateTime)
+           
+        3. Basic measured quantity in Cartesian form with bivariate uncertainty
+           (o) - element uniqueIDXMLList    (si:uniqueIdentifierXMLListType - must provide two unique identifiers (IDs))
+           (o) - element label              (xs:string)
+           (o) - element quantityTypeSIDF   (si:sidfQuantityKindType)
+                      or quantityTypeQUDT   (si:qudtQuantityKindType)
+           (m) - element valueReal          (si:decimalType)
+           (m) - element valueImag          (si:decimalType)
+           (m) - element unit               (si:unitType)
+           (o) - element unitPidSIDF        (si:sidfMeasurementUnitType)
+                      or unitPidQUDT        (si:qudtUnitType)
+           (o) - element dateTime           (xs:dateTime)
+           (m) - measurementUncertaintyBivariate (sub element)
+           
+        4. Basic measured quantity in polar form with bivariate uncertainty
+           (o) - element uniqueIDXMLList    (si:uniqueIdentifierXMLListType - must provide two unique identifiers (IDs))
+           (o) - element label              (xs:string)
+           (o) - element quantityTypeSIDF   (si:sidfQuantityKindType)
+                      or quantityTypeQUDT   (si:qudtQuantityKindType)
+           (m) - element valueMagnitude     (si:decimalType)
+           (m) - element valuePhase         (si:decimalType)
+           (m) - element unit               (si:unitType)
+           (m) - element unitPhase          (si:unitType - SI unit for an angular quantity)
+           (o) - element unitPidSIDF        (si:sidfMeasurementUnitType)
+                      or unitPidQUDT        (si:qudtUnitPhType)
+           (o) - element unitPhPidSIDF      (si:sidfMeasurementUnitPhType)
+                      or unitPhPidQUDT      (si:qudtUnitType)
+           (o) - element dateTime           (xs:dateTime)
+           (m) - measurementUncertaintyBivariate (sub element)
+           
+        Note 1: Element uniqueIDXMLList allows to specify unique IDs for the components o 
+        the complex quantity value. The first ID from the left is for the real part
+        (respectively the amplitude part) and the second ID is for the imaginary part
+        (respectively the phase part) of the complex value and uncertainty.
+        
+        Note2: In case of doubts due to inconsistency between si:unit (si:unitPhase) and
+        si:unitPidSIDF (si:unitPhPidSIDF) or si:unitPidQUDT (si:unitPhPidQUDT),
+        si:unit (si:unitPhase) will be the binding (compulsory) unit.
+        
+        Deprecated elements:
+           # ellipsoidalRegion
+           # rectangularRegion
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:complexType name="complexQuantityType">
+    <xs:sequence>
+      <!-- optional list of two IDs, label and quantity type-->
+      <xs:element name="uniqueIDXMLList" type="si:uniqueIdentifierXMLListType"  minOccurs="0"/>
+      <xs:element name="label" type="xs:string" minOccurs="0"/>
+      <xs:element ref="si:quantityType" minOccurs="0"/>
+      
+      <!-- choice of Cartesian coordinate form or polar coordinate form -->
+      <xs:choice>
+        <xs:sequence>
+          <!-- mandatory components of Cartesian coordinate form -->
+          <xs:element name="valueReal" type="si:decimalType"/>
+          <xs:element name="valueImag" type="si:decimalType"/>
+          <xs:element name="unit" type="si:unitType"/>
+          <!-- optional unitPID -->
+          <xs:element ref="si:unitPid" minOccurs="0"/>
+        </xs:sequence>
+        <xs:sequence>
+          <!-- mandatory components of polar coordinate form -->
+          <xs:element name="valueMagnitude" type="si:decimalType"/>
+          <xs:element name="valuePhase" type="si:decimalType"/>
+          <xs:element name="unit" type="si:unitType"/>
+          <xs:element name="unitPhase" type="si:unitPhaseType"/> 
+          <!-- optional unitPIDs - if used, both should be provided -->
+          <xs:element ref="si:unitPid" minOccurs="0"/>
+          <xs:element ref="si:unitPhPid" minOccurs="0"/>         
+        </xs:sequence>  
+      </xs:choice>
+      
+      <!-- optional timestamp -->
+      <xs:element name="dateTime" type="xs:dateTime" minOccurs="0"/>
+      
+      <!-- optional uncertainty statement: bivariate measurement uncertainty -->
+      <xs:choice minOccurs="0">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            bivariate measurement uncertainty
+          </xs:documentation>
+        </xs:annotation>
+        <xs:element name="measurementUncertaintyBivariate" type="si:measurementUncertaintyBivariateType"/>
+        <xs:element name="ellipsoidalRegion" type="si:ellipsoidalRegionType">
+          <xs:annotation>
+            <xs:documentation xml:lang="en">
+              [deprecated element] Use si:measurementUncertaintyBivariate instead.
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="rectangularRegion" type="si:rectangularRegionType">
+          <xs:annotation>
+            <xs:documentation xml:lang="en">
+              [deprecated element] Use si:measurementUncertaintyBivariate instead.
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+      </xs:choice>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="measurementUncertaintyBivariateType">
+    <xs:choice>
+      <xs:annotation>
+        <xs:documentation xml:lang="en">
+          Type defining data models for bivariate measurement uncertainty statements
+          for complex quantity values. Included models are:
+          - bivariate hyper-ellipsoidal coverage region (multivariate Type si:ellipsoidalRegionMUType with dimension 2x2)
+          - bivariate hyper-rectangular coverage region (multivariate Type si:rectangularRegionMUType with dimension 2x2)
+          - bivariate dependency listing (multivariate Type si:multiDependenciesMUXMLListTyp with dimension 2xN)
+          
+          Note: Whenever the dependencies model is used, input quantities are required to match
+          the dependency model. For details please refer to the note at the definition of
+          si:dependenciesMUType.
+        </xs:documentation>
+      </xs:annotation>
+      <xs:element name="ellipsoidalRegionMU" type="si:ellipsoidalRegionMUType"/>
+      <xs:element name="rectangularRegionMU" type="si:rectangularRegionMUType"/>
+      <xs:element name="bivariateDependenciesMU" type="si:multiDependenciesMUXMLListType"/>
+    </xs:choice>
+  </xs:complexType>
+  
+  
+  <!-- complex quantity values list (vector) -->  
+  
+  <xs:element name="complexList" type="si:complexListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Meta data element definition for a list of complex measurement quantities.
+        The list can represent independent measurement or multivariate vector quantities.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        This list can provide the following structures:
+        - list of one or more si:complex elements
+        - optional list timestamp, list label, list quantity type and/or list unit(s) (including unit PIDs)
+        - optional list bivariate uncertainty statement with list unit(s)
+        - optional multivariate hyper-elliptical or hyper-rectangular coverage region
+        
+        Note: In case of doubts due to inconsistency between si:listUnit (si:listUnitPhase) and
+        si:listUnitPidSIDF (si:listUnitPhPidSIDF) or si:listUnitPidQUDT (si:listUnitPhPidQUDT),
+        si:listUnit (si:listUnitPhase) will be the binding (compulsory) unit.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  <xs:complexType name="complexListType">
+    <xs:sequence>
+      <!-- optional label of the list -->
+      <xs:element name="label" type="xs:string" minOccurs="0"/>
+      
+      <!-- optional list time stamp -->
+      <xs:element name="dateTime" type="xs:dateTime" minOccurs="0"/>
+      <!-- optional list quantityType -->
+      <xs:element ref="si:listQuantityType" minOccurs="0"/>  
+      <!-- optional list units and unit PIDs  -->
+      <xs:element name="listUnit" type="si:unitType" minOccurs="0"/>
+      <xs:element name="listUnitPhase" type="xs:string" minOccurs="0"/>
+      <xs:element ref="si:listUnitPid" minOccurs="0"/> 
+      <xs:element ref="si:listUnitPhPid" minOccurs="0"/> 
+      
+      <!-- optional list bivariate uncertainty -->
+      <xs:element name="listMeasurementUncertaintyBivariate" type="si:listMeasurementUncertaintyBivariateType" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            Definition of a structure, for a global bivariate uncertainty, that
+            is used within the list structure with a list of complex quantities.
+            The global bivariate uncertainty can either be given as a hyper-ellipsoidal
+            coverage region or a hyper-rectangular coverage region. Both
+            coverage regions must provide a covariance matrix of dimension 2.
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <xs:element name="listBivariateUnc" type="si:listBivariateUncType" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            [deprecated element] use listMeasurementUncertaintyBivariate instead
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>   
+      
+      <!-- mandatory list of complex elements -->
+      <xs:element name="complex" type="si:complexInListType" maxOccurs="unbounded">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            Meta data element definition for a complex measurement quantity in list.
+            This implementation differs from the pure complex quantity, in the way that
+            the unit components are optional in order to allow a combination with
+            a global unit in the list of complex quantities.
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      <!-- optional multivariate uncertainty statement -->
+      <xs:choice minOccurs="0">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            multivariate measurement uncertainty
+          </xs:documentation>
+        </xs:annotation>
+        <xs:element name="measurementUncertaintyMultivariate" type="si:measurementUncertaintyMultivariateType"/>     
+        
+        <!-- deprecated elements -->
+        <xs:element name="ellipsoidalRegion" type="si:ellipsoidalRegionType">
+          <xs:annotation>
+            <xs:documentation xml:lang="en">
+              [deprecated element] Use si:measurementUncertaintyMultivariate instead.
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="rectangularRegion" type="si:rectangularRegionType">
+          <xs:annotation>
+            <xs:documentation xml:lang="en">
+              [deprecated element] Use si:measurementUncertaintyMultivariate instead.
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+      </xs:choice>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="complexInListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        The following statements of a complex quantity are possible:
+        [(m)-mandatory, (o)-optional]
+        
+        1. Basic quantity value in Cartesian form
+           (o) - element uniqueIDXMLList    (si:uniqueIdentifierXMLListType - must provide two unique identifiers (IDs))
+           (o) - element label              (xs:string)
+           (o) - element quantityTypeSIDF   (si:sidfQuantityKindType)
+                      or quantityTypeQUDT   (si:qudtQuantityKindType)
+           (m) - element valueReal          (si:decimalType)
+           (m) - element valueImag          (si:decimalType)
+           (m) - element unit               (si:unitType - either define unit or listUnit)
+           (o) - element unitPidSIDF        (si:sidfMeasurementUnitType)
+                      or unitPidQUDT        (si:qudtUnitType)
+           (o) - element dateTime           (xs:dateTime)
+           
+        2. Basic quantity value in polar form
+           (o) - element uniqueIDXMLList    (si:uniqueIdentifierXMLListType - must provide two unique identifiers (IDs))
+           (o) - element label              (xs:string)
+           (o) - element quantityTypeSIDF   (si:sidfQuantityKindType)
+                      or quantityTypeQUDT   (si:qudtQuantityKindType)
+           (m) - element valueMagnitude     (si:decimalType)
+           (m) - element valuePhase         (si:decimalType)
+           (m) - element unit               (si:unitType - either define unit or listUnit)
+           (m) - element unitPhase          (si:unitType - SI unit for an angular quantity - either define unitPhase or listUnitPhase)
+           (o) - element unitPidSIDF        (si:sidfMeasurementUnitType)
+                      or unitPidQUDT        (si:qudtUnitPhType)
+           (o) - element unitPhPidSIDF      (si:sidfMeasurementUnitPhType)
+                      or unitPhPidQUDT      (si:qudtUnitType)
+           (o) - element dateTime           (xs:dateTime)
+           
+        3. Basic measured quantity in Cartesian form with bivariate uncertainty
+           (o) - element uniqueIDXMLList    (si:uniqueIdentifierXMLListType - must provide two unique identifiers (IDs))
+           (o) - element label              (xs:string)
+           (o) - element quantityTypeSIDF   (si:sidfQuantityKindType)
+                      or quantityTypeQUDT   (si:qudtQuantityKindType)
+           (m) - element valueReal          (si:decimalType)
+           (m) - element valueImag          (si:decimalType)
+           (m) - element unit               (si:unitType - either define unit or listUnit)
+           (o) - element unitPidSIDF        (si:sidfMeasurementUnitType)
+                      or unitPidQUDT        (si:qudtUnitType)
+           (o) - element dateTime           (xs:dateTime)
+           (m) - measurementUncertaintyBivariate (sub element)
+           
+        4. Basic measured quantity in polar form with bivariate uncertainty
+           (o) - element uniqueIDXMLList    (si:uniqueIdentifierXMLListType - must provide two unique identifiers (IDs))
+           (o) - element label              (xs:string)
+           (o) - element quantityTypeSIDF   (si:sidfQuantityKindType)
+                      or quantityTypeQUDT   (si:qudtQuantityKindType)
+           (m) - element valueMagnitude     (si:decimalType)
+           (m) - element valuePhase         (si:decimalType)
+           (m) - element unit               (si:unitType - either define unit or listUnit)
+           (m) - element unitPhase          (si:unitType - SI unit for an angular quantity - either define unitPhase or listUnitPhase)
+           (o) - element unitPidSIDF        (si:sidfMeasurementUnitType)
+                      or unitPidQUDT        (si:qudtUnitPhType)
+           (o) - element unitPhPidSIDF      (si:sidfMeasurementUnitPhType)
+                      or unitPhPidQUDT      (si:qudtUnitType)
+           (o) - element dateTime           (xs:dateTime)
+           (m) - measurementUncertaintyBivariate (sub element)
+           
+        Note 1: Element uniqueIDXMLList allows to specify unique IDs for the components o 
+        the complex quantity value. The first ID from the left is for the real part
+        (respectively the amplitude part) and the second ID is for the imaginary part
+        (respectively the phase part) of the complex value and uncertainty.
+        
+        Note2: In case of doubts due to inconsistency between si:unit (si:unitPhase) and
+        si:unitPidSIDF (si:unitPhPidSIDF) or si:unitPidQUDT (si:unitPhPidQUDT),
+        si:unit (si:unitPhase) will be the binding (compulsory) unit.
+        
+        Deprecated elements:
+           # ellipsoidalRegion
+           # rectangularRegion
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <!-- optional list of two IDs, local label and local quantity type-->
+      <xs:element name="uniqueIDXMLList" type="si:uniqueIdentifierXMLListType"  minOccurs="0"/>
+      <xs:element name="label" type="xs:string" minOccurs="0"/>
+      <xs:element ref="si:quantityType" minOccurs="0"/>
+      
+      <!-- choice of Cartesian coordinate form or polar coordinate form -->
+      <xs:choice>
+        <xs:sequence>
+          <!-- mandatory components of Cartesian coordinate form -->
+          <xs:element name="valueReal" type="si:decimalType"/>
+          <xs:element name="valueImag" type="si:decimalType"/>
+          <!-- if list unit, then do not write this local unit -->
+          <xs:element name="unit" type="si:unitType" minOccurs="0"/>
+          <!-- optional unit PID -->
+          <xs:element ref="si:unitPid" minOccurs="0"/>
+        </xs:sequence>
+        <xs:sequence>
+          <!-- mandatory components of polar coordinate form -->
+          <xs:element name="valueMagnitude" type="si:decimalType"/>
+          <xs:element name="valuePhase" type="si:decimalType"/>
+          <!-- if list unit, then do not write this local unit -->
+          <xs:element name="unit" type="si:unitType" minOccurs="0"/>
+          <!-- if list unit, then do not write this local unit -->    
+          <xs:element name="unitPhase" type="si:unitPhaseType" minOccurs="0"/>
+          <!-- optional unit PIDs -->
+          <xs:element ref="si:unitPid" minOccurs="0"/>
+          <xs:element ref="si:unitPhPid" minOccurs="0"/>
+        </xs:sequence>
+      </xs:choice>
+      
+      <!-- optional local time stamp -->
+      <xs:element name="dateTime" type="xs:dateTime" minOccurs="0"/>  
+      
+      <!-- optional local uncertainty statement: either ellipsoidal or rectangular coverage region -->
+      <xs:choice minOccurs="0">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            bivariate measurement uncertainty
+          </xs:documentation>
+        </xs:annotation>
+        <xs:element name="measurementUncertaintyBivariate" type="si:measurementUncertaintyBivariateType"/>
+        
+        <!-- deprecated elements -->
+        <xs:element name="ellipsoidalRegion" type="si:ellipsoidalRegionType">
+          <xs:annotation>
+            <xs:documentation xml:lang="en">
+              [deprecated element] Use si:measurementUncertaintyBivariate instead.
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="rectangularRegion" type="si:rectangularRegionType">
+          <xs:annotation>
+            <xs:documentation xml:lang="en">
+              [deprecated element] Use si:measurementUncertaintyBivariate instead.
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+      </xs:choice>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="listMeasurementUncertaintyBivariateType">
+    <xs:choice>
+      <xs:annotation>
+        <xs:documentation xml:lang="en">
+          Type defining data models for bivariate measurement uncertainty statements for all elements in
+          a list of complex quantity values. Included models are:
+          - bivariate hyper-ellipsoidal coverage region (multivariate Type si:ellipsoidalRegionMUType with dimension 2x2)
+          - bivariate hyper-rectangular coverage region (multivariate Type si:rectangularRegionMUType with dimension 2x2)
+          - bivariate dependency listing (multivariate Type si:multiDependenciesMUXMLListTyp with dimension 2xN)
+        </xs:documentation>
+      </xs:annotation>
+      <xs:element name="ellipsoidalRegionMU" type="si:ellipsoidalRegionMUType"/>
+      <xs:element name="rectangularRegionMU" type="si:rectangularRegionMUType"/>
+      <xs:element name="bivariateDependenciesMU" type="si:multiDependenciesMUXMLListType"/>
+    </xs:choice>
+  </xs:complexType>
+  
+  
+  <xs:element name="complexListXMLList" type="si:complexListXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Meta data element definition for a list of complex measurement quantities based on
+        the XML type xsd:list.
+        The list can represent independent measurement or multivariate vector quantities.
+        The list support blank space separated values
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        This list can provide the following structures:
+        - list of one or more si:complex elements
+        - optional lists of timestamp, quantity types, labels, and units (including unit PIDs)
+        - optional list bivariate uncertainty statement with list unit(s)
+        - optional multivariate hyper-elliptical or hyper-rectangular coverage region and
+        multivariate dependencies listing
+        
+        Note 2: In case of doubts due to inconsistency between si:unitXMLList (si:unitPhaseXMLList) and
+        si:unitPidSIDFXMLList (si:unitPhPidSIDFXMLList) or si:unitPidQUDTXMLList (si:unitPhPidQUDTXMLList),
+        si:unit (si:unitPhaseXMLList) will be the binding (compulsory) unit.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:complexType name="complexListXMLListType">
+    <xs:sequence>
+      <!-- optional label and quantity type-->
+      <xs:element name="labelXMLList" type="si:stringXMLListType" minOccurs="0"/>
+      <xs:element ref="si:quantityTypeXMLList" minOccurs="0"/>
+      
+      <!-- choice of Cartesian coordinate form or polar coordinate form -->
+      <xs:choice>
+        <xs:sequence>
+          <!-- mandatory components of Cartesian coordinate form -->
+          <xs:element name="valueRealXMLList" type="si:decimalXMLListType"/>
+          <xs:element name="valueImagXMLList" type="si:decimalXMLListType"/>
+          <xs:element name="unitXMLList" type="si:unitXMLListType"/>
+          <!-- optional unit PID -->
+          <xs:element ref="si:unitPidXMLList" minOccurs="0"/>
+        </xs:sequence>
+        <xs:sequence>
+          <!-- mandatory components of polar coordinate form -->
+          <xs:element name="valueMagnitudeXMLList" type="si:decimalXMLListType"/>
+          <xs:element name="valuePhaseXMLList" type="si:decimalXMLListType"/>
+          <xs:element name="unitXMLList" type="si:unitXMLListType"/>
+          <xs:element name="unitPhaseXMLList" type="si:unitPhaseXMLListType"/>
+          <!-- optional unit PIDs -->
+          <xs:element ref="si:unitPidXMLList" minOccurs="0"/>
+          <xs:element ref="si:unitPhPidXMLList" minOccurs="0"/>
+        </xs:sequence>  
+      </xs:choice>
+      <!-- optional time stamp -->
+      <xs:element name="dateTimeXMLList" type="si:dateTimeXMLListType" minOccurs="0"/>
+      
+      <!-- optional uncertainty statement: either ellipsoidal, rectangular coverage region or dependencies -->
+      <xs:element name="measurementUncertaintyBivariateXMLList" type="si:measurementUncertaintyBivariateXMLListType" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            bivariate measurement uncertainty
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+      
+      <!-- optional multivariate uncertainty statement -->
+      <xs:element name="measurementUncertaintyMultivariateXMLList" type="si:measurementUncertaintyMultivariateXMLListType" minOccurs="0">
+        <xs:annotation>
+          <xs:documentation xml:lang="en">
+            multivariate measurement uncertainty
+          </xs:documentation>
+        </xs:annotation>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="measurementUncertaintyBivariateXMLListType">
+    <xs:choice>
+      <xs:annotation>
+        <xs:documentation xml:lang="en">
+          Bivariate measurement uncertainty in XML list for complex quantities.
+          Applicable models are
+          - bivariate hyper-ellipsoidal region (si:ellipsoidalRegionMUXMLListType)
+          - bivariate hyper-rectangular region (si:rectangularRegionMUXMLListType)
+          - bivariate dependency model 		 (si:multiDependenciesMUXMLListTypee)
+          
+          Note: Whenever the dependencies model is used, input quantities are required to match
+          the dependency model. For details please refer to the note at the definition of
+          si:dependenciesMUType.
+        </xs:documentation>
+      </xs:annotation>
+      <xs:element name="ellipsoidalRegionMUXMLList" type="si:ellipsoidalRegionMUXMLListType"/>
+      <xs:element name="rectangularRegionMUXMLList" type="si:rectangularRegionMUXMLListType"/>
+      <xs:element name="bivariateDependenciesMUXMLList" type="si:multiDependenciesMUXMLListType"/>
+    </xs:choice>
+  </xs:complexType>
+  
+  
+  <!-- generic lists and hybrid --> 
+  
+  <xs:element name="list" type="si:listType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Meta data element definition for a list of basic measurement quantities.
+        The list can represent independent measurement or multivariate vector quantities.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        This list can provide the following nested structures:
+        - si:list elements (nesting), 
+        - si:realList elements and si:realListXMLList,
+        - si:complexList elements and si:complexListXMLList
+        In addition, lists can provide
+        - element label     (xs:string)
+        - element dateTime  (xs:dateTime)
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:complexType name="listType">
+    <xs:sequence>
+      <!-- optional label of the list -->
+      <xs:element name="label" type="xs:string" minOccurs="0"/>
+      <!-- optional list time stamp -->
+      <xs:element name="dateTime" type="xs:dateTime" minOccurs="0"/>
+      
+      <!-- selection between list of lists and list of real or complex -->
+      <xs:choice maxOccurs="unbounded">
+        <!-- either list of real -->
+        <xs:element name="realList" type="si:realListType"/>
+        <xs:element name="realListXMLList" type="si:realListXMLListType"/>
+        <!-- or list of complex -->
+        <xs:element name="complexList" type="si:complexListType"/>
+        <xs:element name="complexListXMLList" type="si:complexListXMLListType"/>
+        <!-- or list of lists -->
+        <xs:element name="list" type="si:listType"/>
+      </xs:choice>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:element name="hybrid" type="si:hybridType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        The hybrid elements allows to add quantities to the
+        machine readable D-SI format, with other units, than those allowed
+        to be used with the SI by means of the BIPM SI brochure.
+      </xs:documentation> 
+      <xs:documentation xml:lang="en">
+        The hybrid element can contain the following information
+        
+        1. A set of real quantities
+           - all real elements provide a quantity value for one and the same measured quantity
+           - each real element provides this quantity with a different unit
+           - at least one real element provides the quantity with a machine readable SI unit
+           - the other real quantities can use any SI or non-SI unit
+           
+        2. A set of complex quantities
+           - all complex elements provide a quantity value for one and the same measured quantity
+           - each complex element provides this quantity with a different unit(s)
+           - at least one complex element provides the quantity with a machine readable SI unit(s)
+           - the other complex quantities can use any SI or non-SI unit
+           
+        3. A set of list elements
+           - all list elements must provide the same quantity information and hence, must have
+           an identical structure.
+           - the lists do only differ by using different units for each of the quantities
+           - at least one list  provides all quantities only with machine readable SI units
+           - the other lists can use any other units for the quantities
+           - Applicable list types are si:list, si:realList, si:complexList, si:realListXMLList, si:complexListXMLList.
+           
+        4. A set of constant quantities
+           - all constant elements provide a quantity value for one and the same quantity
+           - each constant element provides this quantity with a different unit
+           - at least one constant element provides the quantity with a machine readable SI unit
+           - the other constant quantities can use any SI or non-SI unit
+           
+        5. A real interval or list of real intervals
+           - all real intervals refer to the same quantity kind and represent the same quantity value
+           - all real interval lists refer to the same set of real intervals of the same quantity values
+           - at least on interval (respectively list of intervals) contains the SI related values.
+      </xs:documentation> 
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:complexType name="hybridType">
+    <xs:sequence>
+      <!-- mandatory adapter for at least one SI quantity and additional (non-) SI quantities -->
+      <xs:choice>
+        <xs:element name="real" type="si:realQuantityType" minOccurs="1" maxOccurs="unbounded"/>
+        <xs:element name="complex" type="si:complexQuantityType" minOccurs="1" maxOccurs="unbounded"/>
+        <xs:element name="list" type="si:listType"  minOccurs="1" maxOccurs="unbounded"/>
+        <xs:element name="realList" type="si:realListType"  minOccurs="1" maxOccurs="unbounded"/>
+        <xs:element name="realListXMLList" type="si:realListXMLListType"  minOccurs="1" maxOccurs="unbounded"/>
+        <xs:element name="complexList" type="si:complexListType"  minOccurs="1" maxOccurs="unbounded"/>
+        <xs:element name="complexListXMLList" type="si:complexListXMLListType"  minOccurs="1" maxOccurs="unbounded"/>
+        <xs:element name="constant" type="si:constantQuantityType"  minOccurs="1" maxOccurs="unbounded"/>
+        <xs:element name="realInterval" type="si:realIntervalType" minOccurs="1" maxOccurs="unbounded"/>
+        <xs:element name="realIntervalXMLList" type="si:realIntervalXMLListType"  minOccurs="1" maxOccurs="unbounded"/>
+      </xs:choice>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+<!-- ############## D-SI XML SIMPLE TYPE DEFINITIONS #################### -->
+  
+  
+  <!-- D-SI units -->
+  
+  <xs:element name="unit" type="si:unitType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Standalone element definition for the unit element.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:simpleType name="unitType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        BIPM SI brochure unit (9th edition).
+        Based on xs:string.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:string"/>
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="unitXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing listing of units (si:unitType) 
+        with separation by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:unitType" />
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="unitPhaseType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Unit of angular quantity in SI.
+        Based on xs:string.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:string"/>
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="unitPhaseXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing listing of phase angle units (si:unitPhase Type)
+        with separation by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:unitPhaseType" />
+  </xs:simpleType>
+  
+  
+  <xs:element name="unitRelativeUncertainty" type="si:unitRelativeUncertaintyType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Standalone element definition for the unit of relative uncertainty values.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:simpleType name="unitRelativeUncertaintyType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Unit of relative uncertainty statements with unit \one, \percent and \ppm.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="si:unitType">
+      <xs:pattern value="\\(percent|one|ppm)"/>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  
+  <xs:element name="unitRelativeUncertaintyXMLList" type="si:unitRelativeUncertaintyXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Standalone element definition for the unit for relative uncertainty as XML list.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:simpleType name="unitRelativeUncertaintyXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing listing of units for relative uncertainties (si:unitRelativeUncertaintyType)
+        with separation by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:unitRelativeUncertaintyType" />
+  </xs:simpleType>
+  
+  
+  <!-- Additional unit PIDs (persistent identifiers) -->
+  
+  <xs:element name="unitPid" type="xs:string" abstract="true">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of placeholder element for providing PIDs of units of measurement.
+        This element can be used in addition to si:unit to link the SIRP and other unit representation
+        systems. Note, that this element is not replacing si:unit.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:simpleType name="sidfMeasurementUnitType">
+    <xs:annotation>
+      <xs:documentation>RDF: a https://si-digital-framework.org/SI#MeasurementUnit</xs:documentation>
+      <xs:documentation>Applicable version: SI Digital Framework - SI Reference Point Version 1, including release 1.0.0 and all minor updates 1.x.y with backwards compatible PIDs</xs:documentation>
+      <xs:documentation>PID prefix: https://si-digital-framework.org/1.x.y/SI/units/</xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:string"/>
+  </xs:simpleType>
+  
+  
+  <xs:element name="unitPidSIDF" substitutionGroup="si:unitPid" type="si:sidfMeasurementUnitType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a unit PID element that links to the BIPM
+        SI Reference Point unit PIDs. 
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:simpleType name="qudtUnitType">
+    <xs:annotation>
+      <xs:documentation>RDF: http://qudt.org/schema/qudt/Unit</xs:documentation>
+      <xs:documentation>Applicable version: QUDT - Version 3,  including release 3.0.0 and all minor updates 3.x.y with backwards compatible PIDs</xs:documentation>
+      <xs:documentation>PID prefix: http://qudt.org/3.x.y/vocab/unit/</xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:string"/>
+  </xs:simpleType>
+  
+  
+  <xs:element name="unitPidQUDT" substitutionGroup="si:unitPid" type="si:qudtUnitType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a unit PID element that links to the QUDT ontology
+        unit PIDs. 
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:element name="listUnitPid" type="xs:string" abstract="true">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of placeholder element for providing different unit PIDs for lists.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:element name="listUnitPidSIDF" substitutionGroup="si:listUnitPid" type="si:sidfMeasurementUnitType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a quantity element that links to the SIDF
+        ontology IDs for units.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:element name="listUnitPidQUDT" substitutionGroup="si:listUnitPid" type="si:qudtUnitType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a quantity element that links to the QUDT
+        ontology IDs for units of measurement.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:element name="unitPidXMLList" type="xs:anyType" abstract="true">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of placeholder element for providing different PIDs for units of measurement.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:element name="unitPidSIDFXMLList" substitutionGroup="si:unitPidXMLList" type="si:sidfMeasurementUnitXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a list of PIDs that links to the SIDF
+        ontology IDs for units of measurement. The elements are separated by a blank space.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:simpleType name="sidfMeasurementUnitXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type for identification of SI Digital Framework (SI Reference Point) units of measurement for XML list style
+        elements. The SIDF units are separated by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:sidfMeasurementUnitType"/>
+  </xs:simpleType>
+  
+  
+  <xs:element name="unitPidQUDTXMLList" substitutionGroup="si:unitPidXMLList" type="si:qudtUnitXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a list of PIDs that links to the QUDT
+        ontology IDs for units of measurement.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+	
+	
+  <xs:simpleType name="qudtUnitXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type for identification of QUDT units of measurement for XML list style elements.
+        The qudt units are separated by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:qudtUnitType"/>
+  </xs:simpleType>
+  
+  <!--  unit phase PIDs (for complex values) -->
+  
+  <xs:element name="unitPhPid" type="xs:string" abstract="true">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of placeholder element for providing PIDs of units for the phase unit in complex quantity values of measurement.
+        This element can be used in addition to si:unit to link the SIRP and other unit representation
+        systems. Note, that this element is not replacing si:unit.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+		
+  <xs:simpleType name="sidfMeasurementUnitPhType">
+    <xs:annotation>
+      <xs:documentation>RDF: a https://si-digital-framework.org/SI#MeasurementUnit</xs:documentation>
+      <xs:documentation>Applicable version: SI Digital Framework - SI Reference Point Version 1, including release 1.0.0 and all minor updates 1.x.y with backwards compatible PIDs</xs:documentation>
+      <xs:documentation>PID prefix: https://si-digital-framework.org/1.x.y/SI/units/</xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:string"/>
+  </xs:simpleType>
+  
+  
+  <xs:element name="unitPhPidSIDF" substitutionGroup="si:unitPhPid" type="si:sidfMeasurementUnitPhType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a unit PID element that links to the BIPM
+        SI Reference Point unit PIDs for the phase unit in complex quantity values.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:simpleType name="qudtUnitPhType">
+    <xs:annotation>
+      <xs:documentation>RDF: http://qudt.org/schema/qudt/Unit</xs:documentation>
+      <xs:documentation>Applicable version: QUDT - Version 3,  including release 3.0.0 and all minor updates 3.x.y with backwards compatible PIDs</xs:documentation>
+      <xs:documentation>PID prefix: http://qudt.org/3.x.y/vocab/unit/</xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:string"/>
+  </xs:simpleType>
+  
+  
+  <xs:element name="unitPhPidQUDT" substitutionGroup="si:unitPhPid" type="si:qudtUnitPhType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a unit PID element that links to the QUDT ontology
+        unit PIDs for the phase unit in complex quantity values.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:element name="listUnitPhPid" type="xs:string" abstract="true">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of placeholder element for providing different unit PIDs for the phase unit in complex quantity values for lists.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:element name="listUnitPhPidSIDF" substitutionGroup="si:listUnitPhPid" type="si:sidfMeasurementUnitPhType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a quantity element that links to the SIDF
+        ontology IDs for units for the phase unit in complex quantity values.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:element name="listUnitPhPidQUDT" substitutionGroup="si:listUnitPhPid" type="si:qudtUnitPhType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a quantity element that links to the QUDT
+        ontology IDs for units for the phase unit in complex quantity values of measurement.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:element name="unitPhPidXMLList" type="xs:anyType" abstract="true">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of placeholder element for providing different PIDs for units for the phase unit in complex quantity values of measurement.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:element name="unitPhPidSIDFXMLList" substitutionGroup="si:unitPhPidXMLList" type="si:sidfMeasurementUnitPhXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a list of PIDs that links to the SIDF
+        ontology IDs for units for the phase unit in complex quantity values of measurement. The elements are separated by a blank space.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:simpleType name="sidfMeasurementUnitPhXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type for identification of SI Digital Framework (SI Reference Point) units for the phase unit in complex quantity values of measurement for XML list style
+        elements. The SIDF units are separated by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:sidfMeasurementUnitPhType"/>
+  </xs:simpleType>
+  
+  
+  <xs:element name="unitPhPidQUDTXMLList" substitutionGroup="si:unitPhPidXMLList" type="si:qudtUnitPhXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a list of PIDs that links to the QUDT
+        ontology IDs for units for the phase unit in complex quantity values of measurement.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:simpleType name="qudtUnitPhXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type for identification of QUDT units for the phase unit in complex quantity values of measurement for XML list style elements.
+        The QUDT units are separated by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:qudtUnitPhType"/>
+  </xs:simpleType>
+  
+  
+  <!-- Quantity type PIDs (persistent identifiers) -->
+  
+  <xs:element name="quantityType" type="xs:string" abstract="true">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of placeholder element for providing different quantity types.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:simpleType name="sidfQuantityKindType">
+    <xs:annotation>
+      <xs:documentation>RDF: a https://si-digital-framework.org/SI#QuantityKind</xs:documentation>
+      <xs:documentation>Applicable version: SI Digital Framework - Quantities - Version 1, including release 1.0.0 and all minor updates 1.x.y with backwards compatible PIDs</xs:documentation>
+      <xs:documentation>PID prefix: https://si-digital-framework.org/1.x.y/quantities/</xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:string"/>
+  </xs:simpleType>
+  
+  
+  <xs:element name="quantityTypeSIDF" substitutionGroup="si:quantityType" type="si:sidfQuantityKindType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a quantity element that links to the SI
+        Digital Framework ontology for quantities.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:simpleType name="qudtQuantityKindType">
+    <xs:annotation>
+      <xs:documentation>RDF: http://qudt.org/schema/qudt/QuantityKind</xs:documentation>
+      <xs:documentation>Applicable version: QUDT - Version 3, including release 3.0.0 and all minor updates 3.x.y with backwards compatible PIDs</xs:documentation>
+      <xs:documentation>PID prefix: http://qudt.org/3.x.y/vocab/quantitykind/</xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:string"/>
+  </xs:simpleType>
+  
+  
+  <xs:element name="quantityTypeQUDT" substitutionGroup="si:quantityType" type="si:qudtQuantityKindType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a quantity element that links to the QUDT
+        ontology IDs for quantities.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:element name="listQuantityType" type="xs:string" abstract="true">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of placeholder element for providing different quantity types.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:element name="listQuantityTypeSIDF" substitutionGroup="si:listQuantityType" type="si:sidfQuantityKindType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a quantity element that links to the SIDF
+        ontology IDs for quantities.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:element name="listQuantityTypeQUDT" substitutionGroup="si:listQuantityType" type="si:qudtQuantityKindType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a quantity element that links to the QUDT
+        ontology IDs for quantities.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:element name="quantityTypeXMLList" type="xs:anyType" abstract="true">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of placeholder element for providing a XML List of different quantity types.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:element name="quantityTypeSIDFXMLList" substitutionGroup="si:quantityTypeXMLList" type="si:sidfQuantityKindXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a list of quantity elements that links to the SIDF
+        ontology IDs for quantities. The elements are separated by a blank space.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:simpleType name="sidfQuantityKindXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type for identification of SI Digital Framework kinds of quantities for XML list style
+        elements. The SIDF quantities are separated by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:sidfQuantityKindType"/>
+  </xs:simpleType>
+  
+  
+  <xs:element name="quantityTypeQUDTXMLList" substitutionGroup="si:quantityTypeXMLList" type="si:qudtQuantityKindXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Definition of a list of quantity elements that links to the QUDT
+        ontology IDs for quantities.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:simpleType name="qudtQuantityKindXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type for identification of QUDT kinds of quantities for XML list style elements.
+        The QUDT quantities are separated by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:qudtQuantityKindType"/>
+  </xs:simpleType>
+  
+  
+  <!-- numeric parameter types -->   
+  <xs:simpleType name="decimalType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Scientific decimal format for numerical values.
+        Based on type xs:double.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:double">
+      <xs:pattern value="[-+]?((\d*\.\d+)|(\d+\.\d*)|(\d+\.?))([Ee][-+]?\d+)?|NaN"/>
+    </xs:restriction>
+  </xs:simpleType>
+    
+  <xs:simpleType name="decimalXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing listing of values (si:decimalType)
+        with separation by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:decimalType" />
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="valueStandardMUType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Scientific decimal format for numerical values of standard
+        measurement uncertainty that must be positive 
+        (greater than zero or equal to zero).
+        Based on type xs:double.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:double">
+      <xs:pattern value="\+?((\d*\.\d+)|(\d+\.\d*)|(\d+\.?))([Ee][-+]?\d+)?|NaN"/>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="valueStandardMUXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing listing of values (si:valueStandardMUType)
+        with separation by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:valueStandardMUType" />
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="valueExpandedMUType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Scientific decimal format for numerical values of expanded
+        measurement uncertainty that must be positive 
+        (greater than zero or equal to zero).
+        Based on type xs:double.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:double">
+      <xs:pattern value="\+?((\d*\.\d+)|(\d+\.\d*)|(\d+\.?))([Ee][-+]?\d+)?|NaN"/>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="valueExpandedMUXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing listing of values (si:valueStandardMUType)
+        with separation by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:valueExpandedMUType" />
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="valueContributionMUType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Scientific decimal format for numerical values of uncertainty
+        contributions c*u of form sensitivity coefficient (c) time standard
+        measurement uncertainty value (u).
+        Based on type xs:double.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:double">
+      <xs:pattern value="[-+]?((\d*\.\d+)|(\d+\.\d*)|(\d+\.?))([Ee][-+]?\d+)?|NaN"/>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="valueContributionMUXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing listing of values (si:valueContributionMUType)
+        with separation by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:valueContributionMUType" />
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="valueCorrelationType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Scientific decimal format for numerical values of correlations
+        between quantity values. The value range is the interval [-1,1].
+        Based on type xs:double.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:union memberTypes="si:doubleNaNType si:doubleIntervalOneType"/>
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="doubleNaNType">
+    <xs:restriction base="xs:double">
+      <xs:pattern value="NaN"/>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="doubleIntervalOneType">
+    <xs:restriction base="xs:double">
+      <xs:minInclusive value="-1"/>
+      <xs:maxInclusive value="1"/>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="valueCorrelationXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing listing of values (si:valueCorrelationType)
+        with separation by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:valueCorrelationType" />
+  </xs:simpleType>
+  
+  
+  <xs:element name="degreesOfFreedom" type="si:dofType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Standalone element definition for the degree of freedom parameter.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:simpleType name="dofType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Value of degrees of freedom. When providing the degrees of freedom
+        within a standard uncertainty, expanded uncertainty, coverage interval,
+        rectangular region or ellipsoidal region, the value typically is a
+        positive integer value (number of samples), INF or NaN depending on the context.
+        Based on type xs:double.
+        
+        Note 1: In case of stating effective degrees of freedom within the dependenciesMU
+        uncertainty model, the value could also become a positive double value.
+        
+        Note 2: Elements using this type are required, if data is part of the input to
+        the dependency model uncertainty (si:dependenciesMU) and in cases where
+        distributions are stated which demand to provide the degrees of freedom as a parameter.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:double">
+      <xs:pattern value="\+?(([1-9]\d*\.\d*)|([1-9]\d*))|NaN|INF"/>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  
+  <xs:element name="degreesOfFreedomXMLList" type="si:dofXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Standalone list for the degree of freedom parameter.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element> 
+  
+  
+  <xs:simpleType name="dofXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing listing of degree of freedom values
+        (si:dofType).
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:dofType" />
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="distributionParameterType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Value for additional parameters used to specify probability density distributions.
+        Allowed are decimal numbers and NaN. Distribution-specific constraints on allowed 
+        values must be considered
+        Based on type si:decimalType.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="si:decimalType"/>
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="distributionParameterXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing listing of additional parameters for distributions
+        (si:distributionParameterType).
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:distributionParameterType" />
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="intervalMinType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Scientific decimal format for numerical values that represent
+        inclusive lower boundaries of an interval.
+        Based on type xs:double.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:double">
+      <xs:pattern value="[-+]?((\d*\.\d+)|(\d+\.\d*)|(\d+\.?))([Ee][-+]?\d+)?|NaN"/>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  <xs:simpleType name="intervalMinXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing listing of values (si:intervalMinType)
+        with separation by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:intervalMinType" />
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="intervalMaxType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Scientific decimal format for numerical values that represent
+        inclusive upper boundaries of an interval.
+        Based on type xs:double.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:double">
+      <xs:pattern value="[-+]?((\d*\.\d+)|(\d+\.\d*)|(\d+\.?))([Ee][-+]?\d+)?|NaN"/>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  <xs:simpleType name="intervalMaxXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing listing of values (si:intervalMaxType)
+        with separation by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:intervalMaxType"/>
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="intervalMinExcludedType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Scientific decimal format for numerical values that represent
+        exclusive lower boundaries of an interval.
+        Based on type xs:double.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:double">
+      <xs:pattern value="[-+]?((\d*\.\d+)|(\d+\.\d*)|(\d+\.?))([Ee][-+]?\d+)?|NaN"/>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  <xs:simpleType name="intervalMinExcludedXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing listing of values (si:intervalMinExcludedType)
+        with separation by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:intervalMinExcludedType"/>
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="intervalMaxExcludedType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Scientific decimal format for numerical values that represent
+        exclusive upper boundaries of an interval.
+        Based on type xs:double.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:double">
+      <xs:pattern value="[-+]?((\d*\.\d+)|(\d+\.\d*)|(\d+\.?))([Ee][-+]?\d+)?|NaN"/>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="intervalMaxExcludedXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing listing of values (si:intervalMaxExcludedType)
+        with separation by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:intervalMaxExcludedType" />
+  </xs:simpleType>
+  
+  
+  <xs:element name="coverageFactor" type="si:kValueType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Standalone element definition for the coverage factor value for
+        an expanded measurement uncertainty statement.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  <xs:simpleType name="kValueType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Scientific decimal format for coverage factor values for uncertainties
+        that must be greater than one or equal to one.
+        Based on type xs:double.
+      </xs:documentation>
+    </xs:annotation>    
+    <xs:restriction base="xs:double">
+      <xs:pattern value="\+?(([1-9]\d*\.\d*)|([1-9]\d*))|NaN"/>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  
+  <xs:element name="coverageFactorXMLList" type="si:kValueXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Standalone list for the coverage factor value for
+        an expanded measurement uncertainty statement.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:simpleType name="kValueXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing listing of coverage factor values (si:kValueType)
+        with separation by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:kValueType" />
+  </xs:simpleType>
+  
+  
+  <xs:element name="coverageProbability" type="si:probabilityValueType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Standalone element definition for coverage probability value of expanded
+        measurement uncertainty statements.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:simpleType name="probabilityValueType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Decimal format for coverage probability values for uncertainties.
+        The value must be within the interval [0,1]. The scientific exponent 
+        "e" (or "E") is not allowed.
+        Based on type xs:double.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:double">
+      <xs:pattern value="\+?((0(\.\d*)?)|(1(\.0*)?))|NaN"/>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  
+  <xs:element name="coverageProbabilityXMLList" type="si:probabilityValueXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Standalone list for coverage probability value of expanded
+        measurement uncertainty statements.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:simpleType name="probabilityValueXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing listing of coverage probability values (si:probabilityValueType)
+        with separation by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:probabilityValueType" />
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="significantDigitType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing information on the significant digit of si:value.
+        This integer number represents the exponent of a power of 10
+        which identifies the ISO 80000 rounding range of the least significant
+        digit.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:integer"/>
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="significantDigitXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type for identification of significant digiti for XML list style elements.
+        The significant digit numbers are separated by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:significantDigitType"/>
+  </xs:simpleType>
+  
+  
+  <!-- other simple types -->
+  
+  <xs:simpleType name="dateTimeXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing listing of time values (xs:dateTime)
+        with separation by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="xs:dateTime" />
+  </xs:simpleType>
+  
+  
+  <xs:element name="distribution" type="si:distributionType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Standalone element definition for the probability
+        density function (distribution) of the uncertainty.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:simpleType name="distributionType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        String providing a distribution (statistical distribution of measurement values).
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:string"/>
+  </xs:simpleType>
+  
+  
+  <xs:element name="distributionXMLList" type="si:distributionXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Standalone list for the probability 
+        density function (distribution) of the uncertainty.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:simpleType name="distributionXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing listing of distributions (si:distributionType)
+        with separation by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:distributionType" />
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="stringXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing listing of strings (xs:string)
+        with separation by blank spaces.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="xs:string" />
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="uniqueIdentifierType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing a unique identifier for data.
+        It is a non-empty String without blank spaces.
+        Values of these unique identifiers must be unique in
+        the context of reported data such as data for a dependency
+        uncertainty model. If data is supposed to be shared along
+        traceable measurement chains or if it is for reuse in other
+        applications accessing the uncertainty, then applying
+        schemes of globally unique identifiers is recommended.
+        Short ID such as 'm_01' or similar should be avoided.
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\S+"/>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="uniqueIdentifierXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        Type providing listing of unique identifiers
+        (si:uniqueIdentifier).
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:uniqueIdentifierType"/>
+  </xs:simpleType>
+  
+  
+  <!-- ############## D-SI DEPRECATED DEFINITIONS #################### -->
+  
+  
+  <xs:simpleType name="uncertaintyValueType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        [deprecated element] use
+        si:valueExpandedMUType
+        or si:valueStandardMUType
+      </xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:double">
+      <xs:pattern value="\+?((\d*\.\d+)|(\d+\.\d*)|(\d+\.?))([Ee][-+]?\d+)?|NaN"/>
+    </xs:restriction>
+  </xs:simpleType>
+  
+  
+  <xs:simpleType name="uncertaintyValueXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        [deprecated element] use
+        si:valueExpandedMUXMLListType
+        or si:valueStandardMUXMLListType
+      </xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="si:uncertaintyValueType"/>
+  </xs:simpleType>
+  
+  
+  <xs:complexType name="expandedUncType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        [deprecated element] use si:expandedMU
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="uncertainty" type="si:uncertaintyValueType"/>
+      <xs:element name="coverageFactor" type="si:kValueType"/>
+      <xs:element name="coverageProbability" type="si:probabilityValueType"/>
+      <xs:element name="distribution" type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="coverageIntervalType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        [deprecated element] use si:coverageIntervalMU
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="standardUnc" type="si:uncertaintyValueType"/>
+      <xs:element name="intervalMin" type="si:decimalType"/>
+      <xs:element name="intervalMax" type="si:decimalType"/>
+      <xs:element name="coverageProbability" type="si:probabilityValueType"/>
+      <xs:element name="distribution" type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="ellipsoidalRegionType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        [deprecated element]
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <!-- covariance matrix data -->
+      <xs:element name="covarianceMatrix" type="si:covarianceMatrixType"/>
+      <!-- coverage properties of region -->
+      <xs:element name="coverageFactor" type="si:kValueType"/>
+      <xs:element name="coverageProbability" type="si:probabilityValueType"/>
+      <!-- optional information about distribution -->
+      <xs:element name="distribution" type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="rectangularRegionType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        [deprecated element]
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <!-- covariance matrix data -->
+      <xs:element name="covarianceMatrix" type="si:covarianceMatrixType"/>
+      <!-- coverage properties of region -->
+      <xs:element name="coverageFactor" type="si:kValueType"/>
+      <xs:element name="coverageProbability" type="si:probabilityValueType"/>
+      <!-- optional information about distribution -->
+      <xs:element name="distribution" type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="listUnivariateUncType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        [deprecated type] use listMeasurementUncertaintyUnivariateType instead
+      </xs:documentation>
+    </xs:annotation>
+    <xs:choice>
+      <xs:element name="expandedUnc" type="si:expandedUncType"/>
+      <xs:element name="coverageInterval" type="si:coverageIntervalType"/>
+    </xs:choice>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="expandedUncXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        [deprecated type] use si:expandedMUXMLListType
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="uncertaintyXMLList" type="si:uncertaintyValueXMLListType"/>
+      <xs:element name="coverageFactorXMLList" type="si:kValueXMLListType"/>
+      <xs:element name="coverageProbabilityXMLList" type="si:probabilityValueXMLListType"/>
+      <xs:element name="distributionXMLList" type="si:stringXMLListType" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="coverageIntervalXMLListType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        [deprecated type] use si:coverageIntervalMUXMLListType
+      </xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:element name="standardUncXMLList" type="si:uncertaintyValueXMLListType"/>
+      <xs:element name="intervalMinXMLList" type="si:decimalXMLListType"/>
+      <xs:element name="intervalMaxXMLList" type="si:decimalXMLListType"/>
+      <xs:element name="coverageProbabilityXMLList" type="si:probabilityValueXMLListType"/>
+      <xs:element name="distributionXMLList" type="si:stringXMLListType" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+  
+  
+  <xs:complexType name="listBivariateUncType">
+    <xs:choice minOccurs="0">
+      <xs:annotation>
+        <xs:documentation xml:lang="en">
+          [deprecated element] bivariate measurement uncertainty
+        </xs:documentation>
+      </xs:annotation>
+      <xs:element name="ellipsoidalRegion" type="si:ellipsoidalRegionType"/>
+      <xs:element name="rectangularRegion" type="si:rectangularRegionType"/>
+    </xs:choice>
+  </xs:complexType>
+  
+  
+  <xs:element name="expandedUnc" type="si:expandedUncType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        [deprectated element] Definition of the structure, that gives the necessary components for stating 
+        an expanded measurement uncertainty. This element must always be used in the
+        context of a real quantity, which is an application within si:real and/or
+        si:globalUnivariateUnc.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        The element has the following components [(m)-mandatory, (o)-optional]:
+        
+        (m) - element valueExpandedMU           (decimal value >= 0, THE EXPANDED UNCERTAINTY VALUE!)
+        (m) - element coverageFactor            (decimal value >= 1) 
+        (m) - element coverageProbability       (decimal value in [0,1])
+        (o) - element distribution              (string)
+        
+        The unit of component uncertainty is the unit used in the context of
+        si:real and/or si:globalUnivariateUnc.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:element name="coverageInterval" type="si:coverageIntervalType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        [deprectated element] Definition of the structure, that gives the necessary components for stating 
+        a probabilistic-symmetric coverage interval for a real uncertainty. This element 
+        must always be used in the context of a real quantity.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        The element has the following components [(m)-mandatory, (o)-optional]:
+        
+        (m) - element valueStandardMU           (decimal value >= 0)
+        (m) - element intervalMin               (decimal value type) 
+        (m) - element intervalMax               (decimal value type) 
+        (m) - element coverageProbability       (decimal value in [0,1])
+        (o) - element distribution              (string)
+        
+        The unit of components stdUncertainty, intervalMin and intervalMax is the unit 
+        used in the context of si:real.
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:element name="ellipsoidalRegion" type="si:ellipsoidalRegionType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        [deprectated element] Definition of the structure, that provides a hyper-ellipsoidal coverage
+        region for stating the uncertainty of multivariate quantities. It is
+        used in the context of uncertainty for complex quantities and
+        lists of real or complex quantities.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        The element has the following components [(m)-mandatory, (o)-optional]:
+        
+        (m) - element covarianceMatrix          (sub structure covarianceMatrix)
+        (m) - element coverageFactor            (decimal value >= 1) 
+        (m) - element coverageProbability       (decimal value in [0,1]) 
+        (o) - element distribution              (string)
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+  
+  <xs:element name="rectangularRegion" type="si:rectangularRegionType">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">
+        [deprectated element] Definition of the structure that provides a hyper-rectangular coverage
+        region for stating the uncertainty of multivariate quantities. It is
+        used in the context of uncertainty for complex quantities and
+        lists of real or complex quantities.
+      </xs:documentation>
+      <xs:documentation xml:lang="en">
+        The element has the following components [(m)-mandatory, (o)-optional]:
+        
+        (m) - element covarianceMatrix          (sub structure covarianceMatrix)
+        (m) - element coverageFactor            (decimal value >= 1) 
+        (m) - element coverageProbability       (decimal value in [0,1]) 
+        (o) - element distribution              (string)
+      </xs:documentation>
+    </xs:annotation>
+  </xs:element>
+  
+</xs:schema>

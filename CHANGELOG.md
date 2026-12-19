@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to `@vanaheimr/dcc` will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-19
+
+### Added
+
+- **PTB Digital Calibration Certificate (DCC v3.4.0) Domain Model (`src/dcc/`):**
+  - Complete strongly-typed immutable model, XML parser, and deterministic XML serializer for `<dcc:digitalCalibrationCertificate>` (`v3.4.0-rc.4` and optional `3.4.0` release flag), including `<dcc:reportTitle>`, `<dcc:administrativeData>` (order-independent `xs:all` parsing, `refTypeDefinition/release`, recursive `subItems`, `statements`), `<dcc:measurementResults>` (`measurands`, `@listDimension` tensor lists, `uncertainties` with `relativeUncertainty` & `formulaUncertainty`, `formulas`, `measuringEquipments`, `influenceConditions`), `<dcc:comment>`, `<dcc:document>` (pure-JS Base64), and `<ds:Signature>`.
+- **PTB Digital System of Units (D-SI v2.3.0) Domain Model (`src/dsi/`):**
+  - Full coverage of all 11 D-SI v2.3.0 quantity & list types (`DSIReal`, `DSIRealInterval`, `DSIConstant`, `DSIComplex`, `DSIHybrid`, `DSIRealList`, `DSIRealListXmlList`, `DSIRealIntervalXmlList`, `DSIComplexList`, `DSIComplexListXmlList`, `DSIList`) and all univariate, bivariate, and multivariate GUM uncertainty models (`DSIStandardMU`, `DSIExpandedMU`, `DSICoverageIntervalMU`, `DSIDependenciesMU`, `DSICovarianceMatrix`, `DSIRegionMU`, `DSIMultiDependenciesMU`), plus BIPM SIDF and QUDT v3 PIDs.
+- **Zero-Dependency Offline XML Parser & XSD 1.0 Validator (`src/xml/`, `src/schemas/`):**
+  - Security-hardened XML 1.0 parser (rejecting DTD/XXE/entity expansion with `ERR_XML_DTD_PROHIBITED` and enforcing depth/attribute/length limits) and deterministic XML writer.
+  - Self-contained offline XSD 1.0 validator embedding `dcc.xsd` (`v3.4.0-rc.4`), `SI_Format.xsd` (`v2.3.0`), and `xmldsig-core-schema.xsd`.
+- **`@vanaheimr/metrological-cbor` (IANA CBOR Tag 44252) & Eichrecht Integration (`src/metrology/`):**
+  - Lossless arbitrary-precision `DecimalNumber` (`bigint`) conversion across all 50 standard units and 24 SI prefixes without binary floating-point rounding.
+  - `toDSIHybridWithCoherentSI` pairing non-SI legal-metrology units (`kWh`, `Wh`, `MWh`, `Ah`, `mAh`, `t`, `l`, `min`, `h`, `d`) with coherent SI units.
+  - Exact `bigint` GUM compatibility verification (`DSIReal.isCompatibleWith`) and Newton-Raphson Type A sample statistics (`computeExactSampleStatistics`, `samplesToDSIReal`).
+  - Whole-certificate JSON and CBOR Tag 44252 projection (`projectCertificateToJson`, `encodeCertificateProjectionToMcbor`, `decodeCertificateProjectionFromMcbor`).
+- **Dual Neutral Build & Verification Suite:**
+  - Dual ESM (`dist/index.js`) + CommonJS (`dist/index.cjs`) + TypeScript declarations (`dist/index.d.ts`) running identically in Node.js `>= 22.18` and Browsers (verified inside a zero-Node-global V8 VM sandbox and `fast-check` property-based test suite).

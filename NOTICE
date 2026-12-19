@@ -1,0 +1,31 @@
+Digital Calibration Certificate (DCC) for TypeScript
+Copyright 2026 GraphDefined GmbH
+
+This product includes software developed by GraphDefined GmbH
+(https://www.graphdefined.com).
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+--------------------------------------------------------------------------------
+
+This package bundles and embeds the official XML Schema Definitions (XSD) for
+offline validation under schemas/v3.4.0/:
+
+- dcc.xsd (v3.4.0-rc.4) — Copyright (c) 2019 - 2026 Physikalisch-Technische
+  Bundesanstalt (PTB), distributed under the GNU Lesser General Public License
+  v3.0 (see schemas/v3.4.0/COPYING.LESSER).
+- SI_Format.xsd (v2.3.0) — Copyright (c) 2018 - 2026 Physikalisch-Technische
+  Bundesanstalt (PTB), distributed under the GNU Lesser General Public License
+  v3.0 (see schemas/v3.4.0/COPYING.LESSER).
+- xmldsig-core-schema.xsd — Copyright (c) World Wide Web Consortium (W3C),
+  distributed under the W3C Software and Document Notice and License.
