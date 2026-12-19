@@ -274,11 +274,14 @@ npm run test:coverage
 # Execute the end-to-end DC fast-charger calibration example
 npm run examples
 
+# Build the TypeDoc HTML API reference into docs/api/
+npm run docs:api
+
 # Full pre-publish verification pipeline
 npm run verify
 ```
 
-Releases are tagged (signed `vX.Y.Z`) and verified by the read-only [`Tag`](https://github.com/Vanaheimr/DCC.TS/blob/master/.github/workflows/tag.yml) workflow, then published to npm by hand with MFA — see [`docs/releasing.md`](https://github.com/Vanaheimr/DCC.TS/blob/master/docs/releasing.md).
+Contributions follow [`CONTRIBUTING.md`](https://github.com/Vanaheimr/DCC.TS/blob/master/CONTRIBUTING.md) and [`CODE_OF_CONDUCT.md`](https://github.com/Vanaheimr/DCC.TS/blob/master/CODE_OF_CONDUCT.md); please report security issues privately per [`SECURITY.md`](https://github.com/Vanaheimr/DCC.TS/blob/master/SECURITY.md). Releases are tagged (signed `vX.Y.Z`) and verified by the read-only [`Tag`](https://github.com/Vanaheimr/DCC.TS/blob/master/.github/workflows/tag.yml) workflow, then published to npm by hand with MFA — see [`docs/releasing.md`](https://github.com/Vanaheimr/DCC.TS/blob/master/docs/releasing.md).
 
 ---
 

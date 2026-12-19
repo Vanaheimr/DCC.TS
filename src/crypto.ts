@@ -19,8 +19,9 @@ import { type DCCSignatureAlgorithm, family, signatureUri, type DCCSigningKey } 
 import { DCCCryptoProvider, identifier, material, type Material, type Input, type CryptoKeyPair } from './signatures/material.js';
 import { type Bytes, certificateSpki, decrypt, der, encrypt, pem, pkcs8, Reader, requireValid, spki, unpem, unwrap } from './signatures/der.js';
 
-export { DCCCryptoProvider, DCCKey as DCCCompositeKey };
+export { DCCCryptoProvider, DCCKey as DCCCompositeKey, type CryptoKeyPair };
 export { DCCSignatureAlgorithm, CompositeMLDsaAlgorithm } from './signatures/profiles.js';
+export type { Bytes } from './signatures/der.js';
 
 type Algorithm = DCCSignatureAlgorithm;
 type Provider = DCCCryptoProvider;

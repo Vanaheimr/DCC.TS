@@ -194,14 +194,22 @@ export interface XsdValidateOptions {
  */
 export class CompiledXsdSchemaSet {
 
+    /** Target namespace URIs covered by this compiled schema set. */
     readonly namespaces:          ReadonlySet<string>;
+    /** @internal */
     readonly globalElements:      ReadonlyMap<string, CompiledElementDecl>;
+    /** @internal */
     readonly simpleTypes:         ReadonlyMap<string, CompiledSimpleType>;
+    /** @internal */
     readonly complexTypes:        ReadonlyMap<string, CompiledComplexType>;
+    /** @internal */
     readonly modelGroups:         ReadonlyMap<string, CompiledModelGroup>;
+    /** @internal */
     readonly attributeGroups:     ReadonlyMap<string, CompiledAttributeGroup>;
+    /** @internal */
     readonly substitutionMembers: ReadonlyMap<string, readonly CompiledElementDecl[]>;
 
+    /** @internal */
     constructor(init: {
         readonly namespaces:          ReadonlySet<string>;
         readonly globalElements:      ReadonlyMap<string, CompiledElementDecl>;

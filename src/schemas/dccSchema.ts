@@ -46,6 +46,8 @@ let cachedSchemaSet:    CompiledXsdSchemaSet | undefined;
  * Provides XML namespaces, version metadata, embedded XSD access, and deterministic
  * offline XSD validation for the PTB Digital Calibration Certificate (DCC v3.4.0 + D-SI v2.3.0),
  * analogous to `DCCSchema` in `DCC.NET`.
+ *
+ * @namespace
  */
 export const DCCSchema = Object.freeze({
 

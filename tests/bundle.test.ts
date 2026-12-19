@@ -257,9 +257,12 @@ describe.runIf(built)('npm pack --dry-run publishable tarball contents', () => {
         expect(paths).toContain('CHANGELOG.md');
     });
 
-    it('excludes tests, examples, build scripts, and raw TypeScript sources', () => {
+    it('excludes tests, examples, build scripts, governance files, API docs, and raw TypeScript sources', () => {
         for (const excluded of ['tests/', 'examples/', 'scripts/', 'src/', 'docs/', '.github/']) {
             expect(paths.filter(p => p.startsWith(excluded))).toStrictEqual([]);
+        }
+        for (const rootOnly of ['AGENTS.md', 'CODE_OF_CONDUCT.md', 'CONTRIBUTING.md', 'SECURITY.md', 'typedoc.json']) {
+            expect(paths).not.toContain(rootOnly);
         }
     });
 

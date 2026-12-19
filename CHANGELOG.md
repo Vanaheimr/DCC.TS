@@ -13,9 +13,11 @@ Until 1.0.0 the public API may change in minor releases.
 
 - DCC XML signature creation, co-signing and verification with explicit trust and hybrid policies.
 - Optional `@vanaheimr/dcc/crypto` entry for Node and browsers with WebCrypto, Noble, all 18 RFC 10073 profiles, SPKI and encrypted PKCS#8 support.
+- TypeDoc API reference build (`npm run docs:api`, `typedoc.json`, `scripts/typedoc/`), integrated into `npm run verify` with strict `notExported` and `invalidLink` checks.
 
 ### Documentation
 
+- Add [`SECURITY.md`](https://github.com/Vanaheimr/DCC.TS/blob/master/SECURITY.md), [`CONTRIBUTING.md`](https://github.com/Vanaheimr/DCC.TS/blob/master/CONTRIBUTING.md), and [`CODE_OF_CONDUCT.md`](https://github.com/Vanaheimr/DCC.TS/blob/master/CODE_OF_CONDUCT.md).
 - Link the cross-implementation conformance suite [`Vanaheimr/DCCConformanceTests`](https://github.com/Vanaheimr/DCCConformanceTests) (DCC.TS, DCC.NET, PTB `dcclib`, PTB `dcc-js`) from the README, including a CI badge.
 
 ## [0.1.0] - 2026-12-19

@@ -43,6 +43,7 @@ This executes, in order:
 3. `npm run lint` — strict `typescript-eslint` (`--max-warnings=0`), including the float ban in `src/dsi/` and `src/metrology/`.
 4. `npm run build` — builds dual ESM (`dist/index.js`) + CJS (`dist/index.cjs`) + `.d.ts` declarations and deduplicates `sourceMappingURL` comments (`scripts/finish-build.ts`).
 5. `npm test` — runs all unit, XSD conformance, `fast-check` fuzzing (`DCC_PROPERTY_SEED`, `DCC_FUZZ_RUNS`), example, `npm pack --dry-run`, and browser-VM bundle tests.
+6. `npm run docs:api` — builds the TypeDoc API reference into `docs/api/`, treating unexported public-surface symbols (`notExported`) and broken `{@link}` tags (`invalidLink`) as errors.
 
 ## 4. Git & Multi-Remote Push Policy
 

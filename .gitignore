@@ -1,5 +1,24 @@
 node_modules/
 dist/
+docs/api/
 coverage/
+*.tsbuildinfo
+.eslintcache
+
+# `npm pack` writes <name>-<version>.tgz into the repository root, which the
+# release procedure builds and inspects before manual publication.
 *.tgz
+
+# Editors
+.idea/
+*.swp
 .DS_Store
+
+# Logs
+npm-debug.log*
+*.log
+
+# Local environment
+.env
+.env.*
+!.env.example

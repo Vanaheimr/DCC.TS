@@ -78,7 +78,8 @@
     "test:coverage": "vitest run --coverage",
     "test:fuzz": "vitest run tests/fuzz",
     "examples": "tsx examples/dc-charger-calibration.ts",
-    "verify": "npm run check:schemas && npm run typecheck && npm run lint && npm run build && npm test",
+    "docs:api": "typedoc",
+    "verify": "npm run check:schemas && npm run typecheck && npm run lint && npm run build && npm test && npm run docs:api",
     "prepublishOnly": "npm run verify"
   },
   "dependencies": {
@@ -90,6 +91,11 @@
   "peerDependenciesMeta": {
     "typescript": {
       "optional": true
+    }
+  },
+  "overrides": {
+    "typedoc": {
+      "minimatch": "^11.0.13"
     }
   },
   "devDependencies": {
@@ -104,6 +110,7 @@
     "globals": "^17.15.0",
     "tsup": "^9.0.0",
     "tsx": "^4.23.16",
+    "typedoc": "^0.28.20",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.75.0",
     "vitest": "^5.1.2"

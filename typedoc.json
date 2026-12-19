@@ -1,0 +1,40 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+
+  "entryPoints":        ["scripts/typedoc/index.ts", "scripts/typedoc/crypto.ts"],
+  "tsconfig":           "tsconfig.json",
+  "out":                "docs/api",
+
+  "name":               "Digital Calibration Certificate (@vanaheimr/dcc)",
+  "readme":             "README.md",
+  "includeVersion":     true,
+
+  "githubPages":        false,
+  "hideGenerator":      true,
+  "excludePrivate":     true,
+  "excludeInternal":    true,
+  "excludeExternals":   true,
+
+  "categorizeByGroup":  true,
+  "sort":               ["source-order"],
+
+  "navigationLinks": {
+    "Conformance":        "https://github.com/Vanaheimr/DCCConformanceTests",
+    "Metrological CBOR":  "https://github.com/Vanaheimr/MetrologicalCBOR.TS",
+    "Repository":         "https://github.com/Vanaheimr/DCC.TS"
+  },
+
+  "externalSymbolLinkMappings": {
+    "@vanaheimr/metrological-cbor": {
+      "*": "https://github.com/Vanaheimr/MetrologicalCBOR.TS"
+    }
+  },
+
+  "validation": {
+    "notExported":     true,
+    "invalidLink":     true,
+    "notDocumented":   false
+  },
+
+  "treatValidationWarningsAsErrors": true
+}
