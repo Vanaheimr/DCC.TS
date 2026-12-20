@@ -20,10 +20,11 @@ import { ed448 } from '@noble/curves/ed448.js';
 import { p256, p384, p521 } from '@noble/curves/nist.js';
 import { brainpoolP256r1, brainpoolP384r1 } from '@noble/curves/misc.js';
 import { sha256, sha512 } from '@noble/hashes/sha2.js';
-import { shake256 } from '@noble/hashes/sha3.js';
+import { shake128_32, shake256, shake256_64 } from '@noble/hashes/sha3.js';
 import { ml_dsa44, ml_dsa65, ml_dsa87 } from '@noble/post-quantum/ml-dsa.js';
 import * as slh from '@noble/post-quantum/slh-dsa.js';
-import { type CompositeMLDsaAlgorithm, type DCCSignatureAlgorithm, digest, family, isComposite } from './profiles.js';
+import { type CompositeMLDsaAlgorithm, type DCCSignatureAlgorithm, type HashSlhDsaAlgorithm,
+    digest, family, hashSlhArc, isComposite } from './profiles.js';
 import { type Bytes, concat, der, integer, oid, pkcs8, Reader, requireValid, seq, spki, unwrap } from './der.js';
 
 export const DCCCryptoProvider = Object.freeze({
@@ -76,6 +77,22 @@ const hashSigners = {
     'slh-dsa-shake-256s':slh.slh_dsa_shake_256s,
     'slh-dsa-shake-256f':slh.slh_dsa_shake_256f,
 } as const;
+// The provider consumes the original message and context. SHAKE uses 32 or 64 output bytes.
+const prehashed = {
+    'hash-slh-dsa-sha2-128s-with-sha256': slh.slh_dsa_sha2_128s.prehash(sha256),
+    'hash-slh-dsa-sha2-128f-with-sha256': slh.slh_dsa_sha2_128f.prehash(sha256),
+    'hash-slh-dsa-sha2-192s-with-sha512': slh.slh_dsa_sha2_192s.prehash(sha512),
+    'hash-slh-dsa-sha2-192f-with-sha512': slh.slh_dsa_sha2_192f.prehash(sha512),
+    'hash-slh-dsa-sha2-256s-with-sha512': slh.slh_dsa_sha2_256s.prehash(sha512),
+    'hash-slh-dsa-sha2-256f-with-sha512': slh.slh_dsa_sha2_256f.prehash(sha512),
+    'hash-slh-dsa-shake-128s-with-shake128': slh.slh_dsa_shake_128s.prehash(shake128_32),
+    'hash-slh-dsa-shake-128f-with-shake128': slh.slh_dsa_shake_128f.prehash(shake128_32),
+    'hash-slh-dsa-shake-192s-with-shake256': slh.slh_dsa_shake_192s.prehash(shake256_64),
+    'hash-slh-dsa-shake-192f-with-shake256': slh.slh_dsa_shake_192f.prehash(shake256_64),
+    'hash-slh-dsa-shake-256s-with-shake256': slh.slh_dsa_shake_256s.prehash(shake256_64),
+    'hash-slh-dsa-shake-256f-with-shake256': slh.slh_dsa_shake_256f.prehash(shake256_64),
+} satisfies Record<HashSlhDsaAlgorithm, unknown>;
+const quantumSigners = { ...ml, ...hashSigners, ...prehashed };
 const curves = {
     p256:[p256,'2a8648ce3d030107',32], p384:[p384,'2b81040022',48], p521:[p521,'2b81040023',66],
     brainpoolp256r1:[brainpoolP256r1,'2b2403030208010107',32],
@@ -89,6 +106,8 @@ export function identifier(id:Algorithm): Bytes {
     if (id === 'p256' || id === 'p384' || id === 'p521') return seq(oid('2a8648ce3d0201'),oid(curves[id][1]));
     if (id === 'ed25519' || id === 'ed448') return seq(oid(id === 'ed25519' ? '2b6570' : '2b6571'));
     if (family(id) === 'pq') {
+        const arc = hashSlhArc(id);
+        if (arc !== undefined) return seq(oid('6086480165030403' + arc.toString(16)));
         const index = [...Object.keys(ml),...Object.keys(hashSigners)].indexOf(id);
         requireValid(index >= 0);
         return seq(oid('60864801650304' + '03' + (17 + index).toString(16)));
@@ -103,8 +122,8 @@ function readValue(raw: Uint8Array, tag:number): Uint8Array {
     return value;
 }
 
-function quantum(id:keyof typeof ml | keyof typeof hashSigners, input:Input): Material {
-    const scheme = {...ml,...hashSigners}[id];
+function quantum(id:keyof typeof quantumSigners, input:Input): Material {
+    const scheme = quantumSigners[id];
     const seeded = Object.hasOwn(ml,id);
     let sk: Uint8Array | undefined;
     let secret: Uint8Array | undefined;
@@ -131,7 +150,10 @@ function quantum(id:keyof typeof ml | keyof typeof hashSigners, input:Input): Ma
             requireValid(sk,'Private key required');
             return scheme.sign(data,sk,{context});
         },
-        verify(data,sig,context): boolean { return scheme.verify(sig,data,publicKey,{context}); },
+        verify(data,sig,context): boolean {
+            if (context.length > 255 || sig.length !== scheme.lengths.signature) return false;
+            return scheme.verify(sig,data,publicKey,{context});
+        },
         destroy(): void { sk?.fill(0); secret?.fill(0); },
     };
 }
@@ -281,5 +303,5 @@ export async function material(id:Algorithm,input:Input,provider:DCCCryptoProvid
     if (id === 'ed25519' || id === 'ed448') return ed(id,input);
     if (id === 'p256' || id === 'p384' || id === 'p521') return ec(id,input,false);
     requireValid(family(id) === 'pq','RSA requires WebCrypto');
-    return quantum(id as keyof typeof ml | keyof typeof hashSigners,input);
+    return quantum(id as keyof typeof quantumSigners,input);
 }

@@ -20,7 +20,7 @@ import { DCCCryptoProvider, identifier, material, type Material, type Input, typ
 import { type Bytes, certificateSpki, decrypt, der, encrypt, pem, pkcs8, Reader, requireValid, spki, unpem, unwrap } from './signatures/der.js';
 
 export { DCCCryptoProvider, DCCKey as DCCCompositeKey, type CryptoKeyPair };
-export { DCCSignatureAlgorithm, CompositeMLDsaAlgorithm } from './signatures/profiles.js';
+export { DCCSignatureAlgorithm, CompositeMLDsaAlgorithm, HashSlhDsaAlgorithm } from './signatures/profiles.js';
 export type { Bytes } from './signatures/der.js';
 
 type Algorithm = DCCSignatureAlgorithm;

@@ -9,6 +9,11 @@ Until 1.0.0 the public API may change in minor releases.
 
 ## [Unreleased]
 
+### Added
+
+- All twelve RFC 9909 HashSLH-DSA profiles for key exchange, signing and
+  XML signature verification in browsers and Node.js.
+
 ## [0.2.0] - 2026-12-19
 
 ### Added

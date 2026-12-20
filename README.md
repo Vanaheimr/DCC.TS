@@ -223,9 +223,17 @@ instructions are unsupported.
   one atomic composite. `RequirePostQuantum` also accepts a single PQ key.
   The default `RequireAllPresentValid` accepts any nonempty set of valid signatures.
 - `DCCSignatureAlgorithm` lists ECDSA P-256/384/521, Ed25519, Ed448, RSA
-  PKCS#1 v1.5 and PSS, ML-DSA-44/65/87, twelve SLH-DSA variants and all
+  PKCS#1 v1.5 and PSS, ML-DSA-44/65/87, twelve pure SLH-DSA variants,
+  twelve HashSLH-DSA variants and all
   18 [RFC 10073](https://www.rfc-editor.org/rfc/rfc10073.html) composites.
   The XML binding follows the DCC.NET interoperability profile.
+- Use `HashSlhDsaAlgorithm` from `@vanaheimr/dcc/crypto` to select an
+  [RFC 9909](https://www.rfc-editor.org/rfc/rfc9909.html) prehash profile,
+  for example `await DCCKey.generateKey('hash-slh-dsa-sha2-128f-with-sha256')`.
+  Pass the original message and optional FIPS 205 context to `sign` and
+  `verify`. XML signatures prehash canonical SignedInfo with an empty
+  context. The DCC.NET/DCC.TS profile uses the HashSLH-DSA OID as a
+  `urn:oid:` SignatureMethod and SHA-512 for the XML reference digest.
 - Automatic selection uses WebCrypto for RSA and NIST ECDSA, and bundled
   Noble code for EdDSA and post-quantum signatures. RSA composites also
   require WebCrypto. Use `DCCKey.fromCryptoKeyPair` for application-held

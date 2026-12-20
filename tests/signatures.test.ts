@@ -20,7 +20,7 @@ import { createPrivateKey, createPublicKey, X509Certificate } from 'node:crypto'
 import { rootCertificates } from 'node:tls';
 import { describe, expect, it } from 'vitest';
 import { DCCXmlSignature, DigitalCalibrationCertificate } from '../src/index.js';
-import { DCCKey, CompositeMLDsaAlgorithm } from '../src/crypto.js';
+import { DCCKey, CompositeMLDsaAlgorithm, HashSlhDsaAlgorithm } from '../src/crypto.js';
 
 const xml = readFileSync('tests/assets/minimal_v3.4.0.xml', 'utf8');
 const message = new TextEncoder().encode('DCC 3.4.0');
@@ -109,6 +109,45 @@ describe('DCC XML signatures', () => {
             expect(result.isQuantumResistant).toBe(id.includes('dsa-'));
             await expect(publicKey.sign(message)).rejects.toThrow();
         }, 30000);
+});
+
+describe('HashSLH-DSA', () => {
+    it.each(Object.values(HashSlhDsaAlgorithm))('round-trips %s with a context', async id => {
+        const key = await DCCKey.generateKey(id);
+        const spki = key.exportSubjectPublicKeyInfo();
+        const verifier = await DCCKey.importSubjectPublicKeyInfo(id, spki);
+        const imported = await DCCKey.importPkcs8PrivateKey(id, key.exportPkcs8PrivateKey());
+        try {
+            const signature = await imported.sign(message, context);
+            expect(await verifier.verify(message, signature, context)).toBe(true);
+            expect(await verifier.verify(message, signature)).toBe(false);
+            expect(await verifier.verify(message, signature.subarray(1), context)).toBe(false);
+            expect(await verifier.verify(message, signature, new Uint8Array(256))).toBe(false);
+            await expect(imported.sign(message, new Uint8Array(256))).rejects.toThrow();
+            await expect(verifier.sign(message)).rejects.toThrow();
+            const pure = spki.slice();
+            const arc = pure[14];
+            if (arc === undefined) throw Error('Missing algorithm OID');
+            pure[14] = arc - 15;
+            await expect(DCCKey.importSubjectPublicKeyInfo(id, pure)).rejects.toThrow();
+        } finally {
+            key.destroy();
+            imported.destroy();
+            verifier.destroy();
+        }
+    }, 120000);
+
+    it('binds the HashSLH-DSA algorithm to the XML signature', async () => {
+        const id = HashSlhDsaAlgorithm.HASH_SLH_DSA_SHA2_128F_WITH_SHA256;
+        const signingKey = await DCCKey.generateKey(id);
+        const signed = await DCCXmlSignature.sign(xml, { signingKey });
+        expect(signed).toContain('urn:oid:2.16.840.1.101.3.4.3.36');
+        const trustedKeys = [signingKey];
+        expect(await DCCXmlSignature.verify(signed, { trustedKeys, policy:'RequirePostQuantum' }))
+            .toMatchObject({ allValid:true, isQuantumResistant:true, isHybridProtected:false, signatures:[id] });
+        await expect(DCCKey.importSubjectPublicKeyInfo('slh-dsa-sha2-128f', signingKey.exportSubjectPublicKeyInfo())).rejects.toThrow();
+        signingKey.destroy();
+    }, 30000);
 });
 
 describe('Composite ML-DSA', () => {
