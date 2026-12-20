@@ -123,3 +123,4 @@ catches up on its own.
 | --- | --- | --- | --- |
 | 0.1.0 | PTB DCC v3.4.0 + D-SI v2.3.0 domain model, offline XSD validation, mCBOR (Tag 44252) bridge | 2026-12-19 | **npm, 2026-12-19** — the first (77 files, 4.67 MB unpacked, shasum `9e3365a0aec228369f71ac2dba5dd555e18dfa95`) |
 | 0.2.0 | Browser & Node XMLDSig, RFC 10073 composite PQ + classical keys & hybrid verification (`@vanaheimr/dcc/crypto`), TypeDoc API reference, governance & conformance links | 2026-12-19 | **npm, 2026-12-19** (93 files, 5.08 MB unpacked, shasum `6421f3290f1fb545729e31f4d8218d3e81810c4b`) |
+| 0.3.0 | Lossless mCBOR-DCC (v1) codec & COSE_Sign (Tag 98) multi-signatures, HashML-DSA & RFC 9909 HashSLH-DSA profiles, piecewise-linear calibration curves & MPE evaluation | 2026-12-21 | pending |

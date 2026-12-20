@@ -9,12 +9,14 @@ Until 1.0.0 the public API may change in minor releases.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
 ### Added
 
+- Lossless `mCBOR-DCC` (v1) binary codec, `COSE_Sign` (CBOR Tag 98) multi-signatures, and XMLDSig bridge, including RFC 9881 `x5chain` exclusion on HashML-DSA and binding of `x5chain` leaf public keys to the `spki` header and verified signing key.
 - Evaluate piecewise-linear calibration curves and maximum permissible errors
   from metrological readings or D-SI lists in Node and browsers. Compact
   uncertainty tables now preserve shared `NaN` probability tokens.
-
 - HashML-DSA-44, -65 and -87 with SHA-512, standalone public keys, seed-based
   private keys and XML signatures in browsers and Node.js.
 - All twelve RFC 9909 HashSLH-DSA profiles for key exchange, signing and
@@ -53,6 +55,7 @@ Until 1.0.0 the public API may change in minor releases.
 - **Dual Neutral Build & Verification Suite:**
   - Dual ESM (`dist/index.js`) + CommonJS (`dist/index.cjs`) + TypeScript declarations (`dist/index.d.ts`) running identically in Node.js `>= 22.18` and Browsers (verified inside a zero-Node-global V8 VM sandbox and `fast-check` property-based test suite).
 
-[Unreleased]: https://github.com/Vanaheimr/DCC.TS/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Vanaheimr/DCC.TS/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Vanaheimr/DCC.TS/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Vanaheimr/DCC.TS/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Vanaheimr/DCC.TS/releases/tag/v0.1.0
