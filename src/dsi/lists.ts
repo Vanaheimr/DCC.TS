@@ -821,13 +821,14 @@ function tryParseUnivariateUncertaintyXmlList(
         if (probTokens.length !== 1 && probTokens.length !== uVals.length && probTokens.length !== expectedCount) {
             return undefined;
         }
-        const probs: (DSIProbability | undefined)[] = [];
+        const probs: DSIProbability[] = [];
         for (const tok of probTokens) {
             const p = tryParseDSIProbability(tok);
             if (p === undefined) {
                 return undefined;
             }
-            probs.push(p === 'NaN' ? undefined : p);
+            // NaN is a present D-SI token, including when shared by all rows.
+            probs.push(p);
         }
 
         const distTokens = splitXmlList(childText(exp, si, 'distributionXMLList'));
@@ -903,13 +904,13 @@ function tryParseUnivariateUncertaintyXmlList(
         if (probTokens.length !== 1 && probTokens.length !== uVals.length) {
             return undefined;
         }
-        const probs: (DSIProbability | undefined)[] = [];
+        const probs: DSIProbability[] = [];
         for (const tok of probTokens) {
             const p = tryParseDSIProbability(tok);
             if (p === undefined) {
                 return undefined;
             }
-            probs.push(p === 'NaN' ? undefined : p);
+            probs.push(p);
         }
 
         const distTokens = splitXmlList(childText(ci, si, 'distributionXMLList'));

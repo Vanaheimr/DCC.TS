@@ -298,6 +298,42 @@ async function bridgeXmlAndMcbor(unsignedXml: string) {
 }
 ```
 
+### 5. Evaluate a calibration curve
+
+```ts
+import { DCCCalibrationCurve } from '@vanaheimr/dcc';
+import { formatDecimal, parseMetrologicalValue as read } from '@vanaheimr/metrological-cbor';
+
+const curve = DCCCalibrationCurve.fromMetrologicalVectors(
+    [read('(100.00 ±0.02) V, k=2'), read('(300.00 ±0.06) V, k=2')],
+    [read('100.10 V'), read('300.30 V')],
+);
+const live = read('(200.20 ±0.03) V, k=2');
+const result = curve.evaluate(live);
+console.log(formatDecimal(result.correctedValue.value)); // 200.00 V
+console.log(formatDecimal(result.appliedCorrection));    // -0.20 V
+const decision = curve.checkConformityAtReading(live, {
+    relativeMpePercent: '0.1', includeExpandedUncertainty: true,
+});
+console.log(decision.isCompliant); // false, 0.20 V exceeds the guarded limit of 0.15 V
+```
+
+`fromDSIRealLists` accepts structured and compact D-SI tables. Pair the reference
+and indication rows in the same order. The curve sorts pairs by indication after
+prefix conversion and rejects duplicates and incompatible units. The correction
+is reference minus indication. Results use the live prefix. Out-of-range inputs
+throw unless you explicitly call `evaluate(live, true)`, which flags the result
+as extrapolated and clamps a negative extrapolated uncertainty to zero.
+
+The model interpolates standard uncertainties and combines independent contributions
+in quadrature. A bare magnitude denotes a standard uncertainty. Equal endpoint
+coverage factors are retained, otherwise the output uses k = 2. This model does
+not account for covariance. Arithmetic uses decimal mantissas and bigint, with
+34 extra decimal places for division (half-even) and square roots (nearest).
+For a simultaneous reference reading, use the static
+`DCCCalibrationCurve.checkMaximumPermissibleError(live, reference, options)`.
+The optional absolute floor uses the reference prefix for that comparison.
+
 ## Package Architecture
 
 | Module | Responsibility |

@@ -16,5 +16,6 @@
  */
 
 export * from './bridge.js';
+export * from './calibration.js';
 export * from './quantities.js';
 export * from './cborJson.js';

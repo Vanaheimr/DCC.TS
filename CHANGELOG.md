@@ -11,6 +11,10 @@ Until 1.0.0 the public API may change in minor releases.
 
 ### Added
 
+- Evaluate piecewise-linear calibration curves and maximum permissible errors
+  from metrological readings or D-SI lists in Node and browsers. Compact
+  uncertainty tables now preserve shared `NaN` probability tokens.
+
 - HashML-DSA-44, -65 and -87 with SHA-512, standalone public keys, seed-based
   private keys and XML signatures in browsers and Node.js.
 - All twelve RFC 9909 HashSLH-DSA profiles for key exchange, signing and

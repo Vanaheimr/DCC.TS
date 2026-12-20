@@ -93,7 +93,7 @@ const PROFILE_CANDIDATES_BY_INTEGER_ALG: ReadonlyMap<bigint, readonly DCCSignatu
 const ALL_ALGORITHMS = new Set<string>(Object.values(DCCSignatureAlgorithm));
 
 /**
- * Options for signing an mCBOR-DCC document via {@link DCCMcborSignature.sign}.
+ * Options for signing an mCBOR-DCC document via {@link DCCMcborSignature}.sign.
  */
 export interface DCCMcborSignOptions extends EncodeMcborOptions {
     /** Private signing key (`DCCKey` or custom {@link DCCSigningKey}). */
@@ -111,14 +111,14 @@ export interface DCCMcborSignOptions extends EncodeMcborOptions {
 }
 
 /**
- * Options for {@link DCCMcborSignature.signMulti}.
+ * Options for {@link DCCMcborSignature}.signMulti.
  */
 export type DCCMcborMultiSignOptions = Omit<DCCMcborSignOptions, 'signingKey' | 'kid' | 'certificateDer'> & {
     readonly allowCoSigning?: boolean | undefined;
 };
 
 /**
- * Options for verifying a signed mCBOR-DCC `COSE_Sign` document via {@link DCCMcborSignature.verify}.
+ * Options for verifying a signed mCBOR-DCC `COSE_Sign` document via {@link DCCMcborSignature}.verify.
  */
 export interface DCCMcborVerifyOptions extends DCCVerifyOptions {
     /** Optional external additional authenticated data (`external_aad`, defaults to `h''`). */
