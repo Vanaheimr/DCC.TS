@@ -23,8 +23,8 @@ import { sha256, sha512 } from '@noble/hashes/sha2.js';
 import { shake128_32, shake256, shake256_64 } from '@noble/hashes/sha3.js';
 import { ml_dsa44, ml_dsa65, ml_dsa87 } from '@noble/post-quantum/ml-dsa.js';
 import * as slh from '@noble/post-quantum/slh-dsa.js';
-import { type CompositeMLDsaAlgorithm, type DCCSignatureAlgorithm, type HashSlhDsaAlgorithm,
-    digest, family, hashSlhArc, isComposite } from './profiles.js';
+import { type CompositeMLDsaAlgorithm, type DCCSignatureAlgorithm, type HashMLDsaAlgorithm, type HashSlhDsaAlgorithm,
+    digest, family, prehashArc, isComposite } from './profiles.js';
 import { type Bytes, concat, der, integer, oid, pkcs8, Reader, requireValid, seq, spki, unwrap } from './der.js';
 
 export const DCCCryptoProvider = Object.freeze({
@@ -63,6 +63,11 @@ const registry: Record<CompositeMLDsaAlgorithm, [number,string]> = {
     'mldsa87-ecdsa-p521-sha512': [54, 'MLDSA87-ECDSA-P521-SHA512'],
 };
 const ml = { 'ml-dsa-44':ml_dsa44, 'ml-dsa-65':ml_dsa65, 'ml-dsa-87':ml_dsa87 } as const;
+const hashML = {
+    'hash-ml-dsa-44-with-sha512': ml_dsa44.prehash(sha512),
+    'hash-ml-dsa-65-with-sha512': ml_dsa65.prehash(sha512),
+    'hash-ml-dsa-87-with-sha512': ml_dsa87.prehash(sha512),
+} satisfies Record<HashMLDsaAlgorithm, unknown>;
 const hashSigners = {
     'slh-dsa-sha2-128s':slh.slh_dsa_sha2_128s,
     'slh-dsa-sha2-128f':slh.slh_dsa_sha2_128f,
@@ -92,7 +97,7 @@ const prehashed = {
     'hash-slh-dsa-shake-256s-with-shake256': slh.slh_dsa_shake_256s.prehash(shake256_64),
     'hash-slh-dsa-shake-256f-with-shake256': slh.slh_dsa_shake_256f.prehash(shake256_64),
 } satisfies Record<HashSlhDsaAlgorithm, unknown>;
-const quantumSigners = { ...ml, ...hashSigners, ...prehashed };
+const quantumSigners = { ...ml, ...hashML, ...hashSigners, ...prehashed };
 const curves = {
     p256:[p256,'2a8648ce3d030107',32], p384:[p384,'2b81040022',48], p521:[p521,'2b81040023',66],
     brainpoolp256r1:[brainpoolP256r1,'2b2403030208010107',32],
@@ -106,7 +111,7 @@ export function identifier(id:Algorithm): Bytes {
     if (id === 'p256' || id === 'p384' || id === 'p521') return seq(oid('2a8648ce3d0201'),oid(curves[id][1]));
     if (id === 'ed25519' || id === 'ed448') return seq(oid(id === 'ed25519' ? '2b6570' : '2b6571'));
     if (family(id) === 'pq') {
-        const arc = hashSlhArc(id);
+        const arc = prehashArc(id);
         if (arc !== undefined) return seq(oid('6086480165030403' + arc.toString(16)));
         const index = [...Object.keys(ml),...Object.keys(hashSigners)].indexOf(id);
         requireValid(index >= 0);
@@ -124,7 +129,7 @@ function readValue(raw: Uint8Array, tag:number): Uint8Array {
 
 function quantum(id:keyof typeof quantumSigners, input:Input): Material {
     const scheme = quantumSigners[id];
-    const seeded = Object.hasOwn(ml,id);
+    const seeded = Object.hasOwn(ml,id) || Object.hasOwn(hashML,id);
     let sk: Uint8Array | undefined;
     let secret: Uint8Array | undefined;
     let pub = input.publicKey;

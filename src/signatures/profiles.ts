@@ -37,6 +37,14 @@ export const CompositeMLDsaAlgorithm = Object.freeze({
 } as const);
 export type CompositeMLDsaAlgorithm = typeof CompositeMLDsaAlgorithm[keyof typeof CompositeMLDsaAlgorithm];
 
+/** NIST CSOR HashML-DSA profiles with SHA-512, distinct from pure ML-DSA. */
+export const HashMLDsaAlgorithm = Object.freeze({
+    HASH_ML_DSA_44_WITH_SHA512: 'hash-ml-dsa-44-with-sha512',
+    HASH_ML_DSA_65_WITH_SHA512: 'hash-ml-dsa-65-with-sha512',
+    HASH_ML_DSA_87_WITH_SHA512: 'hash-ml-dsa-87-with-sha512',
+} as const);
+export type HashMLDsaAlgorithm = typeof HashMLDsaAlgorithm[keyof typeof HashMLDsaAlgorithm];
+
 /** RFC 9909 binds each SLH-DSA parameter set to one prehash. */
 export const HashSlhDsaAlgorithm = Object.freeze({
     HASH_SLH_DSA_SHA2_128S_WITH_SHA256: 'hash-slh-dsa-sha2-128s-with-sha256',
@@ -54,7 +62,10 @@ export const HashSlhDsaAlgorithm = Object.freeze({
 } as const);
 export type HashSlhDsaAlgorithm = typeof HashSlhDsaAlgorithm[keyof typeof HashSlhDsaAlgorithm];
 
-const hashSlhArcs: Record<HashSlhDsaAlgorithm, number> = {
+const prehashArcs: Record<HashMLDsaAlgorithm | HashSlhDsaAlgorithm, number> = {
+    'hash-ml-dsa-44-with-sha512': 32,
+    'hash-ml-dsa-65-with-sha512': 33,
+    'hash-ml-dsa-87-with-sha512': 34,
     'hash-slh-dsa-sha2-128s-with-sha256': 35,
     'hash-slh-dsa-sha2-128f-with-sha256': 36,
     'hash-slh-dsa-sha2-192s-with-sha512': 37,
@@ -69,9 +80,9 @@ const hashSlhArcs: Record<HashSlhDsaAlgorithm, number> = {
     'hash-slh-dsa-shake-256f-with-shake256': 46,
 };
 
-/** Returns the last arc under 2.16.840.1.101.3.4.3 for a HashSLH-DSA profile. */
-export function hashSlhArc(id: string): number | undefined {
-    return Object.hasOwn(hashSlhArcs, id) ? hashSlhArcs[id as HashSlhDsaAlgorithm] : undefined;
+/** Returns the last arc under 2.16.840.1.101.3.4.3 for a prehash profile. */
+export function prehashArc(id: string): number | undefined {
+    return Object.hasOwn(prehashArcs, id) ? prehashArcs[id as keyof typeof prehashArcs] : undefined;
 }
 
 export const DCCSignatureAlgorithm = Object.freeze({
@@ -92,6 +103,7 @@ export const DCCSignatureAlgorithm = Object.freeze({
     SLH_DSA_SHAKE_192F: 'slh-dsa-shake-192f',
     SLH_DSA_SHAKE_256S: 'slh-dsa-shake-256s',
     SLH_DSA_SHAKE_256F: 'slh-dsa-shake-256f',
+    ...HashMLDsaAlgorithm,
     ...HashSlhDsaAlgorithm,
     ...CompositeMLDsaAlgorithm,
 } as const);
@@ -120,7 +132,7 @@ export function isComposite(id: string): id is CompositeMLDsaAlgorithm {
 
 export function family(id: DCCSignatureAlgorithm): 'composite' | 'pq' | 'classical' {
     if (isComposite(id)) return 'composite';
-    return id.startsWith('ml-dsa-') || id.startsWith('slh-dsa-') || hashSlhArc(id) !== undefined ? 'pq' : 'classical';
+    return id.startsWith('ml-dsa-') || id.startsWith('slh-dsa-') || prehashArc(id) !== undefined ? 'pq' : 'classical';
 }
 
 export function digest(id: DCCSignatureAlgorithm): 'SHA-256' | 'SHA-384' | 'SHA-512' {
@@ -132,7 +144,7 @@ export function digest(id: DCCSignatureAlgorithm): 'SHA-256' | 'SHA-384' | 'SHA-
 
 export function signatureUri(id: DCCSignatureAlgorithm): string {
     if (!Object.values<string>(DCCSignatureAlgorithm).includes(id)) throw Error('Unsupported signature algorithm');
-    const arc = hashSlhArc(id);
+    const arc = prehashArc(id);
     if (arc !== undefined) return `urn:oid:2.16.840.1.101.3.4.3.${arc}`;
     if (family(id) !== 'classical') return 'http://www.w3.org/2026/08/xmldsig-more#' + id;
     if (id.startsWith('ed')) return 'http://www.w3.org/2021/04/xmldsig-more#eddsa-' + id;

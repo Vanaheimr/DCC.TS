@@ -223,10 +223,18 @@ instructions are unsupported.
   one atomic composite. `RequirePostQuantum` also accepts a single PQ key.
   The default `RequireAllPresentValid` accepts any nonempty set of valid signatures.
 - `DCCSignatureAlgorithm` lists ECDSA P-256/384/521, Ed25519, Ed448, RSA
-  PKCS#1 v1.5 and PSS, ML-DSA-44/65/87, twelve pure SLH-DSA variants,
+  PKCS#1 v1.5 and PSS, ML-DSA-44/65/87, HashML-DSA-44/65/87 with SHA-512,
+  twelve pure SLH-DSA variants,
   twelve HashSLH-DSA variants and all
   18 [RFC 10073](https://www.rfc-editor.org/rfc/rfc10073.html) composites.
   The XML binding follows the DCC.NET interoperability profile.
+- Use `HashMLDsaAlgorithm` from `@vanaheimr/dcc/crypto` or
+  `await DCCKey.generateKey('hash-ml-dsa-65-with-sha512')`. Pass the original
+  message and the same optional context to `sign` and `verify`. The library
+  applies SHA-512 internally. The DCC.NET/DCC.TS profile uses a `urn:oid:`
+  SignatureMethod with the [NIST HashML-DSA OID](https://csrc.nist.gov/projects/computer-security-objects-register/algorithm-registration)
+  and a standalone SubjectPublicKeyInfo. Certificate import is excluded for
+  these profiles in line with [RFC 9881 §8.3](https://www.rfc-editor.org/rfc/rfc9881.html#section-8.3).
 - Use `HashSlhDsaAlgorithm` from `@vanaheimr/dcc/crypto` to select an
   [RFC 9909](https://www.rfc-editor.org/rfc/rfc9909.html) prehash profile,
   for example `await DCCKey.generateKey('hash-slh-dsa-sha2-128f-with-sha256')`.

@@ -20,7 +20,7 @@ import { createPrivateKey, createPublicKey, X509Certificate } from 'node:crypto'
 import { rootCertificates } from 'node:tls';
 import { describe, expect, it } from 'vitest';
 import { DCCXmlSignature, DigitalCalibrationCertificate } from '../src/index.js';
-import { DCCKey, CompositeMLDsaAlgorithm, HashSlhDsaAlgorithm } from '../src/crypto.js';
+import { DCCKey, CompositeMLDsaAlgorithm, HashMLDsaAlgorithm, HashSlhDsaAlgorithm } from '../src/crypto.js';
 
 const xml = readFileSync('tests/assets/minimal_v3.4.0.xml', 'utf8');
 const message = new TextEncoder().encode('DCC 3.4.0');
@@ -109,6 +109,41 @@ describe('DCC XML signatures', () => {
             expect(result.isQuantumResistant).toBe(id.includes('dsa-'));
             await expect(publicKey.sign(message)).rejects.toThrow();
         }, 30000);
+});
+
+describe('HashML-DSA', () => {
+    it.each([
+        [HashMLDsaAlgorithm.HASH_ML_DSA_44_WITH_SHA512, 'ml-dsa-44', 32, 2420],
+        [HashMLDsaAlgorithm.HASH_ML_DSA_65_WITH_SHA512, 'ml-dsa-65', 33, 3309],
+        [HashMLDsaAlgorithm.HASH_ML_DSA_87_WITH_SHA512, 'ml-dsa-87', 34, 4627],
+    ] as const)('binds %s to its prehash, context and key identifier', async (id, pure, arc, length) => {
+        const key = await DCCKey.generateKey(id);
+        const spki = key.exportSubjectPublicKeyInfo();
+        const verifier = await DCCKey.importSubjectPublicKeyInfo(id, spki);
+        const imported = await DCCKey.importPkcs8PrivateKey(id, key.exportPkcs8PrivateKey());
+        const pureKey = await DCCKey.importRawPublicKey(pure, key.exportRawPublicKey());
+        try {
+            const ctx = new Uint8Array(255).fill(42);
+            const signature = await imported.sign(message, ctx);
+            expect(signature.length).toBe(length);
+            expect(await verifier.verify(message, signature, ctx)).toBe(true);
+            expect(await verifier.verify(message, signature)).toBe(false);
+            expect(await pureKey.verify(message, signature, ctx)).toBe(false);
+            expect(await verifier.verify(message, signature.subarray(1), ctx)).toBe(false);
+            expect(await verifier.verify(message, signature, new Uint8Array(256))).toBe(false);
+            await expect(imported.sign(message, new Uint8Array(256))).rejects.toThrow();
+            await expect(verifier.sign(message)).rejects.toThrow();
+            await expect(DCCKey.importSubjectPublicKeyInfo(pure, spki)).rejects.toThrow();
+            await expect(DCCKey.importSubjectPublicKeyInfo(id, pureKey.exportSubjectPublicKeyInfo())).rejects.toThrow();
+            await expect(DCCKey.importPkcs8PrivateKey(pure, key.exportPkcs8PrivateKey())).rejects.toThrow();
+            const signed = await DCCXmlSignature.sign(xml, { signingKey:imported });
+            expect(signed).toContain(`urn:oid:2.16.840.1.101.3.4.3.${arc}`);
+            expect(await DCCXmlSignature.verify(signed, { trustedKeys:[verifier], policy:'RequirePostQuantum' }))
+                .toMatchObject({ allValid:true, isQuantumResistant:true, isHybridProtected:false, signatures:[id] });
+        } finally {
+            for (const handle of [key, imported, verifier, pureKey]) handle.destroy();
+        }
+    });
 });
 
 describe('HashSLH-DSA', () => {

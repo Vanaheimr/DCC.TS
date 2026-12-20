@@ -20,7 +20,7 @@ import { DCCCryptoProvider, identifier, material, type Material, type Input, typ
 import { type Bytes, certificateSpki, decrypt, der, encrypt, pem, pkcs8, Reader, requireValid, spki, unpem, unwrap } from './signatures/der.js';
 
 export { DCCCryptoProvider, DCCKey as DCCCompositeKey, type CryptoKeyPair };
-export { DCCSignatureAlgorithm, CompositeMLDsaAlgorithm, HashSlhDsaAlgorithm } from './signatures/profiles.js';
+export { DCCSignatureAlgorithm, CompositeMLDsaAlgorithm, HashMLDsaAlgorithm, HashSlhDsaAlgorithm } from './signatures/profiles.js';
 export type { Bytes } from './signatures/der.js';
 
 type Algorithm = DCCSignatureAlgorithm;
@@ -36,7 +36,7 @@ function resolve(id:Algorithm, provider:Provider): Provider {
 }
 
 function secretTag(id:Algorithm): number | undefined {
-    if (id.startsWith('ml-dsa-')) return 128;
+    if (id.startsWith('ml-dsa-') || id.startsWith('hash-ml-dsa-')) return 128;
     if (id.startsWith('ed')) return 4;
     return undefined;
 }
@@ -79,6 +79,7 @@ export class DCCKey implements DCCSigningKey {
 
     /** Extracts the SPKI of an already trusted DER certificate. No chain or validity checks. */
     static async fromTrustedCertificate(id:Algorithm, data:Uint8Array, provider:Provider = 'auto'): Promise<DCCKey> {
+        requireValid(!id.startsWith('hash-ml-dsa-'), 'HashML-DSA requires a standalone public key (RFC 9881 §8.3)');
         return DCCKey.importSubjectPublicKeyInfo(id,certificateSpki(data),provider);
     }
 
