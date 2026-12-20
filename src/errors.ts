@@ -42,7 +42,11 @@ export type DCCErrorCode =
     | 'ERR_DCC_MISSING_REQUIRED'
     | 'ERR_DCC_INVALID_VALUE'
     | 'ERR_DCC_DUPLICATE_ID'
-    | 'ERR_DCC_UNRESOLVED_REF';
+    | 'ERR_DCC_UNRESOLVED_REF'
+    | 'ERR_NON_CANONICAL_SIGNED_XML'
+    | 'ERR_MCBOR_INVALID'
+    | 'ERR_MCBOR_UNSUPPORTED_VERSION'
+    | 'ERR_MCBOR_SIGNATURE';
 
 /**
  * Optional diagnostic metadata attached to a {@link DCCError}.
@@ -95,3 +99,8 @@ export class DSIError extends DCCError {}
  * Thrown when constructing or parsing a PTB DCC v3.4.0 certificate model element fails.
  */
 export class DCCModelError extends DCCError {}
+
+/**
+ * Thrown when encoding, decoding, or verifying a binary mCBOR-DCC document fails.
+ */
+export class DCCMcborError extends DCCError {}

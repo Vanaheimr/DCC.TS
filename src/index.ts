@@ -17,6 +17,7 @@
 
 export {
     DCCError,
+    DCCMcborError,
     DCCModelError,
     DCCSchemaError,
     DCCXmlError,
@@ -32,6 +33,8 @@ export * from './dcc/index.js';
 export * from './metrology/index.js';
 export * from './signatures/profiles.js';
 export * from './signatures/xml.js';
+export * from './mcbor/codec.js';
+export * from './mcbor/signatures.js';
 
 
 

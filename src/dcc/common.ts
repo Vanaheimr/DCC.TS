@@ -909,11 +909,16 @@ export type DCCFormulaCodomain =
     | { readonly kind: 'unit';     readonly unit: DSIUnit }
     | { readonly kind: 'codomain'; readonly quantities: readonly DCCPrimitiveQuantity[]; readonly attributes?: DCCReferenceAttributes | undefined };
 
+export interface DCCFormulaParametersObjectInput extends DCCReferenceAttributesInput {
+    readonly items: readonly DCCPrimitiveQuantity[];
+}
+
 export interface DCCFormulaOptions extends DCCReferenceAttributesInput {
-    readonly expression: DCCFormulaExpression;
-    readonly parameters?: readonly DCCPrimitiveQuantity[] | undefined;
-    readonly variables?:  readonly DCCVariable[] | undefined;
-    readonly codomain?:   DCCFormulaCodomain | DSIUnitInput | undefined;
+    readonly expression:           DCCFormulaExpression;
+    readonly parameters?:          readonly DCCPrimitiveQuantity[] | DCCFormulaParametersObjectInput | undefined;
+    readonly parametersAttributes?: DCCReferenceAttributesInput | undefined;
+    readonly variables?:           readonly DCCVariable[] | undefined;
+    readonly codomain?:            DCCFormulaCodomain | DSIUnitInput | undefined;
 }
 
 /**
@@ -921,13 +926,14 @@ export interface DCCFormulaOptions extends DCCReferenceAttributesInput {
  */
 export class DCCFormula {
 
-    readonly expression: DCCFormulaExpression;
-    readonly parameters: readonly DCCPrimitiveQuantity[] | undefined;
-    readonly variables:  readonly DCCVariable[] | undefined;
-    readonly codomain:   DCCFormulaCodomain | undefined;
-    readonly id:         string | undefined;
-    readonly refId:      readonly string[] | undefined;
-    readonly refType:    readonly string[] | undefined;
+    readonly expression:           DCCFormulaExpression;
+    readonly parameters:           readonly DCCPrimitiveQuantity[] | undefined;
+    readonly parametersAttributes: DCCReferenceAttributes | undefined;
+    readonly variables:            readonly DCCVariable[] | undefined;
+    readonly codomain:             DCCFormulaCodomain | undefined;
+    readonly id:                   string | undefined;
+    readonly refId:                readonly string[] | undefined;
+    readonly refType:              readonly string[] | undefined;
 
     constructor(options: DCCFormulaOptions) {
         let cod: DCCFormulaCodomain | undefined;
@@ -939,13 +945,44 @@ export class DCCFormula {
             }
         }
 
-        this.expression = options.expression;
-        this.parameters = options.parameters !== undefined && options.parameters.length > 0 ? Object.freeze([...options.parameters]) : undefined;
-        this.variables  = options.variables !== undefined && options.variables.length > 0   ? Object.freeze([...options.variables])  : undefined;
-        this.codomain   = cod;
-        this.id         = options.id;
-        this.refId      = normalizeRefTokens(options.refId, 'refId');
-        this.refType    = normalizeRefTokens(options.refType, 'refType');
+        let paramItems: readonly DCCPrimitiveQuantity[] | undefined;
+        let paramAttrsInput: DCCReferenceAttributesInput | undefined = options.parametersAttributes;
+        if (options.parameters !== undefined) {
+            if (Array.isArray(options.parameters)) {
+                const list = options.parameters as readonly DCCPrimitiveQuantity[];
+                paramItems = list.length > 0 ? Object.freeze([...list]) : undefined;
+            } else {
+                const obj = options.parameters as DCCFormulaParametersObjectInput;
+                if (obj.items.length === 0) {
+                    throw new DCCModelError('ERR_DCC_MISSING_REQUIRED', 'dcc:parameters requires at least one parameter.');
+                }
+                paramItems      = Object.freeze([...obj.items]);
+                paramAttrsInput = paramAttrsInput ?? obj;
+            }
+        }
+
+        let normalizedParamAttrs: DCCReferenceAttributes | undefined;
+        if (paramItems !== undefined && paramAttrsInput !== undefined) {
+            const pId      = paramAttrsInput.id;
+            const pRefId   = normalizeRefTokens(paramAttrsInput.refId, 'refId');
+            const pRefType = normalizeRefTokens(paramAttrsInput.refType, 'refType');
+            if (pId !== undefined || pRefId !== undefined || pRefType !== undefined) {
+                normalizedParamAttrs = Object.freeze({
+                    ...(pId !== undefined      ? { id: pId }           : {}),
+                    ...(pRefId !== undefined   ? { refId: pRefId }     : {}),
+                    ...(pRefType !== undefined ? { refType: pRefType } : {}),
+                });
+            }
+        }
+
+        this.expression           = options.expression;
+        this.parameters           = paramItems;
+        this.parametersAttributes = normalizedParamAttrs;
+        this.variables            = options.variables !== undefined && options.variables.length > 0 ? Object.freeze([...options.variables]) : undefined;
+        this.codomain             = cod;
+        this.id                   = options.id;
+        this.refId                = normalizeRefTokens(options.refId, 'refId');
+        this.refType              = normalizeRefTokens(options.refType, 'refType');
         Object.freeze(this);
     }
 
@@ -964,7 +1001,8 @@ export class DCCFormula {
         if (this.parameters !== undefined && this.parameters.length > 0) {
             children.push(
                 createXmlElement(qname(DCC, 'parameters', 'dcc'), {
-                    children: this.parameters.map(p => p.toXml('parameter')),
+                    attributes: buildReferenceXmlAttributes(this.parametersAttributes),
+                    children:   this.parameters.map(p => p.toXml('parameter')),
                 }),
             );
         }
@@ -1025,8 +1063,9 @@ export class DCCFormula {
 
         return new DCCFormula({
             expression,
-            parameters: paramsEl !== undefined ? childElements(paramsEl, DCC, 'parameter').map(el => DCCPrimitiveQuantity.parse(el)) : undefined,
-            variables:  varsEl !== undefined   ? childElements(varsEl, DCC, 'variable').map(el => DCCVariable.parse(el))             : undefined,
+            parameters:           paramsEl !== undefined ? childElements(paramsEl, DCC, 'parameter').map(el => DCCPrimitiveQuantity.parse(el)) : undefined,
+            parametersAttributes: paramsEl !== undefined ? readReferenceAttributes(paramsEl) : undefined,
+            variables:            varsEl !== undefined   ? childElements(varsEl, DCC, 'variable').map(el => DCCVariable.parse(el))             : undefined,
             codomain,
             ...readReferenceAttributes(element),
         });

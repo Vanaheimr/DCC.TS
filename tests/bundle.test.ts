@@ -163,6 +163,19 @@ describe.runIf(built)('built bundle inside a pure browser VM (zero Node globals)
         expect(decoded.unit.text).toBe('\\kilo\\watt\\hour');
     });
 
+    it('round-trips a full DigitalCalibrationCertificate through mCBOR-DCC inside the browser VM', () => {
+        const DCC = dccLib['DigitalCalibrationCertificate'] as {
+            parse(xml: string): { toCanonicalXmlString(): string; toMcborBytes(): Uint8Array };
+            fromMcborBytes(bytes: Uint8Array): { toCanonicalXmlString(): string };
+            parseAuto(input: string | Uint8Array): { toCanonicalXmlString(): string };
+        };
+        const cert      = DCC.parse(minimalXml);
+        const canonical = cert.toCanonicalXmlString();
+        const mcbor     = cert.toMcborBytes();
+        expect(DCC.fromMcborBytes(mcbor).toCanonicalXmlString()).toBe(canonical);
+        expect(DCC.parseAuto(mcbor).toCanonicalXmlString()).toBe(canonical);
+    });
+
     it('throws typed DCCError codes on prohibited DTD/XXE payloads in the browser VM', () => {
         const parseXml = dccLib['parseXml'] as (xml: string) => unknown;
         try {
@@ -267,7 +280,7 @@ describe.runIf(built)('npm pack --dry-run publishable tarball contents', () => {
     });
 
     it('stays within a compact package size budget', () => {
-        expect(report.unpackedSize).toBeLessThan(5_500_000);
+        expect(report.unpackedSize).toBeLessThan(6_500_000);
         expect(paths.length).toBeLessThan(100);
     });
 
