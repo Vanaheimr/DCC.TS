@@ -31,7 +31,7 @@ import {
     type SIPrefixExponent,
     type StandardUnitId,
 } from '@vanaheimr/metrological-cbor';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
     DCCData,
@@ -134,7 +134,7 @@ function fcParams(numRuns: number): fc.Parameters<unknown> {
 
 describe('Property-based roundtrip and fuzz testing (fast-check)', () => {
 
-    it('round-trips arbitrary exact MetrologicalValues across all 50 units through D-SI v2.3.0 XML and CBOR Tag 44252', () => {
+    it('round-trips arbitrary exact MetrologicalValues across all 50 units through D-SI v2.3.0 XML and CBOR Tag 44252', async () => {
         const readingArb = fc.tuple(
             exactDecimalArb,
             fc.constantFrom(...ALL_STANDARD_UNIT_IDS),
@@ -150,7 +150,7 @@ describe('Property-based roundtrip and fuzz testing (fast-check)', () => {
             ),
         );
 
-        fc.assert(
+        await fc.assert(
             fc.property(readingArb, ([val, unitId, rawPrefix, uncSpec]) => {
                 const uRef   = unitById(unitId);
                 const prefix = uRef.unit.affine ? SIPrefix.None : rawPrefix;
@@ -201,7 +201,7 @@ describe('Property-based roundtrip and fuzz testing (fast-check)', () => {
         );
     });
 
-    it('produces XSD-valid DCC v3.4.0 certificates for arbitrary exact D-SI real and Eichrecht hybrid quantities', () => {
+    it('produces XSD-valid DCC v3.4.0 certificates for arbitrary exact D-SI real and Eichrecht hybrid quantities', async () => {
         const kwhArb = fc.oneof(
             fc.bigInt({ min: 0n, max: 999999999n }).map(integer),
             fc.tuple(
@@ -216,7 +216,7 @@ describe('Property-based roundtrip and fuzz testing (fast-check)', () => {
             }),
         );
 
-        fc.assert(
+        await fc.assert(
             fc.property(kwhArb, kwhMv => {
                 const hybrid = toDSIHybridWithCoherentSI(kwhMv);
                 expect(hybrid.areRealsPhysicallyConsistent()).toBe(true);
@@ -272,13 +272,13 @@ describe('Property-based roundtrip and fuzz testing (fast-check)', () => {
         );
     });
 
-    it('never throws untyped exceptions when fuzzing XML parser, D-SI unit parser, and XSD validator on adversarial strings', () => {
+    it('never throws untyped exceptions when fuzzing XML parser, D-SI unit parser, and XSD validator on adversarial strings', async () => {
         const adversarialArb = fc.oneof(
             fc.string({ maxLength: 300 }),
             fc.stringMatching(/^[<>/?!:\\a-zA-Z0-9\s"{}=-]{0,160}$/),
         );
 
-        fc.assert(
+        await fc.assert(
             fc.property(adversarialArb, raw => {
                 // 1. XML parser throws only DCCError on malformed input
                 try {
