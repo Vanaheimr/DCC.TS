@@ -6,7 +6,7 @@
 [![DCC Conformance](https://github.com/Vanaheimr/DCCConformanceTests/actions/workflows/ci.yml/badge.svg)](https://github.com/Vanaheimr/DCCConformanceTests)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-Pure TypeScript implementation of the **PTB Digital Calibration Certificate (DCC v3.4.0)** and **Digital System of Units (D-SI v2.3.0)** standards, tightly integrated with [`@vanaheimr/metrological-cbor`](https://github.com/Vanaheimr/MetrologicalCBOR.TS) (**IANA CBOR Tag 44252**).
+Pure TypeScript implementation of the **PTB Digital Calibration Certificate (DCC v3.4.0)** and **Digital System of Units (D-SI v2.3.0)** standards — supporting both standard **DCC-XML (W3C XMLDSig)** and **100% lossless deterministic binary `mCBOR-DCC (v1)` (RFC 9052 `COSE_Sign` CBOR Tag `98`)** tightly integrated with [`@vanaheimr/metrological-cbor`](https://github.com/Vanaheimr/MetrologicalCBOR.TS) (**IANA CBOR Tag 44252**).
 
 This package is the TypeScript counterpart of [`Vanaheimr/DCC.NET`](https://github.com/Vanaheimr/DCC.NET) (.NET), running identically in **Node.js `>= 22.18`** and **modern Browsers / Web Workers / Edge runtimes** without any Node built-in dependencies or third-party XML/XSD parsers.
 
@@ -36,6 +36,10 @@ Cross-implementation interoperability is checked continuously by [`Vanaheimr/DCC
   - Embeds the official PTB `dcc.xsd` (`v3.4.0-rc.4`), `SI_Format.xsd` (`v2.3.0`), and W3C `xmldsig-core-schema.xsd`.
   - Validates element sequences, choices, `xs:all` groups, substitution groups (`si:quantityType`, `si:unitPid`), regex/numeric facets, list types, wildcards (`strict` vs `lax`), and document-wide `xs:ID` / `xs:IDREF` / `xs:IDREFS` integrity completely offline (`0` network requests).
   - Hardened XML 1.0 parser prohibiting `<!DOCTYPE>` / `<!ENTITY>` (`ERR_XML_DTD_PROHIBITED`, immune to XXE and Billion Laughs attacks).
+- **100% Lossless Binary `mCBOR-DCC (v1)` & RFC 9052 `COSE_Sign` Multi-Signatures (`src/mcbor/`)**
+  - Byte-for-byte wire-identical with `DCC.NET` using RFC 8949 §4.2.1 deterministic CBOR (`#6.55799(DccRootMap)`), descriptive `camelCase` text keys (`toMcborJson` / `toMcborJsonText`), and native **CBOR Tag `44252`** scalar readings (`toMcborBytes`, `fromMcborBytes`, `parseAuto`, `toCanonicalXmlString`).
+  - Native **RFC 9052 `COSE_Sign` (CBOR Tag `98`)** multi-signatures (`signToMcborBytes`, `signHybridDualToMcborBytes`, `DCCMcborSignature.sign`, `signMulti`, `appendSignature`, `verify`) across **all 94 signature profiles** (classical, pure/prehashed ML-DSA & SLH-DSA, 35 dual hybrids, and all 18 RFC 10073 Atomic Composites) in Node.js and Browsers — with zero extra runtime dependencies.
+  - Zero-duplication W3C XMLDSig preservation (`"xmlSignatures"`): `Signed Canonical XML -> COSE_Sign mCBOR -> Standard XML` preserves and re-validates all original XMLDSig signatures without duplicating XML payload bytes.
 - **First-Class `@vanaheimr/metrological-cbor` & Legal Metrology (Eichrecht) Bridge (`src/metrology/`)**
   - Bidirectional mapping across all **50 standard mCBOR units** and all **24 SI prefixes** (`\quecto` $10^{-30}$ to `\quetta` $10^{30}$), safely handling `\kilogram` and exponentiated units (`m²`, `m³`).
   - `toDSIHybridWithCoherentSI(...)` pairs legal-metrology units with coherent SI units (`kWh ⇄ MJ`, `Wh ⇄ J`, `MWh ⇄ GJ`, `Ah/mAh ⇄ C`, `t ⇄ kg`, `l ⇄ m³`, `min/h/d ⇄ s`).
@@ -254,15 +258,57 @@ instructions are unsupported.
   integrity of stored key files separately. `destroy()` disables a handle
   and clears owned buffers on a best-effort basis.
 
+### 4. Lossless `mCBOR-DCC (v1)`, `COSE_Sign` (Tag `98`) & XMLDSig Preservation
+
+```ts
+import { DCCMcborSignature, DCCXmlSignature, DigitalCalibrationCertificate } from '@vanaheimr/dcc';
+import { DCCKey } from '@vanaheimr/dcc/crypto';
+
+async function bridgeXmlAndMcbor(unsignedXml: string) {
+    const cert       = DigitalCalibrationCertificate.parse(unsignedXml);
+    const labKey     = await DCCKey.generateKey('mldsa65-ecdsa-p256-sha512');
+    const gatewayKey = await DCCKey.generateKey('p256');
+    try {
+        // 1. Laboratory signs in Canonical DCC-XML Profile
+        const signedXml = await cert.signToXmlString({ signingKey: labKey });
+
+        // 2. Convert to deterministic mCBOR-DCC (preserving "xmlSignatures" with 0 duplicated payload bytes)
+        //    and wrap inside an RFC 9052 COSE_Sign (CBOR Tag 98) binary envelope
+        const parsedSigned = DigitalCalibrationCertificate.parse(signedXml);
+        const coseBytes    = await parsedSigned.signToMcborBytes({ signingKey: gatewayKey, kid: 'gw-1' });
+
+        // 3. Verify outer COSE_Sign binary envelope
+        const gatewayPub = await DCCKey.importSubjectPublicKeyInfo('p256', gatewayKey.exportSubjectPublicKeyInfo());
+        const coseCheck  = await DCCMcborSignature.verify(coseBytes, { trustedKeys: [gatewayPub] });
+        if (!coseCheck.allValid || !coseCheck.certificate) throw Error(coseCheck.errors.join(', '));
+
+        // 4. Reconstruct Standard XML and verify the original laboratory XMLDSig signature!
+        const reconstructedXml = coseCheck.certificate.toCanonicalXmlString();
+        const labPub = await DCCKey.importSubjectPublicKeyInfo(labKey.algorithm, labKey.exportSubjectPublicKeyInfo());
+        const xmlCheck = await DCCXmlSignature.verify(reconstructedXml, {
+            trustedKeys: [labPub],
+            policy:      'RequireHybrid',
+        });
+        if (!xmlCheck.allValid) throw Error(xmlCheck.errors.join(', '));
+        return coseBytes;
+    } finally {
+        labKey.destroy();
+        gatewayKey.destroy();
+    }
+}
+```
+
 ## Package Architecture
 
 | Module | Responsibility |
 | --- | --- |
-| `src/errors.ts` | Typed error hierarchy (`DCCError`, `DCCXmlError`, `DCCSchemaError`, `DSIError`, `DCCModelError`) with machine-readable `code`, `line`, `column`, and `path`. |
+| `src/errors.ts` | Typed error hierarchy (`DCCError`, `DCCXmlError`, `DCCSchemaError`, `DSIError`, `DCCModelError`, `DCCMcborError`) with machine-readable `code`, `line`, `column`, and `path`. |
 | `src/xml/` | Security-hardened, zero-dependency XML 1.0 parser (`parseXml`) and deterministic namespace-aware serializer (`serializeXml`). |
 | `src/schemas/` | Bundled PTB DCC `v3.4.0-rc.4` + D-SI `v2.3.0` + W3C XMLDSig XSDs, structural XSD 1.0 compiler/validator, `DCCSchema`, and `DCCValidationResult`. |
 | `src/dsi/` | Complete PTB D-SI `v2.3.0` domain model (`DSIUnit`, `DSIUnitPid`, `DSIQuantityKindPid`, all 7 GUM uncertainty classes, and all 11 D-SI quantity/list classes). |
 | `src/dcc/` | Complete PTB DCC `v3.4.0` certificate domain model (`DigitalCalibrationCertificate`, `DCCAdministrativeData`, `DCCMeasurementResultList`, formulas, lists, uncertainties, contacts, hashes, binary documents). |
+| `src/signatures/` & `src/crypto.ts` | W3C XMLDSig canonicalization, signing, co-signing, and verification (`DCCXmlSignature`), plus Node + Browser WebCrypto/Noble key providers (`DCCKey`) across all 59 standalone/composite algorithms. |
+| `src/mcbor/` | Lossless RFC 8949 deterministic `mCBOR-DCC (v1)` codec (`toMcborBytes`, `fromMcborBytes`, `parseAuto`, `toMcborJson`) and RFC 9052 `COSE_Sign` (Tag `98`) multi-signatures (`DCCMcborSignature`). |
 | `src/metrology/` | `@vanaheimr/metrological-cbor` (IANA CBOR Tag 44252) bridges, Eichrecht `<si:hybrid>` builders, pure `bigint` Type A sample statistics, SI unit helpers, and schema-aware JSON/mCBOR certificate projections. |
 
 ---

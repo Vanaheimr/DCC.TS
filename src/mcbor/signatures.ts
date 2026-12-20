@@ -254,6 +254,9 @@ async function createCoseSignatureTuple(
         ]);
     }
     if (options.certificateDer !== undefined) {
+        if (key.algorithm.startsWith('hash-ml-dsa-')) {
+            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'HashML-DSA is excluded from X.509 / PKIX x5chain per RFC 9881 §8.3.');
+        }
         if (options.certificateDer instanceof Uint8Array) {
             unprotectedEntries.push([cbor.int(COSE_HEADER_X5CHAIN), cbor.bytes(options.certificateDer)]);
         } else {
@@ -705,6 +708,10 @@ export const DCCMcborSignature = Object.freeze({
 
                 assertNoUnprotectedAlg(signUnprotItem, 'COSE_Signature');
                 const rawCandidates = parseSignProtectedHeader(signProtItem.value);
+                if (rawCandidates[0]?.startsWith('hash-ml-dsa-') &&
+                    signUnprotItem.entries.some(([k]) => k.type === 'int' && k.value === COSE_HEADER_X5CHAIN)) {
+                    throw new Error('HashML-DSA is excluded from X.509 / PKIX x5chain per RFC 9881 §8.3.');
+                }
                 const embeddedSpki  = extractEmbeddedSpki(signUnprotItem);
                 const candidates    = narrowCandidatesForSignature(rawCandidates, sigBytesItem.value, embeddedSpki);
 
