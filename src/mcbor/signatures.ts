@@ -389,13 +389,14 @@ function extractEmbeddedSpki(unprotectedMap: CborMap): Uint8Array | undefined {
         }
     }
 
-    if (spkiBytes !== undefined) {
-        return spkiBytes;
-    }
+    let certSpkiBytes: Uint8Array | undefined;
     if (leafCertBytes !== undefined) {
-        return extractCertificateSpki(leafCertBytes);
+        certSpkiBytes = extractCertificateSpki(leafCertBytes);
     }
-    return undefined;
+    if (spkiBytes !== undefined && certSpkiBytes !== undefined && !bytesEqual(spkiBytes, certSpkiBytes)) {
+        throw new Error('COSE unprotected "x5chain" (33) leaf public key does not match unprotected "spki" header.');
+    }
+    return spkiBytes ?? certSpkiBytes;
 }
 
 function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
@@ -708,8 +709,8 @@ export const DCCMcborSignature = Object.freeze({
 
                 assertNoUnprotectedAlg(signUnprotItem, 'COSE_Signature');
                 const rawCandidates = parseSignProtectedHeader(signProtItem.value);
-                if (rawCandidates[0]?.startsWith('hash-ml-dsa-') &&
-                    signUnprotItem.entries.some(([k]) => k.type === 'int' && k.value === COSE_HEADER_X5CHAIN)) {
+                const hasX5Chain    = signUnprotItem.entries.some(([k]) => k.type === 'int' && k.value === COSE_HEADER_X5CHAIN);
+                if (rawCandidates[0]?.startsWith('hash-ml-dsa-') && hasX5Chain) {
                     throw new Error('HashML-DSA is excluded from X.509 / PKIX x5chain per RFC 9881 §8.3.');
                 }
                 const embeddedSpki  = extractEmbeddedSpki(signUnprotItem);
@@ -741,6 +742,7 @@ export const DCCMcborSignature = Object.freeze({
                     : matchingAlgKeys;
 
                 let matchedAlg: DCCSignatureAlgorithm | undefined;
+                let matchedKey: DCCVerificationKey | undefined;
                 for (const key of orderedKeys) {
                     let ok = false;
                     try {
@@ -750,12 +752,16 @@ export const DCCMcborSignature = Object.freeze({
                     }
                     if (ok) {
                         matchedAlg = key.algorithm;
+                        matchedKey = key;
                         break;
                     }
                 }
 
-                if (matchedAlg === undefined) {
+                if (matchedAlg === undefined || matchedKey === undefined) {
                     throw new Error('No matching verification key or invalid signature.');
+                }
+                if (hasX5Chain && embeddedSpki !== undefined && !bytesEqual(matchedKey.exportSubjectPublicKeyInfo(), embeddedSpki)) {
+                    throw new Error('COSE unprotected "x5chain" (33) leaf public key does not match the verified signing key.');
                 }
                 signatures.push(matchedAlg);
             }
