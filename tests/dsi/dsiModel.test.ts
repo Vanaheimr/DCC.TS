@@ -71,6 +71,34 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const minimalXml = readFileSync(resolve(root, 'tests', 'assets', 'minimal_v3.4.0.xml'), 'utf8');
 
 describe('PTB D-SI v2.3.0 domain model (src/dsi/)', () => {
+    it('checks the full covariance matrix exactly without changing its entries', () => {
+        function matrix(rows: (string | number)[][]): DSICovarianceMatrix {
+            return new DSICovarianceMatrix(rows.map(col => col.map(v => covarianceComponent(v, '\\volt\\tothe{2}'))));
+        }
+        function equicorrelation(x: string): DSICovarianceMatrix {
+            return matrix([[1, x, x], [x, 1, x], [x, x, 1]]);
+        }
+        expect(equicorrelation('-0.4999999999999999999999999999').isPositiveSemidefinite()).toBe(true);
+        const singular = equicorrelation('-0.5000');
+        const before = singular.toXmlList();
+        expect(singular.isPositiveSemidefinite()).toBe(true);
+        expect(singular.toXmlList()).toEqual(before);
+        expect(equicorrelation('-0.5000000000000000000000000001').isPositiveSemidefinite()).toBe(false);
+        expect(matrix([[0, 0, 0], [0, 4, 2], [0, 2, 1]]).isPositiveSemidefinite()).toBe(true);
+        expect(matrix([[4, 2, 0], [2, 1, 1], [0, 1, 2]]).isPositiveSemidefinite()).toBe(false);
+        expect(matrix([[1, 0], [1, 1]]).isPositiveSemidefinite()).toBe(false);
+        expect(matrix([[-1]]).isPositiveSemidefinite()).toBe(false);
+        expect(matrix([[0]]).isPositiveSemidefinite()).toBe(true);
+    });
+
+    it('requires comparable units for a covariance verdict', () => {
+        const v = covarianceComponent(1, '\\volt\\tothe{2}');
+        const a = covarianceComponent(1, '\\ampere\\tothe{2}');
+        const cross = covarianceComponent(1, '\\volt\\ampere');
+        expect(new DSICovarianceMatrix([[v, cross], [cross, a]]).isPositiveSemidefinite()).toBe(true);
+        expect(new DSICovarianceMatrix([[v, a], [a, a]]).isPositiveSemidefinite()).toBeUndefined();
+    });
+
     it('normalizes multi-prefix compound units to MetrologicalValue while preserving verbatim XML', () => {
         // \milli\volt\kilo\ohm\tothe{-1} = 10^-3 * (10^3)^-1 V*Ohm^-1 = 10^-6 V*Ohm^-1 (Micro)
         const dsiReal = new DSIReal({

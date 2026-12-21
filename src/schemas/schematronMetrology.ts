@@ -16,6 +16,7 @@
  */
 
 import { childElement, childElements, elementText, type XmlElement } from '../xml/ast.js';
+import { compare, exact, positiveSemidefinite, product, type Cell, type Exact } from '../dsi/exact.js';
 import { DCCSchema } from './dccSchema.js';
 
 const S = DCCSchema.SI_NAMESPACE_URI;
@@ -36,37 +37,6 @@ function has(el: XmlElement | undefined, name: string): boolean {
 
 function named(el: XmlElement | undefined, name: string): boolean {
     return el?.name.namespaceUri === S && el.name.localName === name;
-}
-
-// An unbounded decimal exponent is kept separate even for products. A large
-// difference of orders never requires allocating the intervening zeroes.
-interface Exact { n: bigint; exponent: bigint }
-
-function exact(value: string | undefined, shift = 0n): Exact | undefined {
-    if (!value || !/^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/.test(value)) return undefined;
-    const [digits = '', power = '0'] = value.split(/[eE]/);
-    const dot = digits.indexOf('.');
-    return {
-        n: BigInt(digits.replace('.', '')),
-        exponent: BigInt(power) + shift - BigInt(dot < 0 ? 0 : digits.length - dot - 1),
-    };
-}
-
-function compare(a: Exact | undefined, b: Exact | undefined): number | undefined {
-    if (!a || !b) return undefined;
-    if (a.n === 0n || b.n === 0n || (a.n < 0n) !== (b.n < 0n)) return a.n === b.n ? 0 : a.n < b.n ? -1 : 1;
-    const sign = a.n < 0n ? -1 : 1;
-    const x = (a.n < 0n ? -a.n : a.n).toString();
-    const y = (b.n < 0n ? -b.n : b.n).toString();
-    const delta = a.exponent + BigInt(x.length) - b.exponent - BigInt(y.length);
-    if (delta !== 0n) return delta < 0n ? -sign : sign;
-    const l = x.padEnd(y.length, '0');
-    const r = y.padEnd(x.length, '0');
-    return l === r ? 0 : l < r ? -sign : sign;
-}
-
-function product(a: Exact, b: Exact): Exact {
-    return { n: a.n * b.n, exponent: a.exponent + b.exponent };
 }
 
 function at(values: string[], i: number): string | undefined {
@@ -129,8 +99,6 @@ function series(el: XmlElement, report: Report): void {
     }
 }
 
-interface Cell { value: Exact | undefined; unit: string | undefined }
-
 function matrix(el: XmlElement, ancestors: XmlElement[], report: Report): void {
     const columns = childElements(el, S).map(col => childElements(col, S).flatMap(chunk => {
         const units = fields(chunk, 'unit', 'unitXMLList');
@@ -167,6 +135,11 @@ function matrix(el: XmlElement, ancestors: XmlElement[], report: Report): void {
         }
     }
     for (const id of issues) report(id);
+    if (!issues.size) {
+        const psd = positiveSemidefinite(columns);
+        if (psd === undefined) report('COV-PSD-UNKNOWN');
+        else if (!psd) report('COV-PSD');
+    }
 }
 
 const shifts = new Map<string, bigint>([

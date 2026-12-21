@@ -17,6 +17,8 @@
 
 import {
     compareDecimal,
+    exponentOf,
+    mantissaOf,
     isNegative,
     isZero,
     uncertainty,
@@ -25,6 +27,7 @@ import {
     type UncertaintyDistribution,
 } from '@vanaheimr/metrological-cbor';
 import { DSIError } from '../errors.js';
+import { positiveSemidefinite } from './exact.js';
 import { DCCSchema } from '../schemas/dccSchema.js';
 import {
     childElement,
@@ -894,6 +897,17 @@ export class DSICovarianceMatrix {
         return this.columns.length;
     }
 
+    /**
+     * Checks symmetry and positive semidefiniteness exactly, including singular matrices.
+     * Returns undefined for incompatible component units or excessive decimal scaling.
+     */
+    isPositiveSemidefinite(): boolean | undefined {
+        return positiveSemidefinite(this.columns.map(col => col.map(c => ({
+            value: { n: mantissaOf(c.value), exponent: BigInt(exponentOf(c.value)) },
+            unit: c.unit.text,
+        }))));
+    }
+
     /** Serializes as `<si:covarianceMatrix>`. */
     toXml(): XmlElement {
         const si = DCCSchema.SI_NAMESPACE_URI;
@@ -916,6 +930,11 @@ export class DSICovarianceMatrix {
     /** Serializes as `<si:covarianceMatrixXMLList>`. */
     toXmlList(): XmlElement {
         const si = DCCSchema.SI_NAMESPACE_URI;
+        function units(col: readonly DSICovarianceComponent[]): string {
+            const first = col[0]?.unit.text;
+            return first !== undefined && col.every(c => c.unit.text === first)
+                ? first : joinXmlList(col.map(c => c.unit.text));
+        }
         return createXmlElement(qname(si, 'covarianceMatrixXMLList', 'si'), {
             children: this.columns.map(col =>
                 createXmlElement(qname(si, 'columnXMLList', 'si'), {
@@ -923,7 +942,7 @@ export class DSICovarianceMatrix {
                         createXmlElement(qname(si, 'covarianceXMLList', 'si'), {
                             children: [
                                 textElement(si, 'valueXMLList', 'si', joinXmlList(col.map(c => formatDSIDecimal(c.value)))),
-                                textElement(si, 'unitXMLList', 'si', joinXmlList(col.map(c => c.unit.text))),
+                                textElement(si, 'unitXMLList', 'si', units(col)),
                             ],
                         }),
                     ],

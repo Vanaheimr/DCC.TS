@@ -92,7 +92,7 @@ for (const { id, role, location, message } of semantic.findings) {
 const accepted = xsd.isValid && semantic.isValid;
 ```
 
-In Node and browsers the validator runs offline using the 96 rules of the
+In Node and browsers the validator runs offline using the 98 rules of the
 [Vanaheimr profile](schemas/v3.4.0/dcc-3.4.0-rc.4.sch). The predicates are
 implemented in TypeScript. The embedded profile supplies messages, roles,
 code lists and spacing selectors. `DCCSchematron.getProfileSource()` returns
@@ -101,8 +101,8 @@ The profile is specific to rc.4 and does not execute user-supplied XPath.
 
 Metrology checks cover interval boundaries, coverage, real and complex lists,
 uncertainty contributions, correlations, covariance matrices and hybrid units.
-The validator uses exact decimal comparisons for finite values. Covariance
-bounds are pairwise and unit conversion covers selected simple SI units.
+The validator uses exact decimal comparisons for finite values and checks
+the entire covariance matrix for positive semidefiniteness.
 Use original XML to diagnose empty or reversed intervals. Parsing them as
 typed quantities already throws `ERR_DSI_QUANTITY_INVALID`.
 
@@ -111,6 +111,26 @@ Pass original XML for lexical checks, or an `XmlDocument` for an existing tree.
 Malformed XML, DTDs and foreign roots throw. Use the existing XSD validator
 separately for structure and datatypes. A Schematron verdict alone cannot
 establish XSD validity, signature validity or PTB certification.
+
+### Check a covariance matrix
+
+```ts
+import { DSICovarianceMatrix, covarianceComponent } from '@vanaheimr/dcc';
+
+const matrix = new DSICovarianceMatrix([
+    [1, 1, 1], [1, 1, -1], [1, -1, 1],
+].map(column => column.map(x => covarianceComponent(x, '\\one'))));
+const psd = matrix.isPositiveSemidefinite(); // false despite valid pairwise bounds
+```
+
+The method uses exact integer elimination in Node and browsers and accepts
+singular positive semidefinite matrices. It returns `undefined` when units
+cannot be compared or the relative decimal scaling after normalization
+exceeds 4,096 places. Use equal units or literal products of the simple
+coordinate units. Schematron reports `COV-PSD` for a failed full check and
+`COV-PSD-UNKNOWN` for an inconclusive one, including XML containing `NaN`.
+Specific errors for negative variance, asymmetry or pairwise bounds take
+precedence. Compact XML shares identical units within each column.
 
 ### 2. Build an Eichrecht DC Fast-Charger Calibration Certificate with `MetrologicalCBOR`
 

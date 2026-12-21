@@ -11,7 +11,10 @@ Until 1.0.0 the public API may change in minor releases.
 
 ### Added
 
-- 33 metrological Schematron rules for D-SI intervals, series, uncertainties,
+- `DSICovarianceMatrix.isPositiveSemidefinite()` with exact arithmetic, support
+  for singular matrices and an explicit indeterminate result. Compact XML
+  now shares identical units within a covariance column.
+- 35 metrological Schematron rules for D-SI intervals, series, uncertainties,
   correlations, covariance and hybrid representations in Node and browsers.
 - Offline `DCCSchematron.validate` and `DigitalCalibrationCertificate.validateSchematron`
   for the bundled Vanaheimr 3.4.0-rc.4 profile, with rule IDs, roles, XML paths
