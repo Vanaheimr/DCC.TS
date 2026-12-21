@@ -174,6 +174,61 @@ calibration uncertainty holds the reading fixed, while the combined uncertainty
 includes the live contribution and all its cross terms. Extrapolation requires
 explicit opt-in. The original `evaluate` method retains its interpolation model.
 
+### Monte Carlo propagation of a scalar measurement model
+
+Use [GUM Supplement 1, JCGM 101:2008](https://www.bipm.org/documents/20126/2071204/JCGM_101_2008_E.pdf#page=38)
+when a nonlinear transformation changes the shape of the output distribution.
+For example, squaring a uniform input on [−1, 1] gives an expected value
+of 1/3 and standard uncertainty of √(4/45). The derivative at zero vanishes.
+The following example estimates the shortest 95 % coverage interval.
+
+```ts
+import { DCCMonteCarlo, multiplyDecimal, serializeXml } from '@vanaheimr/dcc';
+
+const result = DCCMonteCarlo.propagate(r => {
+    const x = r.rectangular(-1, 1);
+    return multiplyDecimal(x, x);
+}, { trials: 100_000, seed: 42n, interval: 'shortest' });
+const xml = serializeXml(DCCMonteCarlo.toDSIReal(result, '\\one').toXml());
+```
+
+The model callback returns one scalar per trial. Use consistent coordinate
+units and draw each shared input once per trial. The sampler supports normal
+(mean and standard uncertainty), rectangular and symmetric triangular inputs
+(lower and upper limits). The open-unit uniform draw also supports custom
+transforms. For correlated Gaussian inputs, prepare the joint sampler once
+from the means and a positive semidefinite D-SI covariance matrix.
+Singular matrices are supported. Other dependence models need an explicit
+joint sampling function.
+
+The unsigned 64-bit seed selects a reproducible SplitMix64 simulation stream.
+The polar Gaussian transform uses integer arithmetic and 24 decimal places
+for standardized draws. Results include the sample mean, standard deviation
+with divisor M − 1, and empirical interval endpoints. The default is a
+probabilistically symmetric interval at p = 0.95. Section 7.7.2 uses a
+rounded index gap q = round(pM). The API requires 1 ≤ q < M and chooses
+the earliest of tied shortest intervals. No coverage factor is inferred.
+
+Use `DCCMonteCarlo.multivariateNormal(means, covariance)` to prepare a
+joint draw, `summarize(samples)` for previously recorded model values and
+`adaptive(model, { maxBatches: 20, seed: 42n })` for a bounded adaptive run.
+Inspect `converged` and `tolerance` before using the pooled result.
+Use decimal strings or exact decimal objects for fractional inputs.
+The same synchronous API runs in Node and browsers. Use a Web Worker for
+large runs to keep the page responsive. The D-SI export preserves asymmetric
+limits in `DSICoverageIntervalMU`.
+
+The adaptive procedure follows section 7.9.4. Each batch contains the larger
+of 10,000 and ceil(100 / (1 − p)) trials. It checks the mean, standard
+uncertainty and both interval limits against the numerical tolerance derived
+from one or two significant digits of the pooled uncertainty. Check the
+convergence flag before using a result. An exhausted budget returns the
+pooled estimate with a false flag. For identical observations the tolerance
+is zero. A fixed trial count provides no convergence guarantee. Results
+assume the relevant moments exist. Model exceptions propagate to the caller.
+The implementation retains all draws of the output and sorts them for the
+interval calculation.
+
 ### 2. Build an Eichrecht DC Fast-Charger Calibration Certificate with `MetrologicalCBOR`
 
 ```ts

@@ -20,3 +20,4 @@ export * from './calibration.js';
 export { DCCGum, type DCCGumCorrelations, type DCCGumOutputs, type DCCGumResult } from './gum.js';
 export * from './quantities.js';
 export * from './cborJson.js';
+export * from './monteCarlo.js';

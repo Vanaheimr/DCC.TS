@@ -11,6 +11,9 @@ Until 1.0.0 the public API may change in minor releases.
 
 ### Added
 
+- `DCCMonteCarlo` and `DCCMonteCarloSampler` for fixed and adaptive scalar
+  GUM Supplement 1 propagation, correlated Gaussian sampling, empirical
+  coverage intervals and D-SI export in Node and browsers.
 - `DCCGum` for scalar and joint first-order uncertainty propagation from D-SI
   covariance matrices or standard uncertainties and correlations. Added
   `DCCCalibrationCurve.evaluateCorrelated` for Node and browsers.
