@@ -152,57 +152,57 @@ function coseHeaderValueToCandidates(algVal: CborValue): readonly DCCSignatureAl
     if (algVal.type === 'int') {
         const candidates = PROFILE_CANDIDATES_BY_INTEGER_ALG.get(algVal.value);
         if (candidates === undefined) {
-            throw new Error(`Unsupported COSE integer algorithm identifier '${algVal.value.toString()}'.`);
+            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', `Unsupported COSE integer algorithm identifier '${algVal.value.toString()}'.`);
         }
         return candidates;
     }
     if (algVal.type === 'text') {
         if (!ALL_ALGORITHMS.has(algVal.value)) {
-            throw new Error(`Unsupported COSE text algorithm identifier '${algVal.value}'.`);
+            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', `Unsupported COSE text algorithm identifier '${algVal.value}'.`);
         }
         const typedAlg = algVal.value as DCCSignatureAlgorithm;
         if (INTEGER_ALG_BY_PROFILE[typedAlg] !== undefined) {
-            throw new Error(`Algorithm '${typedAlg}' must use integer COSE alg '${String(INTEGER_ALG_BY_PROFILE[typedAlg])}', not text.`);
+            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', `Algorithm '${typedAlg}' must use integer COSE alg '${String(INTEGER_ALG_BY_PROFILE[typedAlg])}', not text.`);
         }
         return [typedAlg];
     }
-    throw new Error('COSE protected header alg (1) must be an integer or text string.');
+    throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE protected header alg (1) must be an integer or text string.');
 }
 
 function assertNoUnprotectedAlg(unprotectedMap: CborMap, where: string): void {
     for (const [k] of unprotectedMap.entries) {
         if ((k.type === 'int' && (k.value === COSE_HEADER_ALG || k.value === COSE_HEADER_CRIT)) ||
             (k.type === 'text' && k.value === 'alg')) {
-            throw new Error(`Prohibited critical/alg header parameter in ${where} unprotected header.`);
+            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', `Prohibited critical/alg header parameter in ${where} unprotected header.`);
         }
     }
 }
 
 function validateBodyProtectedBytes(bodyProtectedBytes: Uint8Array): void {
     if (bodyProtectedBytes.length === 0) {
-        throw new Error('COSE_Sign body protected header must not be empty.');
+        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE_Sign body protected header must not be empty.');
     }
     const decoded = decode(bodyProtectedBytes, { strict: true });
     if (decoded.type !== 'map') {
-        throw new Error('COSE_Sign body protected header must decode to a CBOR map.');
+        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE_Sign body protected header must decode to a CBOR map.');
     }
     let contentType: string | undefined;
     for (const [k, v] of decoded.entries) {
         if (k.type === 'int' && k.value === COSE_HEADER_CRIT) {
-            throw new Error('Unsupported critical header (2) in COSE_Sign body protected header.');
+            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Unsupported critical header (2) in COSE_Sign body protected header.');
         }
         if (k.type === 'int' && k.value === COSE_HEADER_ALG) {
-            throw new Error('COSE_Sign alg (1) must appear in COSE_Signature protected header, not body protected header.');
+            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE_Sign alg (1) must appear in COSE_Signature protected header, not body protected header.');
         }
         if (k.type === 'int' && k.value === COSE_HEADER_CONTENT_TYPE) {
             if (v.type !== 'text') {
-                throw new Error('COSE_Sign content_type (3) must be a text string.');
+                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE_Sign content_type (3) must be a text string.');
             }
             contentType = v.value;
         }
     }
     if (contentType !== MCBOR_DCC_MEDIA_TYPE) {
-        throw new Error(`Invalid COSE_Sign content_type '${contentType ?? 'missing'}' (expected '${MCBOR_DCC_MEDIA_TYPE}').`);
+        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', `Invalid COSE_Sign content_type '${contentType ?? 'missing'}' (expected '${MCBOR_DCC_MEDIA_TYPE}').`);
     }
 }
 
@@ -303,10 +303,10 @@ function extractCertificateSpki(derBytes: Uint8Array): Uint8Array {
         const tag = buf[offset];
         const lenByte = buf[offset + 1];
         if (tag === undefined || lenByte === undefined) {
-            throw new Error('Truncated DER X.509 certificate.');
+            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Truncated DER X.509 certificate.');
         }
         if (expectedTag !== undefined && tag !== expectedTag) {
-            throw new Error(`Unexpected DER tag 0x${tag.toString(16)} in X.509 certificate.`);
+            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', `Unexpected DER tag 0x${tag.toString(16)} in X.509 certificate.`);
         }
         let contentOffset: number;
         let contentLength: number;
@@ -316,33 +316,33 @@ function extractCertificateSpki(derBytes: Uint8Array): Uint8Array {
         } else {
             const numBytes = lenByte & 0x7f;
             if (numBytes === 0 || numBytes > 3 || offset + 2 + numBytes > buf.length) {
-                throw new Error('Invalid DER length in X.509 certificate.');
+                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Invalid DER length in X.509 certificate.');
             }
             contentLength = 0;
             for (let i = 0; i < numBytes; i++) {
                 contentLength = contentLength * 256 + (buf[offset + 2 + i] ?? 0);
             }
             if (contentLength < 128 || buf[offset + 2] === 0) {
-                throw new Error('Non-minimal DER length in X.509 certificate.');
+                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Non-minimal DER length in X.509 certificate.');
             }
             contentOffset = offset + 2 + numBytes;
         }
         const nextOffset = contentOffset + contentLength;
         if (nextOffset > buf.length) {
-            throw new Error('DER element exceeds X.509 certificate bounds.');
+            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'DER element exceeds X.509 certificate bounds.');
         }
         return { tag, contentOffset, contentLength, nextOffset };
     };
 
     const cert = readElement(derBytes, 0, 0x30);
     if (cert.nextOffset !== derBytes.length) {
-        throw new Error('Trailing bytes after DER X.509 certificate.');
+        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Trailing bytes after DER X.509 certificate.');
     }
     const tbs    = readElement(derBytes, cert.contentOffset, 0x30);
     const sigAlg = readElement(derBytes, tbs.nextOffset, 0x30);
     const sigBit = readElement(derBytes, sigAlg.nextOffset, 0x03);
     if (sigBit.nextOffset !== cert.nextOffset) {
-        throw new Error('Unexpected trailing fields in X.509 Certificate sequence.');
+        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Unexpected trailing fields in X.509 Certificate sequence.');
     }
 
     let pos = tbs.contentOffset;
@@ -356,7 +356,7 @@ function extractCertificateSpki(derBytes: Uint8Array): Uint8Array {
     pos = readElement(derBytes, pos, 0x30).nextOffset; // subject Name
     const spkiEl = readElement(derBytes, pos, 0x30);   // subjectPublicKeyInfo
     if (spkiEl.nextOffset > tbs.nextOffset) {
-        throw new Error('X.509 SubjectPublicKeyInfo exceeds TBSCertificate bounds.');
+        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'X.509 SubjectPublicKeyInfo exceeds TBSCertificate bounds.');
     }
     return derBytes.slice(pos, spkiEl.nextOffset);
 }
@@ -368,23 +368,23 @@ function extractEmbeddedSpki(unprotectedMap: CborMap): Uint8Array | undefined {
     for (const [k, v] of unprotectedMap.entries) {
         if (k.type === 'text' && k.value === COSE_HEADER_SPKI) {
             if (v.type !== 'bytes' || v.value.length === 0) {
-                throw new Error('COSE unprotected "spki" header must be a non-empty byte string.');
+                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE unprotected "spki" header must be a non-empty byte string.');
             }
             spkiBytes = v.value;
         } else if (k.type === 'int' && k.value === COSE_HEADER_X5CHAIN) {
             if (v.type === 'bytes') {
                 if (v.value.length === 0) {
-                    throw new Error('COSE unprotected x5chain (33) certificate must not be empty.');
+                    throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE unprotected x5chain (33) certificate must not be empty.');
                 }
                 leafCertBytes = v.value;
             } else if (v.type === 'array') {
                 const first = v.items[0];
                 if (v.items.length === 0 || first?.type !== 'bytes' || v.items.some(i => i.type !== 'bytes' || i.value.length === 0)) {
-                    throw new Error('COSE unprotected x5chain (33) array must contain non-empty byte strings.');
+                    throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE unprotected x5chain (33) array must contain non-empty byte strings.');
                 }
                 leafCertBytes = first.value;
             } else {
-                throw new Error('COSE unprotected x5chain (33) must be bstr or [+ bstr].');
+                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE unprotected x5chain (33) must be bstr or [+ bstr].');
             }
         }
     }
@@ -394,7 +394,7 @@ function extractEmbeddedSpki(unprotectedMap: CborMap): Uint8Array | undefined {
         certSpkiBytes = extractCertificateSpki(leafCertBytes);
     }
     if (spkiBytes !== undefined && certSpkiBytes !== undefined && !bytesEqual(spkiBytes, certSpkiBytes)) {
-        throw new Error('COSE unprotected "x5chain" (33) leaf public key does not match unprotected "spki" header.');
+        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE unprotected "x5chain" (33) leaf public key does not match unprotected "spki" header.');
     }
     return spkiBytes ?? certSpkiBytes;
 }
@@ -413,27 +413,27 @@ function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
 
 function parseSignProtectedHeader(signProtectedBytes: Uint8Array): readonly DCCSignatureAlgorithm[] {
     if (signProtectedBytes.length === 0) {
-        throw new Error('COSE_Signature protected header must not be empty (alg is required).');
+        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE_Signature protected header must not be empty (alg is required).');
     }
     const decoded = decode(signProtectedBytes, { strict: true });
     if (decoded.type !== 'map') {
-        throw new Error('COSE_Signature protected header must decode to a CBOR map.');
+        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE_Signature protected header must decode to a CBOR map.');
     }
     let algVal: CborValue | undefined;
     for (const [k, v] of decoded.entries) {
         if (k.type === 'int' && k.value === COSE_HEADER_CRIT) {
-            throw new Error('Unsupported critical header (2) in COSE_Signature protected header.');
+            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Unsupported critical header (2) in COSE_Signature protected header.');
         }
         if (k.type === 'int' && k.value === COSE_HEADER_ALG) {
             algVal = v;
         } else if (k.type === 'int' && k.value === COSE_HEADER_KID) {
             if (v.type !== 'bytes') {
-                throw new Error('COSE_Signature kid (4) must be a byte string.');
+                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE_Signature kid (4) must be a byte string.');
             }
         }
     }
     if (algVal === undefined) {
-        throw new Error('Missing required alg (1) in COSE_Signature protected header.');
+        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Missing required alg (1) in COSE_Signature protected header.');
     }
     return coseHeaderValueToCandidates(algVal);
 }
@@ -446,17 +446,17 @@ function narrowCandidatesForSignature(
     if (candidates.length === 2 && candidates[0] === 'ed25519' && candidates[1] === 'ed448') {
         if (signatureBytes.length === 64) {
             if (embeddedSpki !== undefined && embeddedSpki.length !== 44) {
-                throw new Error('EdDSA SPKI length does not match 64-byte Ed25519 signature.');
+                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'EdDSA SPKI length does not match 64-byte Ed25519 signature.');
             }
             return ['ed25519'];
         }
         if (signatureBytes.length === 114) {
             if (embeddedSpki !== undefined && embeddedSpki.length !== 69) {
-                throw new Error('EdDSA SPKI length does not match 114-byte Ed448 signature.');
+                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'EdDSA SPKI length does not match 114-byte Ed448 signature.');
             }
             return ['ed448'];
         }
-        throw new Error(`Invalid EdDSA signature length (${signatureBytes.length}); expected 64 (Ed25519) or 114 (Ed448).`);
+        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', `Invalid EdDSA signature length (${signatureBytes.length}); expected 64 (Ed25519) or 114 (Ed448).`);
     }
     return candidates;
 }
@@ -546,11 +546,11 @@ function prepareSignTarget(
         assertNoUnprotectedAlg(unprotItem, 'COSE_Sign body');
         for (const existingSig of sigsItem.items) {
             if (existingSig.type !== 'array' || existingSig.items.length !== 3) {
-                throw new Error('Existing COSE_Signature entry must be a 3-element array.');
+                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Existing COSE_Signature entry must be a 3-element array.');
             }
             const [sProt, sUnprot, sBytes] = existingSig.items;
             if (sProt?.type !== 'bytes' || sUnprot?.type !== 'map' || sBytes?.type !== 'bytes') {
-                throw new Error('Existing COSE_Signature entry has invalid element types.');
+                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Existing COSE_Signature entry has invalid element types.');
             }
             assertNoUnprotectedAlg(sUnprot, 'COSE_Signature');
             parseSignProtectedHeader(sProt.value);
@@ -665,10 +665,10 @@ export const DCCMcborSignature = Object.freeze({
             const top      = decode(mcborBytes, { strict: true });
             const coseNode = top.type === 'tag' && top.tag === BigInt(SELF_DESCRIBED_CBOR_TAG) ? top.value : top;
             if (coseNode.type !== 'tag' || coseNode.tag !== BigInt(COSE_SIGN_TAG)) {
-                throw new Error('Unsigned or non-COSE_Sign mCBOR-DCC (expected CBOR Tag 98).');
+                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Unsigned or non-COSE_Sign mCBOR-DCC (expected CBOR Tag 98).');
             }
             if (coseNode.value.type !== 'array' || coseNode.value.items.length !== 4) {
-                throw new Error('COSE_Sign must be a 4-element CBOR array.');
+                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE_Sign must be a 4-element CBOR array.');
             }
 
             const [bodyProtItem, bodyUnprotItem, payloadItem, sigsItem] = coseNode.value.items;
@@ -676,42 +676,42 @@ export const DCCMcborSignature = Object.freeze({
                 bodyUnprotItem?.type !== 'map' ||
                 payloadItem?.type !== 'bytes' ||
                 sigsItem?.type !== 'array') {
-                throw new Error('Malformed COSE_Sign structure.');
+                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Malformed COSE_Sign structure.');
             }
 
             validateBodyProtectedBytes(bodyProtItem.value);
             assertNoUnprotectedAlg(bodyUnprotItem, 'COSE_Sign body');
 
             if (sigsItem.items.length === 0) {
-                throw new Error('COSE_Sign contains zero signatures.');
+                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE_Sign contains zero signatures.');
             }
 
             const policy = options.policy ?? DCCSignaturePolicy.RequireAllPresentValid;
             if (!Object.values(DCCSignaturePolicy).includes(policy)) {
-                throw new Error('Unknown signature policy.');
+                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Unknown signature policy.');
             }
 
             certificate = decodeCertificateFromMcbor(payloadItem.value);
             if (options.validateSchema === true && !certificate.validate().isValid) {
-                throw new Error('DCC schema validation failed.');
+                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'DCC schema validation failed.');
             }
 
             const externalAad = options.externalAad ?? new Uint8Array();
 
             for (const sigEntry of sigsItem.items) {
                 if (sigEntry.type !== 'array' || sigEntry.items.length !== 3) {
-                    throw new Error('Each COSE_Signature must be a 3-element CBOR array.');
+                    throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Each COSE_Signature must be a 3-element CBOR array.');
                 }
                 const [signProtItem, signUnprotItem, sigBytesItem] = sigEntry.items;
                 if (signProtItem?.type !== 'bytes' || signUnprotItem?.type !== 'map' || sigBytesItem?.type !== 'bytes') {
-                    throw new Error('Malformed COSE_Signature tuple.');
+                    throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Malformed COSE_Signature tuple.');
                 }
 
                 assertNoUnprotectedAlg(signUnprotItem, 'COSE_Signature');
                 const rawCandidates = parseSignProtectedHeader(signProtItem.value);
                 const hasX5Chain    = signUnprotItem.entries.some(([k]) => k.type === 'int' && k.value === COSE_HEADER_X5CHAIN);
                 if (rawCandidates[0]?.startsWith('hash-ml-dsa-') && hasX5Chain) {
-                    throw new Error('HashML-DSA is excluded from X.509 / PKIX x5chain per RFC 9881 §8.3.');
+                    throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'HashML-DSA is excluded from X.509 / PKIX x5chain per RFC 9881 §8.3.');
                 }
                 const embeddedSpki  = extractEmbeddedSpki(signUnprotItem);
                 const candidates    = narrowCandidatesForSignature(rawCandidates, sigBytesItem.value, embeddedSpki);
@@ -727,7 +727,7 @@ export const DCCMcborSignature = Object.freeze({
                 if (candidateKeys === undefined && options.importEmbeddedKey !== undefined) {
                     const resolvedAlg = candidates[0];
                     if (embeddedSpki === undefined || resolvedAlg === undefined) {
-                        throw new Error('Missing embedded SPKI/x5chain key material in COSE_Signature unprotected header.');
+                        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Missing embedded SPKI/x5chain key material in COSE_Signature unprotected header.');
                     }
                     candidateKeys = [await options.importEmbeddedKey(resolvedAlg, embeddedSpki)];
                 }
@@ -758,10 +758,10 @@ export const DCCMcborSignature = Object.freeze({
                 }
 
                 if (matchedAlg === undefined || matchedKey === undefined) {
-                    throw new Error('No matching verification key or invalid signature.');
+                    throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'No matching verification key or invalid signature.');
                 }
                 if (hasX5Chain && embeddedSpki !== undefined && !bytesEqual(matchedKey.exportSubjectPublicKeyInfo(), embeddedSpki)) {
-                    throw new Error('COSE unprotected "x5chain" (33) leaf public key does not match the verified signing key.');
+                    throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE unprotected "x5chain" (33) leaf public key does not match the verified signing key.');
                 }
                 signatures.push(matchedAlg);
             }
@@ -772,7 +772,7 @@ export const DCCMcborSignature = Object.freeze({
 
             if ((policy === DCCSignaturePolicy.RequireHybrid && !hybrid) ||
                 (policy === DCCSignaturePolicy.RequirePostQuantum && !pq)) {
-                throw new Error('Signature policy not satisfied.');
+                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Signature policy not satisfied.');
             }
 
             return Object.freeze({

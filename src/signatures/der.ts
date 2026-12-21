@@ -17,12 +17,13 @@
 
 import { concatBytes, hexToBytes } from '@noble/hashes/utils.js';
 import { base64ToBytes, bytesToBase64 } from '../base64.js';
+import { DCCSignatureError, type DCCErrorCode } from '../errors.js';
 import type { Bytes } from './profiles.js';
 
 export type { Bytes };
 export const concat: (...parts: Uint8Array[]) => Bytes = concatBytes;
-export function requireValid(value: unknown, detail = 'Invalid key encoding'): asserts value {
-    if (!value) throw Error(detail);
+export function requireValid(value: unknown, detail = 'Invalid key encoding', code: DCCErrorCode = 'ERR_KEY_INVALID'): asserts value {
+    if (!value) throw new DCCSignatureError(code, detail);
 }
 
 export function der(tag: number, ...parts: Uint8Array[]): Bytes {

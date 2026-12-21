@@ -16,7 +16,7 @@
  */
 
 import type { JsonValue, ToJsonOptions } from '@vanaheimr/metrological-cbor';
-import { DCCModelError } from '../errors.js';
+import { DCCMcborError, DCCModelError, DCCSignatureError } from '../errors.js';
 import {
     certificateToMcborJson,
     certificateToMcborJsonText,
@@ -447,7 +447,7 @@ export class DigitalCalibrationCertificate {
     /** Signs a new DCC in the Canonical DCC-XML Profile. Co-sign existing documents directly with `DCCXmlSignature.sign`. */
     async signToXmlString(options: DCCSignOptions): Promise<string> {
         if (this.signatures?.length) {
-            throw new Error('Co-sign the original XML to preserve existing signatures');
+            throw new DCCSignatureError('ERR_SIGNATURE_INVALID', 'Co-sign the original XML to preserve existing signatures');
         }
         return DCCXmlSignature.sign(this.toCanonicalXmlString(), options);
     }
@@ -455,7 +455,7 @@ export class DigitalCalibrationCertificate {
     /** Creates two independent root XMLDSig signatures (classical + post-quantum) bound to the same Canonical DCC-XML payload. */
     async signHybridDualToXmlString(classical: DCCSigningKey, pq: DCCSigningKey): Promise<string> {
         if (family(classical.algorithm) !== 'classical' || family(pq.algorithm) !== 'pq') {
-            throw new Error('Expected a classical and a post-quantum key');
+            throw new DCCSignatureError('ERR_SIGNATURE_ALGORITHM', 'Expected a classical and a post-quantum key');
         }
         const first = await this.signToXmlString({ signingKey: classical, allowCoSigning: true });
         return DCCXmlSignature.sign(first, { signingKey: pq, allowCoSigning: true });
@@ -484,7 +484,7 @@ export class DigitalCalibrationCertificate {
     /** Creates two independent COSE signatures (classical + post-quantum) in a single `COSE_Sign` (CBOR Tag `98`) mCBOR-DCC envelope. */
     async signHybridDualToMcborBytes(classical: DCCSigningKey, pq: DCCSigningKey): Promise<Uint8Array> {
         if (family(classical.algorithm) !== 'classical' || family(pq.algorithm) !== 'pq') {
-            throw new Error('Expected a classical and a post-quantum key');
+            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Expected a classical and a post-quantum key');
         }
         return DCCMcborSignature.signMulti(this, [classical, pq]);
     }

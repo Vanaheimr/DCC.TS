@@ -39,6 +39,8 @@ Until 1.0.0 the public API may change in minor releases.
 
 ### Changed
 
+- Unify runtime error handling onto typed `DCCError` subclasses across XMLDSig/key handling (`DCCSignatureError`), COSE/mCBOR (`DCCMcborError`), and GUM/Monte Carlo/calibration/conformity (`DCCMetrologyError`), enforced by ESLint across `src/`.
+- Evaluate the `REL-RATIO` Schematron rule (`src/schemas/schematron.ts` and `schemas/v3.4.0/dcc-3.4.0-rc.4.sch`) using exact arbitrary-exponent decimal arithmetic (`src/dsi/exact.ts`) supporting scientific notation (`1e-500`, `1e500000`) without power-of-ten zero expansion.
 - Split `src/mcbor/codec.ts` into focused submodules, deduplicate shared exact-decimal helpers in `src/metrology/`, automatically prune unreachable internal `.d.ts` files during build, and omit duplicated inline `sourcesContent` from published sourcemaps (reducing unpacked tarball size by ~28% and `.tgz` size by ~30%).
 
 ## [0.3.0] - 2026-12-21

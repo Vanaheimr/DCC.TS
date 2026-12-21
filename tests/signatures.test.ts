@@ -19,7 +19,7 @@ import { readFileSync } from 'node:fs';
 import { createPrivateKey, createPublicKey, X509Certificate } from 'node:crypto';
 import { rootCertificates } from 'node:tls';
 import { describe, expect, it } from 'vitest';
-import { DCCXmlSignature, DigitalCalibrationCertificate } from '../src/index.js';
+import { DCCSignatureError, DCCXmlSignature, DigitalCalibrationCertificate } from '../src/index.js';
 import { DCCKey, CompositeMLDsaAlgorithm, HashMLDsaAlgorithm, HashSlhDsaAlgorithm } from '../src/crypto.js';
 
 const xml = readFileSync('tests/assets/minimal_v3.4.0.xml', 'utf8');
@@ -34,7 +34,7 @@ describe('DCC XML signatures', () => {
         const key = await DCCKey.importFromPem('p256', cert.toString());
         const expected = cert.publicKey.export({ type:'spki', format:'der' });
         expect(key.exportSubjectPublicKeyInfo()).toEqual(new Uint8Array(expected));
-        await expect(DCCKey.fromTrustedCertificate('p384', cert.raw)).rejects.toThrow();
+        await expect(DCCKey.fromTrustedCertificate('p384', cert.raw)).rejects.toThrow(DCCSignatureError);
     });
 
     it('exchanges encrypted PKCS#8 keys with the Node crypto provider', async () => {
@@ -70,8 +70,8 @@ describe('DCC XML signatures', () => {
             expect(changed).not.toBe(signed);
             expect((await DCCXmlSignature.verify(changed, { trustedKeys, validateSchema:false })).allValid).toBe(false);
         }
-        await expect(DCCXmlSignature.sign(signed, { signingKey, allowCoSigning:true })).rejects.toThrow();
-        await expect(DigitalCalibrationCertificate.parse(signed).signToXmlString({ signingKey })).rejects.toThrow();
+        await expect(DCCXmlSignature.sign(signed, { signingKey, allowCoSigning:true })).rejects.toThrow(DCCSignatureError);
+        await expect(DigitalCalibrationCertificate.parse(signed).signToXmlString({ signingKey })).rejects.toThrow(DCCSignatureError);
     });
 
     it('requires both signatures and the exact co-signing transform for hybrid protection', async () => {
@@ -87,13 +87,13 @@ describe('DCC XML signatures', () => {
         expect((await DCCXmlSignature.verify(signed, { trustedKeys:[a] })).allValid).toBe(false);
         const changed = signed.replace('<dsig-xpath:XPath xmlns:ds="', '<dsig-xpath:XPath xmlns:ds="urn:other:');
         expect((await DCCXmlSignature.verify(changed, { trustedKeys })).allValid).toBe(false);
-        await expect(DigitalCalibrationCertificate.parse(xml).signHybridDualToXmlString(b,a)).rejects.toThrow();
+        await expect(DigitalCalibrationCertificate.parse(xml).signHybridDualToXmlString(b,a)).rejects.toThrow(DCCSignatureError);
     });
 
     it('uses application-owned non-extractable WebCrypto signing keys', async () => {
         const pair = await crypto.subtle.generateKey({name:'ECDSA', namedCurve:'P-384'}, false, ['sign','verify']);
         const key = await DCCKey.fromCryptoKeyPair('p384', pair);
-        expect(() => key.exportPkcs8PrivateKey()).toThrow();
+        expect(() => key.exportPkcs8PrivateKey()).toThrow(DCCSignatureError);
         expect(await key.verify(message, await key.sign(message))).toBe(true);
         await expect(DCCKey.fromCryptoKeyPair('p256', pair)).rejects.toThrow();
     });

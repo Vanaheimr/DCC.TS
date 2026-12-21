@@ -21,6 +21,7 @@ import {
 } from '../dsi/number.js';
 import type { DSIReal } from '../dsi/real.js';
 import { toDSIUnit, type DSIUnitInput } from '../dsi/unit.js';
+import { DCCMetrologyError } from '../errors.js';
 import type { DCCMpeConformityResult } from './calibration.js';
 import { normal, risks, scale, type Bounds } from './conformityNormal.js';
 import { at, divide, places, plus, pow, scaled, value } from './monteCarloMath.js';
@@ -67,7 +68,7 @@ function limits(input: DCCConformityLimits): DCCConformityBounds {
     const lower = input.lower === undefined ? undefined : dec(input.lower);
     const upper = input.upper === undefined ? undefined : dec(input.upper);
     if ((!lower && !upper) || (lower && upper && compareDecimal(lower, upper) > 0)) {
-        throw new RangeError('Expected at least one limit and ordered bounds.');
+        throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Expected at least one limit and ordered bounds.');
     }
     return Object.freeze({ lower, upper });
 }
@@ -97,7 +98,7 @@ export function report(accepted: boolean, p: DecimalNumber): DCCConformityResult
 
 // Multiply coordinates by k to avoid rounding u = U/k before standardization.
 function gaussian(t: DCCConformityBounds, mean: DecimalNumber, uncertainty: DecimalNumber, k = one): DecimalNumber {
-    if (isNegative(uncertainty) || compareDecimal(k, one) < 0) throw new RangeError('Expected U >= 0 and k >= 1.');
+    if (isNegative(uncertainty) || compareDecimal(k, one) < 0) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Expected U >= 0 and k >= 1.');
     const n = places([mean, uncertainty, t.lower, t.upper]);
     const kPlaces = places([k]);
     const factor = scaled(k, kPlaces);
@@ -115,7 +116,7 @@ export class DCCConformity {
         this.tolerance = limits(tolerance);
         this.acceptance = limits(acceptance);
         if (!!this.tolerance.lower !== !!this.acceptance.lower || !!this.tolerance.upper !== !!this.acceptance.upper) {
-            throw new RangeError('Expected matching sides of the tolerance and acceptance intervals.');
+            throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected matching sides of the tolerance and acceptance intervals.');
         }
     }
 
@@ -134,12 +135,12 @@ export class DCCConformity {
         const { lower, upper } = this.tolerance;
         const u = dec(measurementStandardUncertainty);
         if (!lower || !upper || mantissaOf(u) <= 0n) {
-            throw new RangeError('Expected two tolerance limits and positive standard uncertainty.');
+            throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Expected two tolerance limits and positive standard uncertainty.');
         }
         const n = places([lower, upper, u]);
         const width = scaled(upper, n) - scaled(lower, n);
         const index = divide(width * pow(28), 4n * scaled(u, n));
-        if (index === 0n && width !== 0n) throw new RangeError('Capability index below reporting precision.');
+        if (index === 0n && width !== 0n) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Capability index below reporting precision.');
         return value(index, 28);
     }
 
@@ -150,7 +151,7 @@ export class DCCConformity {
         const hi = dec(upper);
         const p = dec(coverageProbability);
         if (compareDecimal(lo, hi) > 0 || mantissaOf(p) <= 0n || compareDecimal(p, one) > 0) {
-            throw new RangeError('Expected ordered interval and coverage probability in (0,1].');
+            throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Expected ordered interval and coverage probability in (0,1].');
         }
         const t = this.tolerance;
         const contained = contains(lo, t) && contains(hi, t);
@@ -167,7 +168,7 @@ export class DCCConformity {
         const mu = reading.uncertainty;
         if (reading.unit.text !== toDSIUnit(limitUnit).text || mu?.kind !== 'coverageIntervalMU' ||
             !mu.coverageProbability || mu.coverageProbability === 'NaN') {
-            throw new RangeError('Expected a matching unit and a coverage interval with known probability.');
+            throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected a matching unit and a coverage interval with known probability.');
         }
         return this.assessInterval(reading.value, mu.intervalMin, mu.intervalMax, mu.coverageProbability);
     }
@@ -181,7 +182,7 @@ export class DCCConformity {
 
     /** Assess a normal D-SI standardMU or expandedMU in the stated limit unit. */
     assessNormalReading(reading: DSIReal, limitUnit: DSIUnitInput): DCCConformityResult {
-        if (reading.unit.text !== toDSIUnit(limitUnit).text) throw new RangeError('Reading and limit units differ.');
+        if (reading.unit.text !== toDSIUnit(limitUnit).text) throw new DCCMetrologyError('ERR_METROLOGY_UNIT_MISMATCH', 'Reading and limit units differ.');
         const mu = reading.uncertainty;
         if (mu?.kind === 'standardMU' && mu.distribution === 'normal') {
             return this.assessNormal(reading.value, mu.valueStandardMU);
@@ -190,13 +191,13 @@ export class DCCConformity {
             return report(contains(reading.value, this.acceptance),
                           gaussian(this.tolerance, reading.value, mu.valueExpandedMU, mu.coverageFactor));
         }
-        throw new RangeError('Expected an explicitly normal standardMU or expandedMU.');
+        throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected an explicitly normal standardMU or expandedMU.');
     }
 
     /** Use the error and decision from an MPE check with a normal error model and stated expansion factor. */
     static assessMpeNormal(result: DCCMpeConformityResult, coverageFactor: DecimalInput): DCCConformityResult {
         const limit = result.maximumPermissibleError;
-        if (isNegative(limit)) throw new RangeError('Negative MPE.');
+        if (isNegative(limit)) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Negative MPE.');
         return report(result.isCompliant, gaussian({ lower: negate(limit), upper: limit },
                       result.measuredError, result.expandedUncertainty, dec(coverageFactor)));
     }
@@ -206,7 +207,7 @@ export class DCCConformity {
         const a = dec(minimum);
         const b = dec(maximum);
         const order = compareDecimal(a, b);
-        if (order > 0) throw new RangeError('Reversed support.');
+        if (order > 0) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Reversed support.');
         if (order === 0) return this.assessNormal(measuredValue, 0, a);
         const { lower, upper } = this.tolerance;
         const lo = lower && compareDecimal(lower, a) > 0 ? lower : a;
@@ -224,7 +225,7 @@ export class DCCConformity {
             total++;
             if (contains(dec(x), this.tolerance)) conforming++;
         }
-        if (!total) throw new RangeError('Expected posterior samples.');
+        if (!total) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected posterior samples.');
         return report(contains(dec(measuredValue), this.acceptance), probability(conforming, total));
     }
 
@@ -236,7 +237,7 @@ export class DCCConformity {
         const u = dec(processStandardUncertainty);
         const m = dec(measurementStandardUncertainty);
         const b = dec(bias);
-        if (isNegative(u) || isNegative(m)) throw new RangeError('Negative standard uncertainty.');
+        if (isNegative(u) || isNegative(m)) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Negative standard uncertainty.');
         const n = places([mu, u, m, b, this.tolerance.lower, this.tolerance.upper, this.acceptance.lower, this.acceptance.upper]);
         const t = bounds(this.tolerance, n);
         const pc = normal(t, scaled(mu, n), scaled(u, n));
@@ -256,7 +257,7 @@ export class DCCConformity {
         let consumer = 0n;
         let producer = 0n;
         for (const pair of pairs) {
-            if (pair.length !== 2) throw new RangeError('Expected property and measurement.');
+            if (pair.length !== 2) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected property and measurement.');
             const c = contains(dec(at(pair, 0)), this.tolerance);
             const a = contains(dec(at(pair, 1)), this.acceptance);
             total++;
@@ -265,7 +266,7 @@ export class DCCConformity {
             if (!c && a) consumer++;
             if (c && !a) producer++;
         }
-        if (!total) throw new RangeError('Expected process and measurement pairs.');
+        if (!total) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected process and measurement pairs.');
         return {
             conformanceProbability: probability(conforming, total), acceptanceProbability: probability(accepted, total),
             consumerRisk: probability(consumer, total), producerRisk: probability(producer, total),

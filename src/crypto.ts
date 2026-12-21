@@ -16,6 +16,12 @@
  */
 
 import {
+    DCCError,
+    DCCSignatureError,
+    type DCCErrorCode,
+    type DCCErrorOptions,
+} from './errors.js';
+import {
     CompositeMLDsaAlgorithm,
     DCCCryptoProvider,
     DCCSignatureAlgorithm,
@@ -33,12 +39,16 @@ import { certificateSpki, decrypt, der, encrypt, pem, pkcs8, Reader, requireVali
 export {
     CompositeMLDsaAlgorithm,
     DCCCryptoProvider,
+    DCCError,
     DCCKey as DCCCompositeKey,
     DCCSignatureAlgorithm,
+    DCCSignatureError,
     HashMLDsaAlgorithm,
     HashSlhDsaAlgorithm,
     type Bytes,
     type CryptoKeyPair,
+    type DCCErrorCode,
+    type DCCErrorOptions,
 };
 
 type Algorithm = DCCSignatureAlgorithm;

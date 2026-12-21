@@ -17,7 +17,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { formatDecimal as fmt } from '@vanaheimr/metrological-cbor';
-import { DCCMonteCarlo as mc } from '../../src/index.js';
+import { DCCMetrologyError, DCCMonteCarlo as mc } from '../../src/index.js';
 
 describe('JCGM 102 joint propagation', () => {
     it('snapshots one vector per trial and retains the signed cross terms', () => {
@@ -46,7 +46,7 @@ describe('JCGM 102 joint propagation', () => {
         expect([ellipsoid.coveredTrials, rectangle.coveredTrials]).toEqual([4, 4]);
         expect(fmt(ellipsoid.coverageFactor)).toBe('1.2247448713915890490986420374');
         expect(fmt(rectangle.coverageFactor)).toBe('0.8660254037844386467637231708');
-        expect(() => mc.toDSIRealList(rectangle, ['\\one', '\\one'])).toThrow(RangeError);
+        expect(() => mc.toDSIRealList(rectangle, ['\\one', '\\one'])).toThrow(DCCMetrologyError);
     });
 
     it('keeps constant axes and perfect negative correlation distinct', () => {
@@ -64,13 +64,13 @@ describe('JCGM 102 joint propagation', () => {
         expect(result.trials).toBe(110000);
         expect(result.converged).toBe(true);
         expect(fmt(result.eigenvalueTolerance)).toBe('0.05');
-        expect(() => mc.adaptiveMany(() => [1, 2], { maxBatches: 10, seed: 0n })).toThrow(RangeError);
+        expect(() => mc.adaptiveMany(() => [1, 2], { maxBatches: 10, seed: 0n })).toThrow(DCCMetrologyError);
     });
 
     it('selects dense cells and rejects dimension changes', () => {
         const grid = mc.smallestRegion([[0, 0], [2, 2], [2, 2], [1, 1]], 2, '.75');
         expect(grid.cells).toEqual([{ indices: [1, 1], count: 3 }]);
-        expect(() => mc.summarizeMany([[1, 2], [3]])).toThrow(RangeError);
-        expect(() => mc.summarizeMany([[1, 2]])).toThrow(RangeError);
+        expect(() => mc.summarizeMany([[1, 2], [3]])).toThrow(DCCMetrologyError);
+        expect(() => mc.summarizeMany([[1, 2]])).toThrow(DCCMetrologyError);
     });
 });

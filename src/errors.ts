@@ -46,7 +46,13 @@ export type DCCErrorCode =
     | 'ERR_NON_CANONICAL_SIGNED_XML'
     | 'ERR_MCBOR_INVALID'
     | 'ERR_MCBOR_UNSUPPORTED_VERSION'
-    | 'ERR_MCBOR_SIGNATURE';
+    | 'ERR_MCBOR_SIGNATURE'
+    | 'ERR_SIGNATURE_INVALID'
+    | 'ERR_SIGNATURE_ALGORITHM'
+    | 'ERR_KEY_INVALID'
+    | 'ERR_METROLOGY_RANGE'
+    | 'ERR_METROLOGY_UNIT_MISMATCH'
+    | 'ERR_METROLOGY_INVALID_INPUT';
 
 /**
  * Optional diagnostic metadata attached to a {@link DCCError}.
@@ -104,3 +110,14 @@ export class DCCModelError extends DCCError {}
  * Thrown when encoding, decoding, or verifying a binary mCBOR-DCC document fails.
  */
 export class DCCMcborError extends DCCError {}
+
+/**
+ * Thrown when creating, canonicalizing, parsing, or verifying a DCC XMLDSig signature or cryptographic key fails.
+ */
+export class DCCSignatureError extends DCCError {}
+
+/**
+ * Thrown when GUM propagation, Monte Carlo simulation, calibration curve evaluation, JCGM 106 conformity
+ * assessment, or ILAC-G8 decision-rule evaluation receives out-of-range parameters or incompatible quantities.
+ */
+export class DCCMetrologyError extends DCCError {}

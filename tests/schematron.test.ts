@@ -61,6 +61,24 @@ describe('DCCSchematron', () => {
         const rounded = DCCSchematron.validate(source.replace(ratio, ratio.slice(0, -1)));
         expect(rounded.findings.map(f => f.id)).toEqual(['REL-RATIO']);
         expect(rounded.isValid).toBe(true);
+
+        // Scientific notation and huge exponents (O(1) comparison without 10n ** delta allocation)
+        const sciValid = '<digitalCalibrationCertificate xmlns="https://ptb.de/dcc" xmlns:s="https://ptb.de/si" schemaVersion="3.4.0-rc.4">' +
+            '<quantity><s:real><s:value>-2.0e2</s:value><s:expandedUnc><s:uncertainty>1.00E0</s:uncertainty></s:expandedUnc></s:real>' +
+            '<relativeUncertainty><relativeUncertaintySingle><s:value>5.0e-1</s:value><s:unit>\\percent</s:unit>' +
+            '</relativeUncertaintySingle></relativeUncertainty></quantity>' +
+            '<quantity><s:real><s:value>4.0e3</s:value><s:expandedUnc><s:uncertainty>1.0e-1</s:uncertainty></s:expandedUnc></s:real>' +
+            '<relativeUncertainty><relativeUncertaintySingle><s:value>2.5E1</s:value><s:unit>\\ppm</s:unit>' +
+            '</relativeUncertaintySingle></relativeUncertainty></quantity>' +
+            '<quantity><s:real><s:value>1e500000</s:value><s:expandedUnc><s:uncertainty>5e499998</s:uncertainty></s:expandedUnc></s:real>' +
+            '<relativeUncertainty><relativeUncertaintySingle><s:value>5</s:value><s:unit>\\percent</s:unit>' +
+            '</relativeUncertaintySingle></relativeUncertainty></quantity></digitalCalibrationCertificate>';
+        expect(DCCSchematron.validate(sciValid).findings).toHaveLength(0);
+
+        const sciMismatch = sciValid
+            .replace('1.00E0', '2.00E0')
+            .replace('5e499998', '6e499998');
+        expect(DCCSchematron.validate(sciMismatch).findings.map(f => f.id)).toEqual(['REL-RATIO', 'REL-RATIO']);
     });
 
     it('compares tiny bounds, covariance products and SI prefixes exactly', () => {

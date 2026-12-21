@@ -17,7 +17,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { formatDecimal as fmt } from '@vanaheimr/metrological-cbor';
-import { DCCGum, type DCCGumResult, DCCMonteCarlo, DSICoverageIntervalMU, DSIExpandedMU, DSIReal } from '../../src/index.js';
+import { DCCGum, type DCCGumResult, DCCMetrologyError, DCCMonteCarlo, DSICoverageIntervalMU, DSIExpandedMU, DSIReal } from '../../src/index.js';
 
 const prediction = (u = 1): DCCGumResult => DCCGum.fromCorrelations([u], [[1]]).propagate([1], 1);
 const gum = new DSIReal({ value: 0, unit: '\\volt', uncertainty: new DSIExpandedMU({
@@ -44,7 +44,7 @@ describe('JCGM 101 section 8 validation', () => {
     it('requires ordered bounds, the same coordinate unit and the same probability', () => {
         for (const other of [gum, empirical('1', '-1'), empirical('-1', '1', '.9'),
             empirical('-1', '1', 'NaN'), empirical('-1', '1', '.95', '\\milli\\volt')]) {
-            expect(() => DCCGum.compareIntervals(gum, other)).toThrow(RangeError);
+            expect(() => DCCGum.compareIntervals(gum, other)).toThrow(DCCMetrologyError);
         }
     });
 

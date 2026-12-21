@@ -16,7 +16,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { DCCJointConformity, DCCJointRegion, DCCQuantity, DCCStatementMetaData, DSICovarianceMatrix, DSIReal,
+import { DCCJointConformity, DCCJointRegion, DCCMetrologyError, DCCQuantity, DCCStatementMetaData, DSICovarianceMatrix, DSIReal,
     multiplyDecimal, toDecimalNumber as dec } from '../../src/index.js';
 
 const box = DCCJointRegion.box([{ lower: -1, upper: 1 }, { lower: -1, upper: 1 }]);
@@ -34,7 +34,7 @@ describe('Joint conformity', () => {
         expect(b.result.accepted).toBe(true);
         expect(b.conformingTrials).toBe(2);
         expect(b.meetsProbability('.6666666666666666666666666667')).toBe(false);
-        expect(() => a.meetsProbability(-1)).toThrow(RangeError);
+        expect(() => a.meetsProbability(-1)).toThrow(DCCMetrologyError);
         expect(rule.globalSamples([[[0, 0], [0, 0]], [[0, 2], [0, 0]], [[1, 1], [1, 1]], [[3, 0], [3, 0]]])).toEqual({
             conformanceProbability: dec('.5'), acceptanceProbability: dec('.5'),
             consumerRisk: dec('.25'), producerRisk: dec('.25'),
@@ -64,7 +64,7 @@ describe('Joint conformity', () => {
             return [x, multiplyDecimal(x, x)];
         }, opts);
         expect(nonlinear.conformingTrials).toBe(0);
-        expect(() => r.assessCorrelatedNormal([0, 0], [0, 0], [0, 0], [[1, 2], [2, 1]], opts)).toThrow(RangeError);
+        expect(() => r.assessCorrelatedNormal([0, 0], [0, 0], [0, 0], [[1, 2], [2, 1]], opts)).toThrow(DCCMetrologyError);
     });
 
     it('requires simple coordinate units for D-SI covariances', () => {
@@ -81,9 +81,9 @@ describe('Joint conformity', () => {
         expect(s.conformity).toBe('fail');
         expect(rule.matches(s, [a, b])).toBe(true);
         expect(rule.matches(new DCCStatementMetaData({ convention: s.convention, refId: ['i', 'v'], conformity: 'fail' }), [a, b])).toBe(false);
-        expect(() => rule.createStatement([b, a])).toThrow(RangeError);
-        expect(() => rule.assessSamples([0, 0], [])).toThrow(RangeError);
-        expect(() => disk.contains([1])).toThrow(RangeError);
-        expect(() => DCCJointRegion.ellipsoid([0, 0], [[1, 2], [2, 1]])).toThrow(RangeError);
+        expect(() => rule.createStatement([b, a])).toThrow(DCCMetrologyError);
+        expect(() => rule.assessSamples([0, 0], [])).toThrow(DCCMetrologyError);
+        expect(() => disk.contains([1])).toThrow(DCCMetrologyError);
+        expect(() => DCCJointRegion.ellipsoid([0, 0], [[1, 2], [2, 1]])).toThrow(DCCMetrologyError);
     });
 });

@@ -717,7 +717,7 @@ The optional absolute floor uses the reference prefix for that comparison.
 
 | Module | Responsibility |
 | --- | --- |
-| `src/errors.ts` | Typed error hierarchy (`DCCError`, `DCCXmlError`, `DCCSchemaError`, `DSIError`, `DCCModelError`, `DCCMcborError`) with machine-readable `code`, `line`, `column`, and `path`. |
+| `src/errors.ts` | Typed error hierarchy (`DCCError`, `DCCXmlError`, `DCCSchemaError`, `DSIError`, `DCCModelError`, `DCCMcborError`, `DCCSignatureError`, `DCCMetrologyError`) with machine-readable `code`, `line`, `column`, and `path`. |
 | `src/xml/` | Security-hardened, zero-dependency XML 1.0 parser (`parseXml`) and deterministic namespace-aware serializer (`serializeXml`). |
 | `src/schemas/` | Bundled PTB DCC `v3.4.0-rc.4` + D-SI `v2.3.0` + W3C XMLDSig XSDs, structural XSD 1.0 compiler/validator, `DCCSchema`, and `DCCValidationResult`. |
 | `src/dsi/` | Complete PTB D-SI `v2.3.0` domain model (`DSIUnit`, `DSIUnitPid`, `DSIQuantityKindPid`, all 7 GUM uncertainty classes, and all 11 D-SI quantity/list classes). |

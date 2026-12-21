@@ -17,7 +17,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { compareDecimal, integer, formatDecimal, parseMetrologicalValue as read } from '@vanaheimr/metrological-cbor';
-import { DCCCalibrationCurve, DCCGum, DSICovarianceMatrix } from '../../src/index.js';
+import { DCCCalibrationCurve, DCCGum, DCCMetrologyError, DSICovarianceMatrix } from '../../src/index.js';
 
 describe('First-order GUM', () => {
     it('agrees for correlation and covariance and retains the signed cross-covariance', () => {
@@ -36,14 +36,14 @@ describe('First-order GUM', () => {
     });
 
     it('rejects invalid models even for a zero uncertainty', () => {
-        expect(() => DCCGum.fromCorrelations([0, 1, 1], [[1, 1, 1], [1, 1, -1], [1, -1, 1]])).toThrow(RangeError);
-        expect(() => DCCGum.fromCorrelations([-1], [[1]])).toThrow(RangeError);
-        expect(() => DCCGum.fromCorrelations([1], [[0]])).toThrow(RangeError);
+        expect(() => DCCGum.fromCorrelations([0, 1, 1], [[1, 1, 1], [1, 1, -1], [1, -1, 1]])).toThrow(DCCMetrologyError);
+        expect(() => DCCGum.fromCorrelations([-1], [[1]])).toThrow(DCCMetrologyError);
+        expect(() => DCCGum.fromCorrelations([1], [[0]])).toThrow(DCCMetrologyError);
         const model = DCCGum.fromCorrelations([1], [[1]]);
-        expect(() => model.propagate(new Array<string>(1))).toThrow(RangeError);
-        expect(() => model.propagate([], 1)).toThrow(RangeError);
-        expect(() => model.propagate([1], 0)).toThrow(RangeError);
-        expect(() => model.propagateMany([])).toThrow(RangeError);
+        expect(() => model.propagate(new Array<string>(1))).toThrow(DCCMetrologyError);
+        expect(() => model.propagate([], 1)).toThrow(DCCMetrologyError);
+        expect(() => model.propagate([1], 0)).toThrow(DCCMetrologyError);
+        expect(() => model.propagateMany([])).toThrow(DCCMetrologyError);
     });
 
     it('propagates the slope and live correlation without inferring a distribution', () => {

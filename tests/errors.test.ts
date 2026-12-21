@@ -16,10 +16,19 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { DCCError, DCCModelError, DCCSchemaError, DCCXmlError, DSIError } from '../src/index.js';
+import {
+    DCCError,
+    DCCMcborError,
+    DCCMetrologyError,
+    DCCModelError,
+    DCCSchemaError,
+    DCCSignatureError,
+    DCCXmlError,
+    DSIError,
+} from '../src/index.js';
 
 describe('DCCError hierarchy', () => {
-    it('preserves code, message, location, path, and instanceof chain', () => {
+    it('preserves code, message, location, path, and instanceof chain across all error subclasses', () => {
         const xmlErr = new DCCXmlError('ERR_XML_DTD_PROHIBITED', 'DTD is prohibited.', { line: 2, column: 5 });
         expect(xmlErr).toBeInstanceOf(Error);
         expect(xmlErr).toBeInstanceOf(DCCError);
@@ -39,5 +48,18 @@ describe('DCCError hierarchy', () => {
         const modelErr = new DCCModelError('ERR_DCC_MISSING_REQUIRED', 'Missing coreData.', { cause: dsiErr });
         expect(modelErr).toBeInstanceOf(DCCError);
         expect(modelErr.cause).toBe(dsiErr);
+
+        const mcborErr = new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Invalid COSE signature.');
+        expect(mcborErr).toBeInstanceOf(DCCError);
+        expect(mcborErr.name).toBe('DCCMcborError');
+
+        const sigErr = new DCCSignatureError('ERR_KEY_INVALID', 'Invalid key encoding.');
+        expect(sigErr).toBeInstanceOf(DCCError);
+        expect(sigErr.name).toBe('DCCSignatureError');
+
+        const metErr = new DCCMetrologyError('ERR_METROLOGY_UNIT_MISMATCH', 'Reading and limit units differ.');
+        expect(metErr).toBeInstanceOf(DCCError);
+        expect(metErr.name).toBe('DCCMetrologyError');
+        expect(metErr.code).toBe('ERR_METROLOGY_UNIT_MISMATCH');
     });
 });

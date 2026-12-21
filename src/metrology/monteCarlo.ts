@@ -24,6 +24,7 @@ import {
 import { DSIReal } from '../dsi/real.js';
 import { DSICoverageIntervalMU, type DSICovarianceMatrix } from '../dsi/uncertainty.js';
 import type { DSIUnitInput } from '../dsi/unit.js';
+import { DCCMetrologyError } from '../errors.js';
 import { at, divide, Moments, plus, pow, root, scaled, tolerance, value } from './monteCarloMath.js';
 import {
     adaptiveMany, propagateMany, summarizeMany, smallestRegion, toDSIRealList, toDSIRealListXmlList,
@@ -96,7 +97,7 @@ export class DCCMonteCarloSampler {
     private spare: DecimalNumber | undefined;
 
     constructor(private state: bigint) {
-        if (typeof state !== 'bigint' || state < 0n || state > mask) throw new RangeError('Expected a uint64 seed.');
+        if (typeof state !== 'bigint' || state < 0n || state > mask) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Expected a uint64 seed.');
     }
 
     private next(): bigint {
@@ -125,7 +126,7 @@ export class DCCMonteCarloSampler {
     private bounded(low: DecimalInput, high: DecimalInput, triangular: boolean): DecimalNumber {
         const a = dec(low);
         const b = dec(high);
-        if (compareDecimal(a, b) > 0) throw new RangeError('Reversed distribution limits.');
+        if (compareDecimal(a, b) > 0) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Reversed distribution limits.');
         const u = triangular ? mul(plus(this.uniform(), this.uniform()), decimal(5n, -1)) : this.uniform();
         return plus(a, mul(sub(b, a), u));
     }
@@ -152,7 +153,7 @@ export class DCCMonteCarloSampler {
     /** Gaussian input with the specified mean and standard uncertainty. */
     normal(mean: DecimalInput = 0, standardUncertainty: DecimalInput = 1): DecimalNumber {
         const u = dec(standardUncertainty);
-        if (compareDecimal(u, zero) < 0) throw new RangeError('Negative standard uncertainty.');
+        if (compareDecimal(u, zero) < 0) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Negative standard uncertainty.');
         return plus(dec(mean), mul(u, this.gaussian()));
     }
 }
@@ -170,15 +171,15 @@ function coverage(options: DCCMonteCarloCoverage): Coverage {
     const a = mantissaOf(probability);
     const b = pow(scaleOf(probability));
     if (a <= 0n || a >= b || !['symmetric', 'shortest'].includes(interval)) {
-        throw new RangeError('Invalid coverage probability or interval.');
+        throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Invalid coverage probability or interval.');
     }
     return { probability, interval, a, b };
 }
 
 function gap(n: number, { a, b }: Coverage): number {
-    if (!Number.isSafeInteger(n) || n < 2 || n > 2147483647) throw new RangeError('Invalid trial count.');
+    if (!Number.isSafeInteger(n) || n < 2 || n > 2147483647) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Invalid trial count.');
     const q = (2n * a * BigInt(n) + b) / (2n * b);
-    if (q < 1n || q >= BigInt(n)) throw new RangeError('Too few trials for this probability.');
+    if (q < 1n || q >= BigInt(n)) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Too few trials for this probability.');
     return Number(q);
 }
 
@@ -258,7 +259,7 @@ export const DCCMonteCarlo = Object.freeze({
     multivariateNormal(means: readonly DecimalInput[], covariance: DSICovarianceMatrix):
         (random: DCCMonteCarloSampler) => readonly DecimalNumber[] {
         if (means.length !== covariance.dimension || covariance.isPositiveSemidefinite() !== true) {
-            throw new RangeError('Expected matching means and a positive semidefinite covariance in compatible units.');
+            throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Expected matching means and a positive semidefinite covariance in compatible units.');
         }
         const mu = Array.from(means, (_, i) => dec(at(means, i)));
         const n = mu.length;
@@ -306,7 +307,7 @@ export function adaptiveScalar(model: DCCMonteCarloModel, options: DCCMonteCarlo
     const digits = options.significantDigits ?? 2;
     if (!Number.isSafeInteger(options.maxBatches) || options.maxBatches < 2 ||
         BigInt(options.maxBatches) * size > 2147483647n || ![1, 2].includes(digits)) {
-        throw new RangeError('Invalid adaptive budget or precision.');
+        throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Invalid adaptive budget or precision.');
     }
     const count = Number(size);
     gap(count, settings);

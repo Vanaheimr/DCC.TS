@@ -20,7 +20,7 @@ import {
     compareDecimal, formatDecimal, parseDecimal, parseMetrologicalValue as read, type DecimalNumber,
 } from '@vanaheimr/metrological-cbor';
 import {
-    DCCCalibrationCurve as Curve, DCCCalibrationPoint as Point, DSIReal, DSIRealList,
+    DCCCalibrationCurve as Curve, DCCCalibrationPoint as Point, DCCMetrologyError, DSIReal, DSIRealList,
     DSIRealListXmlList, DSIError, parseXml, serializeXml,
 } from '../../src/index.js';
 
@@ -103,8 +103,8 @@ describe('DCCCalibrationCurve', () => {
     });
 
     it('requires explicit extrapolation and clamps negative extrapolated uncertainty', () => {
-        expect(() => curve.evaluate(read('100.09 V'))).toThrow(RangeError);
-        expect(() => curve.evaluate(read('500.11 V'))).toThrow(RangeError);
+        expect(() => curve.evaluate(read('100.09 V'))).toThrow(DCCMetrologyError);
+        expect(() => curve.evaluate(read('500.11 V'))).toThrow(DCCMetrologyError);
         const result = curve.evaluate(read('-100.10 V'), true);
         expect(result.isExtrapolated).toBe(true);
         equal(result.correctedValue.value, '-100');
@@ -112,13 +112,13 @@ describe('DCCCalibrationCurve', () => {
     });
 
     it('rejects invalid vectors, units, factors and limits', () => {
-        expect(() => new Point(1, 2, '-0.1')).toThrow(RangeError);
-        expect(() => new Point(1, 2, 0, 0)).toThrow(RangeError);
+        expect(() => new Point(1, 2, '-0.1')).toThrow(DCCMetrologyError);
+        expect(() => new Point(1, 2, 0, 0)).toThrow(DCCMetrologyError);
         expect(() => new Point(0.1, 2)).toThrow();
         expect(() => Curve.fromMetrologicalVectors(refs, [])).toThrow(DSIError);
         expect(() => Curve.fromMetrologicalVectors(refs.slice(1), [read('1 V'), read('1000 mV')])).toThrow(DSIError);
         expect(() => curve.evaluate(read('200 A'))).toThrow(DSIError);
-        expect(() => curve.checkConformityAtReading(read('200 V'), { relativeMpePercent: 0 })).toThrow(RangeError);
+        expect(() => curve.checkConformityAtReading(read('200 V'), { relativeMpePercent: 0 })).toThrow(DCCMetrologyError);
         expect(() => Curve.checkMaximumPermissibleError(read('1 A'), read('1 V'), { relativeMpePercent: 1 })).toThrow(DSIError);
     });
 

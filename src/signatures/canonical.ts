@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { DCCSignatureError } from '../errors.js';
 import { formatQName, type XmlElement } from '../xml/ast.js';
 
 function escapeText(value: string): string {
@@ -48,7 +49,7 @@ export function canonical(element: XmlElement, rendered = new Map([['', '']])): 
     let result = '<' + formatQName(name);
     for (const [prefix, uri] of [...visible].sort(([a],[b]) => compare(a,b))) {
         if (scope.get(prefix) === uri) continue;
-        if (uri && !/^[a-z][a-z0-9+.-]*:/i.test(uri)) throw Error('Relative XML namespace');
+        if (uri && !/^[a-z][a-z0-9+.-]*:/i.test(uri)) throw new DCCSignatureError('ERR_SIGNATURE_INVALID', 'Relative XML namespace');
         result += ' xmlns' + (prefix ? ':' + prefix : '') + '="' + attribute(uri) + '"';
         scope.set(prefix, uri);
     }

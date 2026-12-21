@@ -61,11 +61,28 @@ export default tseslint.config(
         },
     },
     {
-        // Ban IEEE-754 floating-point magnitude conversions inside exact D-SI and metrology modules.
-        files: ['src/dsi/**/*.ts', 'src/metrology/**/*.ts'],
+        // Enforce typed DCCError subclasses across the entire library runtime.
+        files: ['src/**/*.ts'],
         rules: {
             'no-restricted-syntax': [
                 'error',
+                {
+                    selector: "ThrowStatement > :matches(NewExpression, CallExpression)[callee.name=/^(Error|RangeError|TypeError)$/]",
+                    message:  'Throw a typed DCCError subclass (DCCXmlError, DCCSchemaError, DSIError, DCCModelError, DCCMcborError, DCCSignatureError, DCCMetrologyError) instead of a bare Error.',
+                },
+            ],
+        },
+    },
+    {
+        // Ban IEEE-754 floating-point magnitude conversions inside exact D-SI, metrology, and Schematron modules.
+        files: ['src/dsi/**/*.ts', 'src/metrology/**/*.ts', 'src/schemas/schematron*.ts'],
+        rules: {
+            'no-restricted-syntax': [
+                'error',
+                {
+                    selector: "ThrowStatement > :matches(NewExpression, CallExpression)[callee.name=/^(Error|RangeError|TypeError)$/]",
+                    message:  'Throw a typed DCCError subclass instead of a bare Error.',
+                },
                 {
                     selector: "CallExpression[callee.name='parseFloat']",
                     message:  'Binary floating point loses decimal scale. Use DecimalNumber and exact bigint arithmetic.',

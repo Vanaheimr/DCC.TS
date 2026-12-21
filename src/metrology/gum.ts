@@ -24,6 +24,7 @@ import {
     toDecimalNumber, type DecimalInput,
 } from '../dsi/number.js';
 import { DSICovarianceMatrix } from '../dsi/uncertainty.js';
+import { DCCMetrologyError } from '../errors.js';
 import { compareIntervals, validateWithMonteCarlo } from './gumValidation.js';
 import { at, plus } from './monteCarloMath.js';
 import { bigintSqrtFloor } from './quantities.js';
@@ -56,7 +57,7 @@ function dot(a: readonly DecimalNumber[], b: readonly DecimalNumber[]): DecimalN
 
 // Round sqrt(variance) / divisor only once, including non-terminating interpolation weights.
 function root(variance: DecimalNumber, divisor: DecimalNumber): DecimalNumber {
-    if (isNegative(variance)) throw new RangeError('Negative propagated variance.');
+    if (isNegative(variance)) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Negative propagated variance.');
     const places = scaleOf(variance) + mantissaOf(divisor).toString().length + 34;
     const n = mantissaOf(variance) * 10n ** BigInt(2 * places + exponentOf(variance) - 2 * exponentOf(divisor));
     const d = mantissaOf(divisor) ** 2n;
@@ -75,17 +76,17 @@ function root(variance: DecimalNumber, divisor: DecimalNumber): DecimalNumber {
 export function validateCorrelations(u: readonly DecimalNumber[], correlations: DCCGumCorrelations): DSICovarianceMatrix {
     if (!u.length || u.some(isNegative) || correlations.length !== u.length ||
         correlations.some(row => row.length !== u.length)) {
-        throw new RangeError('Expected non-negative standard uncertainties and a matching square matrix.');
+        throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Expected non-negative standard uncertainties and a matching square matrix.');
     }
     const matrix = new DSICovarianceMatrix(Array.from(correlations, (_, i) => {
         const row = decimals(at(correlations, i));
         if (compareDecimal(at(row, i), one) !== 0) {
-            throw new RangeError('Correlation diagonal must be one.');
+            throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Correlation diagonal must be one.');
         }
         return row.map(value => ({ value, unit: '\\one' }));
     }));
     // Unit diagonal and PSD imply |r_ij| <= 1.
-    if (matrix.isPositiveSemidefinite() !== true) throw new RangeError('Invalid correlation matrix.');
+    if (matrix.isPositiveSemidefinite() !== true) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Invalid correlation matrix.');
     return matrix;
 }
 
@@ -102,7 +103,7 @@ export class DCCGum {
     /** Use the D-SI entries as stated. Include any unit conversion in the sensitivities. */
     static fromCovariance(matrix: DSICovarianceMatrix): DCCGum {
         if (matrix.isPositiveSemidefinite() !== true) {
-            throw new RangeError('Expected a symmetric positive semidefinite covariance in compatible units.');
+            throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Expected a symmetric positive semidefinite covariance in compatible units.');
         }
         return new DCCGum(matrix.columns.map(col => col.map(c => c.value)));
     }
@@ -123,7 +124,7 @@ export class DCCGum {
     /** Propagate a Jacobian (one row per output) as J U J^T. */
     propagateMany(jacobian: readonly (readonly DecimalInput[])[], coverageFactor: DecimalInput = 2): DCCGumOutputs {
         const k = toDecimalNumber(coverageFactor);
-        if (compareDecimal(k, zero) <= 0 || !jacobian.length) throw new RangeError('Expected positive k and outputs.');
+        if (compareDecimal(k, zero) <= 0 || !jacobian.length) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Expected positive k and outputs.');
         const covariance = this.moments(jacobian);
         const outputs = covariance.map((row, i) => {
             const variance = at(row, i);
@@ -138,7 +139,7 @@ export class DCCGum {
     /** @internal Expanded uncertainty of a weighted calibration sum divided by the segment span. */
     expandedRatio(weights: readonly DecimalNumber[], k: DecimalNumber, span: DecimalNumber): DecimalNumber {
         if (compareDecimal(k, zero) <= 0 || compareDecimal(span, zero) <= 0) {
-            throw new RangeError('Expected positive k and segment span.');
+            throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Expected positive k and segment span.');
         }
         const variance = at(at(this.moments([weights]), 0), 0);
         return root(multiply(variance, multiply(k, k)), span);
@@ -147,7 +148,7 @@ export class DCCGum {
     private moments(jacobian: readonly (readonly DecimalInput[])[]): DecimalNumber[][] {
         const rows = Array.from(jacobian, (_, i) => {
             const row = at(jacobian, i);
-            if (row.length !== this.matrix.length) throw new RangeError('Wrong number of sensitivities.');
+            if (row.length !== this.matrix.length) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Wrong number of sensitivities.');
             return decimals(row);
         });
         return rows.map(row => {

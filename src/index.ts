@@ -18,8 +18,10 @@
 export {
     DCCError,
     DCCMcborError,
+    DCCMetrologyError,
     DCCModelError,
     DCCSchemaError,
+    DCCSignatureError,
     DCCXmlError,
     DSIError,
     type DCCErrorCode,

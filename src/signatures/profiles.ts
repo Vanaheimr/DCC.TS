@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 
+import { DCCSignatureError } from '../errors.js';
+
 export const CompositeMLDsaAlgorithm = Object.freeze({
     MLDSA44_WITH_RSA2048_PSS: 'mldsa44-rsa2048-pss-sha256',
     MLDSA44_WITH_RSA2048_PKCS15: 'mldsa44-rsa2048-pkcs15-sha256',
@@ -157,7 +159,9 @@ export function digest(id: DCCSignatureAlgorithm): 'SHA-256' | 'SHA-384' | 'SHA-
 }
 
 export function signatureUri(id: DCCSignatureAlgorithm): string {
-    if (!Object.values<string>(DCCSignatureAlgorithm).includes(id)) throw Error('Unsupported signature algorithm');
+    if (!Object.values<string>(DCCSignatureAlgorithm).includes(id)) {
+        throw new DCCSignatureError('ERR_SIGNATURE_ALGORITHM', 'Unsupported signature algorithm');
+    }
     const arc = prehashArc(id);
     if (arc !== undefined) return `urn:oid:2.16.840.1.101.3.4.3.${arc}`;
     if (family(id) !== 'classical') return 'http://www.w3.org/2026/08/xmldsig-more#' + id;

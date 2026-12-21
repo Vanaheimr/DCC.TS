@@ -20,6 +20,7 @@ import { DCCStatementMetaData, type DCCConformityStatus, type DCCQuantity } from
 import { multiplyDecimal, subtractDecimal, toDecimalNumber, type DecimalInput } from '../dsi/number.js';
 import { DSIReal } from '../dsi/real.js';
 import { toDSIUnit, type DSIUnit, type DSIUnitInput } from '../dsi/unit.js';
+import { DCCMetrologyError } from '../errors.js';
 import { DCCConformity, type DCCConformityBounds } from './conformity.js';
 import { value } from './monteCarloMath.js';
 
@@ -52,12 +53,12 @@ export class DCCDecisionRule {
     /** Choose fixed limits or apply a multiplier to expanded uncertainties on simple limits. */
     constructor(limits: DCCConformity, unit: DSIUnitInput, mode: DCCDecisionMode = 'binary', expandedMultiplier?: DecimalInput) {
         const { tolerance: t, acceptance: a } = limits;
-        if (!['binary', 'nonBinary', 'passOnly', 'failOnly'].includes(mode)) throw new RangeError('Unknown decision mode.');
+        if (!['binary', 'nonBinary', 'passOnly', 'failOnly'].includes(mode)) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Unknown decision mode.');
         const r = expandedMultiplier === undefined ? undefined : toDecimalNumber(expandedMultiplier);
-        if (r && interval(t) !== interval(a)) throw new RangeError('Cannot combine fixed and reading-dependent guards.');
+        if (r && interval(t) !== interval(a)) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Cannot combine fixed and reading-dependent guards.');
         if (mode === 'nonBinary' && ((a.lower && t.lower && cmp(a.lower, t.lower) < 0) ||
             (a.upper && t.upper && cmp(a.upper, t.upper) > 0) || (r && mantissaOf(r) < 0n))) {
-            throw new RangeError('Non-binary guards must be non-negative.');
+            throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Non-binary guards must be non-negative.');
         }
         this.limits = limits;
         this.unit = toDSIUnit(unit);
@@ -70,11 +71,11 @@ export class DCCDecisionRule {
 
     /** Resolve the binary limits for this reading, also usable for JCGM 106 risk calculations. */
     limitsFor(reading: DSIReal): DCCConformity {
-        if (reading.unit.text !== this.unit.text) throw new RangeError('Reading and limit units differ.');
+        if (reading.unit.text !== this.unit.text) throw new DCCMetrologyError('ERR_METROLOGY_UNIT_MISMATCH', 'Reading and limit units differ.');
         if (!this.expandedMultiplier) return this.limits;
         const mu = reading.uncertainty;
         if (mu?.kind !== 'expandedMU' || mantissaOf(mu.valueExpandedMU) < 0n) {
-            throw new RangeError('A reading-dependent guard requires non-negative expandedMU.');
+            throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'A reading-dependent guard requires non-negative expandedMU.');
         }
         return DCCConformity.guarded(this.limits.tolerance, multiplyDecimal(this.expandedMultiplier, mu.valueExpandedMU));
     }
@@ -107,12 +108,12 @@ export class DCCDecisionRule {
         const statuses: DCCConformityStatus[] = [];
         for (const q of quantities) {
             if (!q.id?.trim() || ids.has(q.id) || q.value.kind !== 'dsi' || !(q.value.quantity instanceof DSIReal)) {
-                throw new RangeError('Expected uniquely identified D-SI real quantities.');
+                throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected uniquely identified D-SI real quantities.');
             }
             ids.add(q.id);
             statuses.push(this.decide(q.value.quantity));
         }
-        if (!ids.size) throw new RangeError('Expected at least one quantity.');
+        if (!ids.size) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected at least one quantity.');
         return new DCCStatementMetaData({
             convention: this.convention, refId: [...ids],
             ...(ids.size === 1 ? { conformity: statuses[0] } : { conformityXMLList: statuses }),

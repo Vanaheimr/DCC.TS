@@ -24,6 +24,7 @@ import {
 import { DSIReal } from '../dsi/real.js';
 import { type DSICovarianceMatrix } from '../dsi/uncertainty.js';
 import { toDSIUnit, type DSIUnit, type DSIUnitInput } from '../dsi/unit.js';
+import { DCCMetrologyError } from '../errors.js';
 import {
     DCCConformity, probability, report, type DCCConformityLimits, type DCCConformityResult, type DCCGlobalRisks,
 } from './conformity.js';
@@ -51,7 +52,7 @@ export class DCCJointRegion {
 
     /** Cartesian product of inclusive one-sided or two-sided intervals. */
     static box(limits: readonly DCCConformityLimits[]): DCCJointRegion {
-        if (limits.length < 2) throw new RangeError('Expected at least two coordinates.');
+        if (limits.length < 2) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected at least two coordinates.');
         const axes = Array.from(limits, (_, i) => new DCCConformity(at(limits, i)).tolerance);
         const text = axes.map(a => `[${numberText(a.lower)},${numberText(a.upper)}]`).join(',');
         return new DCCJointRegion(axes.length, `box(${text})`, x => axes.every((a, i) =>
@@ -65,15 +66,15 @@ export class DCCJointRegion {
         const k = dec(radius);
         const n = origin.length;
         if (n < 2 || mantissaOf(k) <= 0n || shape.length !== n || shape.some(row => row.length !== n)) {
-            throw new RangeError('Expected a positive radius and matching square shape.');
+            throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Expected a positive radius and matching square shape.');
         }
         const rows = Array.from(shape, (_, i) => vector(at(shape, i)));
         const p = places(rows.flat());
         const matrix = rows.map(row => row.map(x => scaled(x, p)));
         for (const [i, row] of matrix.entries()) {
-            for (let j = 0; j < i; j++) if (row[j] !== at(matrix, j)[i]) throw new RangeError('Asymmetric shape.');
+            for (let j = 0; j < i; j++) if (row[j] !== at(matrix, j)[i]) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Asymmetric shape.');
         }
-        if (factor(matrix) < 0) throw new RangeError('Indefinite shape.');
+        if (factor(matrix) < 0) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Indefinite shape.');
         const rowText = (row: readonly DecimalNumber[]): string => '[' + row.map(numberText).join(',') + ']';
         const text = `ellipsoid(${rowText(origin)},[${rows.map(rowText).join(',')}],${numberText(k)})`;
         const r = places([k]);
@@ -89,7 +90,7 @@ export class DCCJointRegion {
 
     /** Test membership without rounding coordinates or inverting the shape matrix. */
     contains(point: DCCJointPoint): boolean {
-        if (point.length !== this.dimension) throw new RangeError('Wrong vector dimension.');
+        if (point.length !== this.dimension) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Wrong vector dimension.');
         return this.test(vector(point));
     }
 }
@@ -105,7 +106,7 @@ export interface DCCJointAssessment {
 
 function sampler(options: DCCJointSimulation): DCCMonteCarloSampler {
     if (!Number.isSafeInteger(options.trials) || options.trials <= 0 || options.trials > 2147483647) {
-        throw new RangeError('Expected a positive trial count.');
+        throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Expected a positive trial count.');
     }
     return new DCCMonteCarloSampler(options.seed);
 }
@@ -119,7 +120,7 @@ export class DCCJointConformity {
     constructor(units: readonly DSIUnitInput[], readonly tolerance: DCCJointRegion,
                 readonly acceptance: DCCJointRegion = tolerance) {
         if (units.length !== tolerance.dimension || units.length !== acceptance.dimension) {
-            throw new RangeError('Expected one unit per coordinate and matching regions.');
+            throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected one unit per coordinate and matching regions.');
         }
         this.units = Object.freeze(Array.from(units, (_, i) => toDSIUnit(at(units, i))));
         const axes = this.units.map(u => u.text).join(',');
@@ -136,14 +137,14 @@ export class DCCJointConformity {
             trials++;
             if (this.tolerance.contains(row)) conformingTrials++;
         }
-        if (!trials) throw new RangeError('Expected at least one posterior vector.');
+        if (!trials) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected at least one posterior vector.');
         const hits = BigInt(conformingTrials);
         const count = BigInt(trials);
         return {
             trials, conformingTrials, result: report(accepted, probability(hits, count)),
             meetsProbability(minimum: DecimalInput): boolean {
                 const p = dec(minimum);
-                if (cmp(p, zero) < 0 || cmp(p, one) > 0) throw new RangeError('Expected a probability.');
+                if (cmp(p, zero) < 0 || cmp(p, one) > 0) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Expected a probability.');
                 const digits = places([p]);
                 return hits * pow(digits) >= count * scaled(p, digits);
             },
@@ -160,12 +161,12 @@ export class DCCJointConformity {
     }
 
     private normal(means: DCCJointPoint, covariance: DSICovarianceMatrix): DCCMonteCarloVectorModel {
-        if (covariance.dimension !== this.units.length) throw new RangeError('Wrong covariance dimension.');
+        if (covariance.dimension !== this.units.length) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Wrong covariance dimension.');
         for (const [i, u] of this.units.entries()) {
             const unit = coordinateUnit(u);
             const squared = unit === '\\one' ? unit : unit + '\\tothe{2}';
             if (at(at(covariance.columns, i), i).unit.text !== squared) {
-                throw new RangeError('Covariance diagonal and coordinate units differ.');
+                throw new DCCMetrologyError('ERR_METROLOGY_UNIT_MISMATCH', 'Covariance diagonal and coordinate units differ.');
             }
         }
         return DCCMonteCarlo.multivariateNormal(means, covariance);
@@ -182,7 +183,7 @@ export class DCCJointConformity {
         const u = vector(uncertainties);
         const mu = vector(means);
         const r = validateCorrelations(u, correlations);
-        if (mu.length !== this.units.length || r.dimension !== mu.length) throw new RangeError('Wrong input dimension.');
+        if (mu.length !== this.units.length || r.dimension !== mu.length) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Wrong input dimension.');
         const draw = DCCMonteCarlo.multivariateNormal(mu.map(() => zero), r);
         return this.assessMonteCarlo(measured, rng =>
             draw(rng).map((z, i) => plus(at(mu, i), mul(at(u, i), z))), options);
@@ -196,7 +197,7 @@ export class DCCJointConformity {
         let consumer = 0n;
         let producer = 0n;
         for (const pair of pairs) {
-            if (pair.length !== 2) throw new RangeError('Expected property and measurement vectors.');
+            if (pair.length !== 2) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected property and measurement vectors.');
             const c = this.tolerance.contains(at(pair, 0));
             const a = this.acceptance.contains(at(pair, 1));
             total++;
@@ -205,7 +206,7 @@ export class DCCJointConformity {
             if (a && !c) consumer++;
             if (c && !a) producer++;
         }
-        if (!total) throw new RangeError('Expected paired vectors.');
+        if (!total) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected paired vectors.');
         return {
             conformanceProbability: probability(conforming, total), acceptanceProbability: probability(accepted, total),
             consumerRisk: probability(consumer, total), producerRisk: probability(producer, total),
@@ -231,13 +232,13 @@ export class DCCJointConformity {
 
     /** Issue one aggregate status referencing every identified scalar quantity in axis order. */
     createStatement(quantities: readonly DCCQuantity[]): DCCStatementMetaData {
-        if (quantities.length !== this.units.length) throw new RangeError('Expected one quantity per coordinate.');
+        if (quantities.length !== this.units.length) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected one quantity per coordinate.');
         const ids = new Set<string>();
         const values = Array.from(quantities, (_, i) => {
             const q = at(quantities, i);
             if (!q.id?.trim() || ids.has(q.id) || q.value.kind !== 'dsi' || !(q.value.quantity instanceof DSIReal) ||
                 q.value.quantity.unit.text !== at(this.units, i).text) {
-                throw new RangeError('Expected distinct IDs and matching D-SI real units.');
+                throw new DCCMetrologyError('ERR_METROLOGY_UNIT_MISMATCH', 'Expected distinct IDs and matching D-SI real units.');
             }
             ids.add(q.id);
             return q.value.quantity.value;

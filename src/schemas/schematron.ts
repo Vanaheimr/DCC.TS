@@ -18,6 +18,7 @@
 import { attributeValue as attr, childElement, childElements, descendantElements, elementText,
          equalsQName, parseXml, type XmlDocument, type XmlElement, type XmlParseLimits } from '../xml/index.js';
 import { DCCSchema } from './dccSchema.js';
+import { compare, exact, product } from '../dsi/exact.js';
 import { DCCSchemaError } from '../errors.js';
 import { EMBEDDED_SCHEMATRON } from './v3.4.0.generated.js';
 import { metrology, tokens } from './schematronMetrology.js';
@@ -114,25 +115,16 @@ function dateMinutes(value: string): bigint | undefined {
     return days * 1440n - BigInt(offset);
 }
 
-function decimal(value: string): { n: bigint, scale: number } | undefined {
-    const v = normalized(value);
-    if (!/^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/.test(v)) return undefined;
-    const dot = v.indexOf('.');
-    return { n: BigInt(v.replace('.', '')), scale: dot < 0 ? 0 : v.length - dot - 1 };
-}
-
 function checkRatio(single: Element, real: Element | undefined, absolute: Element | undefined, report: Report): void {
     const unit = text(child(single, S, 'unit'));
     if (!['\\one', '\\percent', '\\ppm'].includes(unit)) return;
-    const x = decimal(text(child(real, S, 'value')));
-    const r = decimal(text(child(single, S, 'value')));
-    const a = decimal(text(absolute));
+    const shift = unit === '\\percent' ? -2n : unit === '\\ppm' ? -6n : 0n;
+    const x = exact(normalized(text(child(real, S, 'value'))));
+    const r = exact(normalized(text(child(single, S, 'value'))), shift);
+    const a = exact(normalized(text(absolute)));
     if (!x || !r || !a) return;
-    const factor = unit === '\\percent' ? 100n : unit === '\\ppm' ? 1000000n : 1n;
-    const left = r.n * (x.n < 0n ? -x.n : x.n);
-    const right = a.n * factor;
-    const delta = x.scale + r.scale - a.scale;
-    if (x.n === 0n || (delta > 0 ? left !== right * 10n ** BigInt(delta) : left * 10n ** BigInt(-delta) !== right)) {
+    const absX = { n: x.n < 0n ? -x.n : x.n, exponent: x.exponent };
+    if (x.n === 0n || compare(product(r, absX), a) !== 0) {
         report('REL-RATIO');
     }
 }

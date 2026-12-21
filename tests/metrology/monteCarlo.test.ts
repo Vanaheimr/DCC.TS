@@ -18,7 +18,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatDecimal as fmt } from '@vanaheimr/metrological-cbor';
 import {
-    DCCMonteCarlo as mc, DCCMonteCarloSampler, DSICovarianceMatrix, DSIReal, subtractDecimal,
+    DCCMetrologyError, DCCMonteCarlo as mc, DCCMonteCarloSampler, DSICovarianceMatrix, DSIReal, subtractDecimal,
 } from '../../src/index.js';
 
 describe('JCGM 101 Monte Carlo propagation', () => {
@@ -88,9 +88,9 @@ describe('JCGM 101 Monte Carlo propagation', () => {
     });
 
     it('rejects invalid requests and preserves model failures', () => {
-        expect(() => mc.propagate(() => 1, { trials: 4, seed: 0n })).toThrow(RangeError);
-        expect(() => mc.adaptive(() => 1, { maxBatches: 1, seed: 0n })).toThrow(RangeError);
-        expect(() => new DCCMonteCarloSampler(0n).normal(0, -1)).toThrow(RangeError);
+        expect(() => mc.propagate(() => 1, { trials: 4, seed: 0n })).toThrow(DCCMetrologyError);
+        expect(() => mc.adaptive(() => 1, { maxBatches: 1, seed: 0n })).toThrow(DCCMetrologyError);
+        expect(() => new DCCMonteCarloSampler(0n).normal(0, -1)).toThrow(DCCMetrologyError);
         expect(() => mc.propagate(() => { throw Error('model'); }, { trials: 100, seed: 0n })).toThrow('model');
     });
 });

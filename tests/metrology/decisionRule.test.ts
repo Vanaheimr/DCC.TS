@@ -16,7 +16,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { DCCDecisionRule, DCCConformity, DCCQuantity, DCCStatementMetaData, DSIExpandedMU, DSIReal } from '../../src/index.js';
+import { DCCDecisionRule, DCCConformity, DCCMetrologyError, DCCQuantity, DCCStatementMetaData, DSIExpandedMU, DSIReal } from '../../src/index.js';
 
 const unit = '\\volt';
 const limits = DCCConformity.guarded({ lower: -1, upper: 1 }, '.2');
@@ -49,12 +49,12 @@ describe('ILAC-G8 and JCGM 106 decision statements', () => {
         expect(rule.matches(new DCCStatementMetaData({ refId: statement.refId, conformityXMLList: statement.conformityXMLList, convention: 'other' }), [a, b])).toBe(false);
         expect(rule.createStatement([a]).conformity).toBe('pass');
         expect(rule.limitsFor(reading('.85')).assessNormalReading(reading('.85'), unit).accepted).toBe(true);
-        expect(() => rule.createStatement([])).toThrow(RangeError);
-        expect(() => rule.createStatement([a, a])).toThrow(RangeError);
-        expect(() => rule.createStatement([new DCCQuantity({ value: reading('0') })])).toThrow(RangeError);
-        expect(() => rule.decide(new DSIReal({ value: 1, unit }))).toThrow(RangeError);
-        expect(() => rule.decide(new DSIReal({ value: 1, unit: '\\ampere' }))).toThrow(RangeError);
-        expect(() => new DCCDecisionRule(limits, unit, 'binary', '1')).toThrow(RangeError);
-        expect(() => new DCCDecisionRule(new DCCConformity({ upper: 1 }), unit, 'nonBinary', -1)).toThrow(RangeError);
+        expect(() => rule.createStatement([])).toThrow(DCCMetrologyError);
+        expect(() => rule.createStatement([a, a])).toThrow(DCCMetrologyError);
+        expect(() => rule.createStatement([new DCCQuantity({ value: reading('0') })])).toThrow(DCCMetrologyError);
+        expect(() => rule.decide(new DSIReal({ value: 1, unit }))).toThrow(DCCMetrologyError);
+        expect(() => rule.decide(new DSIReal({ value: 1, unit: '\\ampere' }))).toThrow(DCCMetrologyError);
+        expect(() => new DCCDecisionRule(limits, unit, 'binary', '1')).toThrow(DCCMetrologyError);
+        expect(() => new DCCDecisionRule(new DCCConformity({ upper: 1 }), unit, 'nonBinary', -1)).toThrow(DCCMetrologyError);
     });
 });

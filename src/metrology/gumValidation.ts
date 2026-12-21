@@ -20,6 +20,7 @@ import {
     absDecimal, DECIMAL_ONE as one, DECIMAL_ZERO as zero, subtractDecimal as sub, toDecimalNumber, type DecimalInput,
 } from '../dsi/number.js';
 import type { DSIReal } from '../dsi/real.js';
+import { DCCMetrologyError } from '../errors.js';
 import type { DCCGumResult } from './gum.js';
 import {
     adaptiveScalar, type DCCMonteCarloAdaptiveOptions, type DCCMonteCarloAdaptiveResult, type DCCMonteCarloModel,
@@ -68,7 +69,7 @@ function compare(estimate: DecimalNumber, expanded: DecimalNumber, lower: Decima
 }
 
 function explicitProbability(input: DecimalInput | null | undefined): DecimalNumber {
-    if (input === null || input === undefined) throw new RangeError('Expected an explicit coverage probability.');
+    if (input === null || input === undefined) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected an explicit coverage probability.');
     return toDecimalNumber(input);
 }
 
@@ -77,7 +78,7 @@ export function validateWithMonteCarlo(options: DCCGumValidationOptions): DCCGum
     const { gumResult, model } = options;
     const estimate = toDecimalNumber(options.estimate);
     const probability = explicitProbability(options.probability);
-    if (isNegative(gumResult.expandedUncertainty)) throw new RangeError('Negative expanded uncertainty.');
+    if (isNegative(gumResult.expandedUncertainty)) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Negative expanded uncertainty.');
     const mc = adaptiveScalar(model, { ...options, probability }, true);
     const comparison = compare(estimate, gumResult.expandedUncertainty, mc.lower, mc.upper,
                                mc.standardUncertainty, options.significantDigits ?? 2);
@@ -90,14 +91,14 @@ export function compareIntervals(gum: DSIReal, monteCarlo: DSIReal, significantD
     const g = gum.uncertainty;
     const mc = monteCarlo.uncertainty;
     if (g?.kind !== 'expandedMU' || mc?.kind !== 'coverageIntervalMU') {
-        throw new RangeError('Expected expandedMU and coverageIntervalMU.');
+        throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected expandedMU and coverageIntervalMU.');
     }
     const p = g.coverageProbability;
     const q = mc.coverageProbability;
     if (gum.unit.text !== monteCarlo.unit.text || !p || p === 'NaN' || !q || q === 'NaN' || compareDecimal(p, zero) <= 0 || compareDecimal(p, one) >= 0 ||
         compareDecimal(p, q) !== 0 || compareDecimal(mc.intervalMin, mc.intervalMax) > 0 ||
         ![1, 2].includes(significantDigits)) {
-        throw new RangeError('Expected ordered D-SI intervals with the same unit, coverage probability and valid precision.');
+        throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected ordered D-SI intervals with the same unit, coverage probability and valid precision.');
     }
     return compare(gum.value, g.valueExpandedMU, mc.intervalMin, mc.intervalMax, mc.valueStandardMU, significantDigits);
 }

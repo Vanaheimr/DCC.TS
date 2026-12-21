@@ -17,11 +17,12 @@
 
 import { decimal, integer, mantissaOf, negate, scaleOf, type DecimalNumber } from '@vanaheimr/metrological-cbor';
 import { DECIMAL_ZERO as zero, subtractDecimal } from '../dsi/number.js';
+import { DCCMetrologyError } from '../errors.js';
 import { bigintSqrtFloor } from './quantities.js';
 
 export function at<T>(row: readonly T[], i: number): T {
     const x = row[i];
-    if (x === undefined) throw new RangeError('Missing sample or matrix entry.');
+    if (x === undefined) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Missing sample or matrix entry.');
     return x;
 }
 

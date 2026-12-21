@@ -17,7 +17,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { formatDecimal as fmt } from '@vanaheimr/metrological-cbor';
-import { DCCConformity, DCCMonteCarlo, DSIExpandedMU, DSIReal, DSIStandardMU, toDecimalNumber as dec } from '../../src/index.js';
+import { DCCConformity, DCCMetrologyError, DCCMonteCarlo, DSIExpandedMU, DSIReal, DSIStandardMU, toDecimalNumber as dec } from '../../src/index.js';
 
 describe('JCGM 106 conformity assessment', () => {
     it('reproduces the diode and oil examples', () => {
@@ -57,9 +57,9 @@ describe('JCGM 106 conformity assessment', () => {
             isCompliant: true, measuredError: dec(0), maximumPermissibleError: dec(1),
             expandedUncertainty: dec(1), guardBandedLimit: dec(0),
         }, 2)).toEqual(expected);
-        expect(() => rule.assessNormalReading(s, '\\milli\\volt')).toThrow(RangeError);
+        expect(() => rule.assessNormalReading(s, '\\milli\\volt')).toThrow(DCCMetrologyError);
         const unknown = new DSIReal({ ...reading, uncertainty: new DSIStandardMU(1) });
-        expect(() => rule.assessNormalReading(unknown, '\\volt')).toThrow(RangeError);
+        expect(() => rule.assessNormalReading(unknown, '\\volt')).toThrow(DCCMetrologyError);
     });
 
     it('accepts a coverage factor with a positive decimal exponent', () => {
@@ -99,15 +99,15 @@ describe('JCGM 106 conformity assessment', () => {
         expect(rule.assessIntervalReading(reading, '\\volt').minimumProbability).toEqual(dec('.5'));
         expect(rule.assessInterval(2, 1, 3, '.95').maximumProbability).toEqual(dec(1));
         expect(rule.assessInterval(2, '1.1', 3, '.95').maximumProbability).toEqual(dec('.05'));
-        expect(() => new DCCConformity({ upper: 1 }).measurementCapabilityIndex('.1')).toThrow(RangeError);
+        expect(() => new DCCConformity({ upper: 1 }).measurementCapabilityIndex('.1')).toThrow(DCCMetrologyError);
     });
 
     it('rejects invalid limits, uncertainties and missing samples', () => {
-        expect(() => new DCCConformity({})).toThrow(RangeError);
-        expect(() => DCCConformity.guarded({ lower: -1, upper: 1 }, 2)).toThrow(RangeError);
+        expect(() => new DCCConformity({})).toThrow(DCCMetrologyError);
+        expect(() => DCCConformity.guarded({ lower: -1, upper: 1 }, 2)).toThrow(DCCMetrologyError);
         const rule = new DCCConformity({ upper: 1 });
-        expect(() => rule.assessSamples(0, [])).toThrow(RangeError);
-        expect(() => rule.globalNormal(0, -1, 1)).toThrow(RangeError);
-        expect(() => rule.assessNormal(0, -1)).toThrow(RangeError);
+        expect(() => rule.assessSamples(0, [])).toThrow(DCCMetrologyError);
+        expect(() => rule.globalNormal(0, -1, 1)).toThrow(DCCMetrologyError);
+        expect(() => rule.assessNormal(0, -1)).toThrow(DCCMetrologyError);
     });
 });

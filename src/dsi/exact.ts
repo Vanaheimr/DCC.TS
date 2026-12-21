@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 
+import { DSIError } from '../errors.js';
+
 // An unbounded decimal exponent is kept separate even for products. A large
 // difference of orders never requires allocating the intervening zeroes.
 export interface Exact { n: bigint; exponent: bigint }
@@ -114,7 +116,7 @@ export function positiveSemidefinite(columns: readonly (readonly Cell[])[]): boo
 function eliminate(matrix: bigint[], n: number): boolean {
     function at(i: number, j: number): bigint {
         const entry = matrix[i * n + j];
-        if (entry === undefined) throw new RangeError('Incomplete covariance matrix.');
+        if (entry === undefined) throw new DSIError('ERR_DSI_UNCERTAINTY_INVALID', 'Incomplete covariance matrix.');
         return entry;
     }
     let previous = 1n;

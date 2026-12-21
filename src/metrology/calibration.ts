@@ -25,7 +25,7 @@ import {
     DECIMAL_ZERO as zero, multiplyDecimal as multiply, scaleDecimalByPowerOfTen as scale,
     subtractDecimal as subtract, toDecimalNumber, type DecimalInput,
 } from '../dsi/number.js';
-import { DSIError } from '../errors.js';
+import { DCCMetrologyError, DSIError } from '../errors.js';
 import { tryToMetrologicalValues } from './bridge.js';
 import { DCCGum, type DCCGumCorrelations } from './gum.js';
 import { bigintSqrtFloor } from './quantities.js';
@@ -61,7 +61,7 @@ function quadrature(a: DecimalNumber, b: DecimalNumber): DecimalNumber {
 
 function positive(value: DecimalInput, label: string): DecimalNumber {
     const number = toDecimalNumber(value);
-    if (compareDecimal(number, zero) <= 0) throw new RangeError(`${label} must be positive.`);
+    if (compareDecimal(number, zero) <= 0) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', `${label} must be positive.`);
     return number;
 }
 
@@ -84,7 +84,7 @@ export class DCCCalibrationPoint {
         this.indicatedValue = toDecimalNumber(indicatedValue);
         this.expandedUncertainty = toDecimalNumber(expandedUncertainty);
         this.coverageFactor = positive(coverageFactor, 'Coverage factor');
-        if (isNegative(this.expandedUncertainty)) throw new RangeError('Negative calibration uncertainty.');
+        if (isNegative(this.expandedUncertainty)) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Negative calibration uncertainty.');
         Object.freeze(this);
     }
 
@@ -126,7 +126,7 @@ function assess(reference: DecimalNumber, error: DecimalNumber, expanded: Decima
                 options: DCCMpeOptions): DCCMpeConformityResult {
     const percent = positive(options.relativeMpePercent, 'Relative MPE');
     const floor = toDecimalNumber(options.minimumAbsoluteMpe ?? zero);
-    if (isNegative(floor)) throw new RangeError('Negative absolute MPE.');
+    if (isNegative(floor)) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Negative absolute MPE.');
     const relative = scale(multiply(absoluteValue(reference), percent), -2);
     const limit = compareDecimal(relative, floor) > 0 ? relative : floor;
     const guarded = options.includeExpandedUncertainty ? subtract(limit, expanded) : limit;
@@ -190,7 +190,7 @@ export class DCCCalibrationCurve {
 
     private at(index: number): DCCCalibrationPoint {
         const value = this.points[index];
-        if (!value) throw new RangeError('Invalid calibration point index.');
+        if (!value) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Invalid calibration point index.');
         return value;
     }
 
@@ -257,7 +257,7 @@ export class DCCCalibrationCurve {
         const x = scale(live.value, live.prefix - this.prefix);
         const outside = compareDecimal(x, this.minimumIndicatedValue) < 0 ||
                         compareDecimal(x, this.maximumIndicatedValue) > 0;
-        if (outside && !allowExtrapolation) throw new RangeError('Reading outside certified calibration range.');
+        if (outside && !allowExtrapolation) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Reading outside certified calibration range.');
         let index = this.segment(x);
         if (gum && index + 2 < this.points.length && compareDecimal(x, this.at(index + 1).indicatedValue) === 0) index++;
         const a = this.at(index);

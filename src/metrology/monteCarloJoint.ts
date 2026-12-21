@@ -21,6 +21,7 @@ import { DECIMAL_ONE, toDecimalNumber, type DecimalInput } from '../dsi/number.j
 import { DSIReal } from '../dsi/real.js';
 import { DSICovarianceMatrix, DSIRegionMU, type DSIRegionKind } from '../dsi/uncertainty.js';
 import { toDSIUnit, type DSIUnitInput } from '../dsi/unit.js';
+import { DCCMetrologyError } from '../errors.js';
 import type { DCCMonteCarloSampler } from './monteCarlo.js';
 import { at, divide, Moments, pow, root, scaled, tolerance, value } from './monteCarloMath.js';
 
@@ -82,14 +83,14 @@ function settings(options: DCCMonteCarloJointCoverage): Settings {
     const a = mantissaOf(probability);
     const b = pow(scaleOf(probability));
     if (a <= 0n || a >= b || !['ellipsoidal', 'rectangular'].includes(region)) {
-        throw new RangeError('Invalid joint coverage probability or region.');
+        throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Invalid joint coverage probability or region.');
     }
     return { probability, region, a, b };
 }
 
 function snapshot(row: readonly DecimalInput[], dimension: number | undefined): DecimalNumber[] {
     if (row.length < 2 || (dimension !== undefined && dimension !== row.length)) {
-        throw new RangeError('Expected at least two outputs and a fixed vector dimension.');
+        throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected at least two outputs and a fixed vector dimension.');
     }
     return Array.from(row, (_, i) => toDecimalNumber(at(row, i)));
 }
@@ -156,7 +157,7 @@ export function score(x: bigint[], matrix: bigint[][], diagonal: bigint[], regio
 const precision = pow(28);
 
 function evaluate(rows: DecimalNumber[][], options: Settings): DCCMonteCarloJointResult {
-    if (rows.length < 2) throw new RangeError('Expected at least two vector trials.');
+    if (rows.length < 2) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Expected at least two vector trials.');
     const m = BigInt(rows.length);
     const { probability, region, a, b } = options;
     const first = at(rows, 0);
@@ -186,7 +187,7 @@ function evaluate(rows: DecimalNumber[][], options: Settings): DCCMonteCarloJoin
         return value((x < 0n ? -1n : 1n) * root(x * x * precision ** 2n, d), 28);
     }));
     const rank = factor(matrix);
-    if (rank < 0) throw new RangeError('Invalid sample covariance.');
+    if (rank < 0) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Invalid sample covariance.');
     const scores = rows.map(row => score(row.map((v, i) => m * scaled(v, places) - at(sums, i)), matrix, diag, region));
     scores.sort(compare);
     let coveredTrials = Number((m * a + b - 1n) / b);
@@ -213,7 +214,7 @@ function append(rows: DecimalNumber[][], draw: Draw, count: number): void {
 export function propagateMany(draw: Draw, options: DCCMonteCarloJointOptions): DCCMonteCarloJointResult {
     const config = settings(options);
     if (!Number.isSafeInteger(options.trials) || options.trials < 2 || options.trials > 2147483647) {
-        throw new RangeError('Invalid trial count.');
+        throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Invalid trial count.');
     }
     const rows: DecimalNumber[][] = [];
     append(rows, draw, options.trials);
@@ -243,7 +244,7 @@ export function adaptiveMany(draw: Draw, options: DCCMonteCarloJointAdaptiveOpti
     const digits = options.significantDigits ?? 2;
     if (!Number.isSafeInteger(options.maxBatches) || options.maxBatches < 11 ||
         BigInt(options.maxBatches) * size > 2147483647n || ![1, 2].includes(digits)) {
-        throw new RangeError('Invalid joint adaptive budget or precision.');
+        throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Invalid joint adaptive budget or precision.');
     }
     const rows: DecimalNumber[][] = [];
     const stats: Moments[] = [];
@@ -269,13 +270,13 @@ export function adaptiveMany(draw: Draw, options: DCCMonteCarloJointAdaptiveOpti
 export function coordinateUnit(unit: DSIUnitInput): string {
     const u = toDSIUnit(unit);
     if (u.text !== '\\one' && (u.terms.length !== 1 || u.terms[0]?.numerator !== 1 ||
-        u.terms[0].denominator !== 1 || u.text.includes('{'))) throw new RangeError('Expected simple coordinate units.');
+        u.terms[0].denominator !== 1 || u.text.includes('{'))) throw new DCCMetrologyError('ERR_METROLOGY_UNIT_MISMATCH', 'Expected simple coordinate units.');
     return u.text;
 }
 
 function report(result: DCCMonteCarloJointResult, units: readonly DSIUnitInput[]): DSIRegionMU {
     if (units.length !== result.estimates.length || compareDecimal(result.coverageFactor, DECIMAL_ONE) < 0) {
-        throw new RangeError('Expected one unit per output and a D-SI coverage factor of at least one.');
+        throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Expected one unit per output and a D-SI coverage factor of at least one.');
     }
     const axes = units.map(coordinateUnit);
     const covarianceMatrix = new DSICovarianceMatrix(result.covariance.map((row, i) => row.map((x, j) => {
@@ -284,7 +285,7 @@ function report(result: DCCMonteCarloJointResult, units: readonly DSIUnitInput[]
         const unit = a === '\\one' ? b : b === '\\one' ? a : a === b ? a + '\\tothe{2}' : a + b;
         return { value: x, unit };
     })));
-    if (covarianceMatrix.isPositiveSemidefinite() !== true) throw new RangeError('Unrepresentable D-SI covariance.');
+    if (covarianceMatrix.isPositiveSemidefinite() !== true) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Unrepresentable D-SI covariance.');
     return new DSIRegionMU({
         regionKind: result.region, covarianceMatrix, coverageFactor: result.coverageFactor,
         coverageProbability: result.probability,
@@ -323,7 +324,7 @@ export interface DCCMonteCarloGrid {
 export function smallestRegion(samples: readonly (readonly DecimalInput[])[], bins: number,
                                probability: DecimalInput = '0.95'): DCCMonteCarloGrid {
     if (!Number.isSafeInteger(bins) || bins < 2 || bins > 2147483647 || samples.length < 2) {
-        throw new RangeError('Expected at least two bins and two vector trials.');
+        throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Expected at least two bins and two vector trials.');
     }
     const config = settings({ probability });
     const dimension = at(samples, 0).length;
