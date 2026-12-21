@@ -11,6 +11,9 @@ Until 1.0.0 the public API may change in minor releases.
 
 ### Added
 
+- Joint Monte Carlo propagation under GUM Supplement 2 in Node and browsers,
+  including adaptive stopping, empirical coverage regions, grid estimates
+  and D-SI region export through `DCCMonteCarlo`.
 - `DCCMonteCarlo` and `DCCMonteCarloSampler` for fixed and adaptive scalar
   GUM Supplement 1 propagation, correlated Gaussian sampling, empirical
   coverage intervals and D-SI export in Node and browsers.

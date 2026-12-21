@@ -229,6 +229,50 @@ assume the relevant moments exist. Model exceptions propagate to the caller.
 The implementation retains all draws of the output and sorts them for the
 interval calculation.
 
+### Monte Carlo propagation of multiple outputs
+
+[GUM Supplement 2, JCGM 102:2011, sections 7.6–7.8](https://www.bipm.org/documents/20126/2071204/JCGM_102_2011_E.pdf#page=36)
+describes the joint evaluation of a vector of measurands. Return at least
+two coordinates in the same order on every trial. Here the two outputs
+are dependent even though the theoretical correlation is zero.
+
+```ts
+import { DCCMonteCarlo as mc, multiplyDecimal, serializeXml } from '@vanaheimr/dcc';
+
+const result = mc.propagateMany(r => {
+    const x = r.rectangular(-1, 1);
+    return [x, multiplyDecimal(x, x)];
+}, { trials: 100_000, seed: 42n });
+const xml = serializeXml(mc.toDSIRealList(result, ['\\one', '\\one']).toXml());
+```
+
+Use `summarizeMany` for existing paired observations. Results include
+means, standard uncertainties, sample covariance (divisor M − 1), correlation
+and rank. A constant coordinate has undefined correlations. With singular
+covariance the ellipsoid is evaluated on the affine span of the sample.
+
+The default 95 % ellipsoid uses empirical Mahalanobis distances. Set
+`region: 'rectangular'` for the maximum absolute standardized
+coordinate instead. The common coverage factor is the distance at one-based
+rank ceil(pM), with 0 < p < 1. The closed region includes all boundary ties.
+`coveredTrials` counts the included points before the factor is rounded.
+
+`adaptiveMany` checks every mean and standard uncertainty, the largest
+correlation eigenvalue and the coverage factor after at least eleven batches.
+Each batch contains max(10,000, ceil(100 / (1 − p))) trials. Check
+`converged` before using the pooled estimates. Rank deficiency or an exhausted
+budget without stabilization gives a false flag. All rows stay in memory.
+Use a Web Worker for large simulations to keep the UI responsive.
+
+`toDSIRealList` and `toDSIRealListXmlList` export the estimates and
+joint region. Use one simple unit per coordinate, including prefixes or
+`\one`. Export requires a factor of at least one and a positive semidefinite
+covariance after rounding. `smallestRegion` separately approximates a
+smallest region on a uniform grid spanning the sample extrema. It returns
+occupied cells in descending frequency, resolving ties by first occurrence.
+The approximation depends on the number of bins per axis and has no
+D-SI region export.
+
 ### 2. Build an Eichrecht DC Fast-Charger Calibration Certificate with `MetrologicalCBOR`
 
 ```ts

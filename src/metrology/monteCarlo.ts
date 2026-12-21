@@ -16,7 +16,7 @@
  */
 
 import {
-    decimal, integer, mantissaOf, negate, scaleOf, compareDecimal, type DecimalNumber,
+    decimal, mantissaOf, negate, scaleOf, compareDecimal, type DecimalNumber,
 } from '@vanaheimr/metrological-cbor';
 import {
     DECIMAL_ZERO as zero, multiplyDecimal as mul, subtractDecimal as sub, toDecimalNumber as dec, type DecimalInput,
@@ -24,7 +24,16 @@ import {
 import { DSIReal } from '../dsi/real.js';
 import { DSICoverageIntervalMU, type DSICovarianceMatrix } from '../dsi/uncertainty.js';
 import type { DSIUnitInput } from '../dsi/unit.js';
-import { bigintSqrtFloor } from './quantities.js';
+import { at, divide, Moments, pow, root, scaled, tolerance, value } from './monteCarloMath.js';
+import {
+    adaptiveMany, propagateMany, summarizeMany, smallestRegion, toDSIRealList, toDSIRealListXmlList,
+    type DCCMonteCarloJointOptions, type DCCMonteCarloJointAdaptiveOptions, type DCCMonteCarloVectorModel,
+    type DCCMonteCarloJointResult, type DCCMonteCarloJointAdaptiveResult,
+} from './monteCarloJoint.js';
+export type {
+    DCCMonteCarloGrid, DCCMonteCarloJointOptions, DCCMonteCarloJointCoverage, DCCMonteCarloJointAdaptiveOptions,
+    DCCMonteCarloVectorModel, DCCMonteCarloJointResult, DCCMonteCarloJointAdaptiveResult,
+} from './monteCarloJoint.js';
 
 /** Parameters for the empirical coverage interval in JCGM 101 section 7.7. */
 export interface DCCMonteCarloCoverage {
@@ -66,37 +75,7 @@ export interface DCCMonteCarloAdaptiveResult extends DCCMonteCarloResult {
 /** A single draw of the measurement model, in consistent coordinate units. */
 export type DCCMonteCarloModel = (random: DCCMonteCarloSampler) => DecimalInput;
 
-function at<T>(row: readonly T[], i: number): T {
-    const x = row[i];
-    if (x === undefined) throw new RangeError('Missing sample or matrix entry.');
-    return x;
-}
-
-function pow(n: number): bigint { return 10n ** BigInt(n); }
-function scaled(x: DecimalNumber, places: number): bigint { return mantissaOf(x) * pow(places - scaleOf(x)); }
 function plus(x: DecimalNumber, y: DecimalNumber): DecimalNumber { return sub(x, negate(y)); }
-
-function value(n: bigint, places: number): DecimalNumber {
-    if (n === 0n) return zero;
-    while (places > 0 && n % 10n === 0n) {
-        n /= 10n;
-        places--;
-    }
-    return places > 0 ? decimal(n, -places) : integer(n * pow(-places));
-}
-
-function divide(n: bigint, d: bigint): bigint {
-    if (n < 0n) return -divide(-n, d);
-    const q = n / d;
-    const r = 2n * (n % d);
-    return r > d || (r === d && q % 2n !== 0n) ? q + 1n : q;
-}
-
-function root(n: bigint, d: bigint): bigint {
-    const q = bigintSqrtFloor(n / d);
-    const r = 4n * n - (2n * q + 1n) ** 2n * d;
-    return r > 0n || (r === 0n && q % 2n !== 0n) ? q + 1n : q;
-}
 
 const word = 1n << 64n;
 const mask = word - 1n;
@@ -205,40 +184,6 @@ function gap(n: number, { a, b }: Coverage): number {
     return Number(q);
 }
 
-// Exact integer moments on a common decimal grid, even for large offsets.
-class Moments {
-    count = 0n;
-    places = 0;
-    sum = 0n;
-    squares = 0n;
-
-    add(x: DecimalNumber): void {
-        const scale = scaleOf(x);
-        if (scale > this.places) {
-            const factor = pow(scale - this.places);
-            this.sum *= factor;
-            this.squares *= factor * factor;
-            this.places = scale;
-        }
-        const v = scaled(x, this.places);
-        this.count++;
-        this.sum += v;
-        this.squares += v * v;
-    }
-
-    standard(): DecimalNumber {
-        const m = this.count;
-        return value(root((m * this.squares - this.sum ** 2n) * pow(56), m * (m - 1n)), this.places + 28);
-    }
-
-    stable(tolerance: DecimalNumber): boolean {
-        const m = this.count;
-        const t = mantissaOf(tolerance);
-        return 4n * (m * this.squares - this.sum ** 2n) * pow(2 * scaleOf(tolerance)) <=
-            t * t * m * m * (m - 1n) * pow(2 * this.places);
-    }
-}
-
 function summarize(values: DecimalNumber[], settings: Coverage): DCCMonteCarloResult {
     const n = values.length;
     const q = gap(n, settings);
@@ -265,16 +210,22 @@ function summarize(values: DecimalNumber[], settings: Coverage): DCCMonteCarloRe
     };
 }
 
-function tolerance(u: DecimalNumber, digits: number): DecimalNumber {
-    const m = mantissaOf(u);
-    if (m === 0n) return zero;
-    let shift = m.toString().length - digits;
-    if (shift > 0 && divide(m, pow(shift)) >= pow(digits)) shift++;
-    return value(5n, scaleOf(u) - shift + 1);
-}
-
-/** Scalar Monte Carlo propagation according to JCGM 101:2008 (GUM Supplement 1). */
+/** Scalar and vector Monte Carlo propagation under GUM Supplements 1 and 2. */
 export const DCCMonteCarlo = Object.freeze({
+
+    summarizeMany, smallestRegion, toDSIRealList, toDSIRealListXmlList,
+
+    /** Draw every output together on one shared stream, once per trial. */
+    propagateMany(model: DCCMonteCarloVectorModel, options: DCCMonteCarloJointOptions): DCCMonteCarloJointResult {
+        const random = new DCCMonteCarloSampler(options.seed);
+        return propagateMany(() => model(random), options);
+    },
+
+    /** Monitor all estimates, standard uncertainties, largest correlation eigenvalue and coverage factor. */
+    adaptiveMany(model: DCCMonteCarloVectorModel, options: DCCMonteCarloJointAdaptiveOptions): DCCMonteCarloJointAdaptiveResult {
+        const random = new DCCMonteCarloSampler(options.seed);
+        return adaptiveMany(() => model(random), options);
+    },
 
     /** Report the empirical interval as a D-SI quantity without assuming a distribution or factor. */
     toDSIReal(result: DCCMonteCarloResult, unit: DSIUnitInput): DSIReal {
