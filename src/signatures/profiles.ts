@@ -116,6 +116,20 @@ export const DCCSignaturePolicy = Object.freeze({
 } as const);
 export type DCCSignaturePolicy = typeof DCCSignaturePolicy[keyof typeof DCCSignaturePolicy];
 
+export type Bytes = Uint8Array<ArrayBuffer>;
+
+export const DCCCryptoProvider = Object.freeze({
+    Auto: 'auto',
+    WebCrypto: 'webcrypto',
+    Noble: 'noble',
+} as const);
+export type DCCCryptoProvider = typeof DCCCryptoProvider[keyof typeof DCCCryptoProvider];
+
+export interface CryptoKeyPair {
+    publicKey: CryptoKey;
+    privateKey: CryptoKey;
+}
+
 export interface DCCVerificationKey {
     readonly algorithm: DCCSignatureAlgorithm;
     exportSubjectPublicKeyInfo(): Uint8Array;

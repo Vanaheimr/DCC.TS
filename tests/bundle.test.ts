@@ -290,21 +290,46 @@ describe.runIf(built)('npm pack --dry-run publishable tarball contents', () => {
         }
     });
 
-    it('ships every relative import used by the public declarations', () => {
-        const packaged = new Set(paths);
-        for (const file of paths.filter(path => path.endsWith('.d.ts'))) {
+    it('ships exact declaration closure from public entry points without leaking internal .d.ts files', () => {
+        const packagedDts = new Set(paths.filter(path => path.endsWith('.d.ts')));
+        const reachable   = new Set<string>();
+        const queue       = ['dist/index.d.ts', 'dist/crypto.d.ts'];
+
+        for (const file of queue) {
+            if (reachable.has(file)) continue;
+            expect(packagedDts.has(file), `missing public declaration ${file}`).toBe(true);
+            reachable.add(file);
             const source = readFileSync(resolve(root, file), 'utf8');
             for (const { fileName } of preProcessFile(source).importedFiles) {
                 if (!fileName.startsWith('.')) continue;
                 const target = posix.join(posix.dirname(file), fileName.replace(/\.js$/, '.d.ts'));
-                expect(packaged.has(target), file + ' imports ' + target).toBe(true);
+                expect(packagedDts.has(target), `${file} imports ${target}`).toBe(true);
+                if (!reachable.has(target)) {
+                    queue.push(target);
+                }
             }
+        }
+
+        expect(packagedDts).toStrictEqual(reachable);
+    });
+
+    it('keeps source-map line/column mappings while omitting duplicated inline sourcesContent', () => {
+        for (const mapRel of ['dist/index.js.map', 'dist/index.cjs.map']) {
+            expect(paths).toContain(mapRel);
+            const parsed = JSON.parse(readFileSync(resolve(root, mapRel), 'utf8')) as {
+                sources?: unknown[];
+                mappings?: string;
+                sourcesContent?: unknown;
+            };
+            expect(Array.isArray(parsed.sources) && parsed.sources.length > 0).toBe(true);
+            expect(typeof parsed.mappings === 'string' && parsed.mappings.length > 0).toBe(true);
+            expect(parsed.sourcesContent).toBeUndefined();
         }
     });
 
     it('stays within a compact package size budget', () => {
-        expect(report.unpackedSize).toBeLessThan(6_500_000);
-        expect(paths.length).toBeLessThan(100);
+        expect(report.unpackedSize).toBeLessThan(5_500_000);
+        expect(paths.length).toBeLessThan(85);
     });
 
 });

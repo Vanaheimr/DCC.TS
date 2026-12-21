@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { compareDecimal, isNegative, mantissaOf, negate, scaleOf, type DecimalNumber } from '@vanaheimr/metrological-cbor';
+import { compareDecimal, isNegative, mantissaOf, negate, type DecimalNumber } from '@vanaheimr/metrological-cbor';
 import {
     DECIMAL_ONE as one, DECIMAL_ZERO as zero, subtractDecimal as sub, toDecimalNumber as dec, type DecimalInput,
 } from '../dsi/number.js';
@@ -23,7 +23,7 @@ import type { DSIReal } from '../dsi/real.js';
 import { toDSIUnit, type DSIUnitInput } from '../dsi/unit.js';
 import type { DCCMpeConformityResult } from './calibration.js';
 import { normal, risks, scale, type Bounds } from './conformityNormal.js';
-import { at, divide, pow, scaled, value } from './monteCarloMath.js';
+import { at, divide, places, plus, pow, scaled, value } from './monteCarloMath.js';
 
 /** Inclusive limits in a common unit. Omit one side for a one-sided requirement. */
 export interface DCCConformityLimits {
@@ -76,12 +76,6 @@ function contains(x: DecimalNumber, t: DCCConformityBounds): boolean {
     return (!t.lower || compareDecimal(x, t.lower) >= 0) && (!t.upper || compareDecimal(x, t.upper) <= 0);
 }
 
-function places(...xs: (DecimalNumber | undefined)[]): number {
-    let n = 0;
-    for (const x of xs) if (x && scaleOf(x) > n) n = scaleOf(x);
-    return n;
-}
-
 function bounds(t: DCCConformityBounds, n: number, factor = 1n): Bounds {
     const result: Bounds = {};
     if (t.lower) result.lower = scaled(t.lower, n) * factor;
@@ -104,8 +98,8 @@ export function report(accepted: boolean, p: DecimalNumber): DCCConformityResult
 // Multiply coordinates by k to avoid rounding u = U/k before standardization.
 function gaussian(t: DCCConformityBounds, mean: DecimalNumber, uncertainty: DecimalNumber, k = one): DecimalNumber {
     if (isNegative(uncertainty) || compareDecimal(k, one) < 0) throw new RangeError('Expected U >= 0 and k >= 1.');
-    const n = places(mean, uncertainty, t.lower, t.upper);
-    const kPlaces = places(k);
+    const n = places([mean, uncertainty, t.lower, t.upper]);
+    const kPlaces = places([k]);
     const factor = scaled(k, kPlaces);
     return probability(normal(bounds(t, n, factor), scaled(mean, n) * factor,
                               scaled(uncertainty, n) * pow(kPlaces)), scale);
@@ -130,7 +124,7 @@ export class DCCConformity {
         const { lower, upper } = limits(tolerance);
         const w = dec(width);
         return new DCCConformity(tolerance, {
-            ...(lower ? { lower: sub(lower, negate(w)) } : {}),
+            ...(lower ? { lower: plus(lower, w) } : {}),
             ...(upper ? { upper: sub(upper, w) } : {}),
         });
     }
@@ -142,7 +136,7 @@ export class DCCConformity {
         if (!lower || !upper || mantissaOf(u) <= 0n) {
             throw new RangeError('Expected two tolerance limits and positive standard uncertainty.');
         }
-        const n = places(lower, upper, u);
+        const n = places([lower, upper, u]);
         const width = scaled(upper, n) - scaled(lower, n);
         const index = divide(width * pow(28), 4n * scaled(u, n));
         if (index === 0n && width !== 0n) throw new RangeError('Capability index below reporting precision.');
@@ -217,7 +211,7 @@ export class DCCConformity {
         const { lower, upper } = this.tolerance;
         const lo = lower && compareDecimal(lower, a) > 0 ? lower : a;
         const hi = upper && compareDecimal(upper, b) < 0 ? upper : b;
-        const n = places(a, b, lo, hi);
+        const n = places([a, b, lo, hi]);
         const overlap = compareDecimal(hi, lo) > 0 ? scaled(hi, n) - scaled(lo, n) : 0n;
         return report(contains(dec(measuredValue), this.acceptance), probability(overlap, scaled(b, n) - scaled(a, n)));
     }
@@ -243,7 +237,7 @@ export class DCCConformity {
         const m = dec(measurementStandardUncertainty);
         const b = dec(bias);
         if (isNegative(u) || isNegative(m)) throw new RangeError('Negative standard uncertainty.');
-        const n = places(mu, u, m, b, this.tolerance.lower, this.tolerance.upper, this.acceptance.lower, this.acceptance.upper);
+        const n = places([mu, u, m, b, this.tolerance.lower, this.tolerance.upper, this.acceptance.lower, this.acceptance.upper]);
         const t = bounds(this.tolerance, n);
         const pc = normal(t, scaled(mu, n), scaled(u, n));
         const [consumer, producer] = risks(t, bounds(this.acceptance, n), scaled(mu, n), scaled(u, n), scaled(m, n), scaled(b, n));

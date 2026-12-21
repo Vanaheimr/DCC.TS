@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { compareDecimal as cmp, mantissaOf, scaleOf, negate, type DecimalNumber } from '@vanaheimr/metrological-cbor';
+import { compareDecimal as cmp, mantissaOf, type DecimalNumber } from '@vanaheimr/metrological-cbor';
 import { DCCStatementMetaData, type DCCQuantity } from '../dcc/measurementResults.js';
 import {
     DECIMAL_ZERO as zero, DECIMAL_ONE as one, multiplyDecimal as mul, subtractDecimal as sub,
@@ -31,7 +31,7 @@ import { numberText } from './decisionRule.js';
 import { validateCorrelations, type DCCGumCorrelations } from './gum.js';
 import { DCCMonteCarlo, DCCMonteCarloSampler, type DCCMonteCarloOptions } from './monteCarlo.js';
 import { coordinateUnit, factor, score, type DCCMonteCarloVectorModel } from './monteCarloJoint.js';
-import { at, pow, scaled } from './monteCarloMath.js';
+import { at, places, plus, pow, scaled } from './monteCarloMath.js';
 
 /** One complete set of values in coordinate order. */
 export type DCCJointPoint = readonly DecimalInput[];
@@ -40,16 +40,6 @@ export type DCCJointSimulation = Pick<DCCMonteCarloOptions, 'trials' | 'seed'>;
 
 function vector(x: DCCJointPoint): DecimalNumber[] {
     return Array.from(x, (_, i) => dec(at(x, i)));
-}
-
-function plus(x: DecimalNumber, y: DecimalNumber): DecimalNumber {
-    return sub(x, negate(y));
-}
-
-function places(row: readonly DecimalNumber[]): number {
-    let n = 0;
-    for (const x of row) if (scaleOf(x) > n) n = scaleOf(x);
-    return n;
 }
 
 /** A closed specification or acceptance region in at least two ordered coordinates. */

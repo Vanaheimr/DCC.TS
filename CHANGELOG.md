@@ -37,6 +37,10 @@ Until 1.0.0 the public API may change in minor releases.
   for the bundled Vanaheimr 3.4.0-rc.4 profile, with rule IDs, roles, XML paths
   and messages in Node and browsers.
 
+### Changed
+
+- Split `src/mcbor/codec.ts` into focused submodules, deduplicate shared exact-decimal helpers in `src/metrology/`, automatically prune unreachable internal `.d.ts` files during build, and omit duplicated inline `sourcesContent` from published sourcemaps (reducing unpacked tarball size by ~28% and `.tgz` size by ~30%).
+
 ## [0.3.0] - 2026-12-21
 
 ### Added

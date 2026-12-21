@@ -16,15 +16,16 @@
  */
 
 import {
-    compareDecimal, decimal, exponentOf, integer, isNegative, mantissaOf, negate, scaleOf,
+    compareDecimal, decimal, exponentOf, integer, isNegative, mantissaOf, scaleOf,
     type DecimalNumber,
 } from '@vanaheimr/metrological-cbor';
 import {
     DECIMAL_ONE as one, DECIMAL_ZERO as zero, multiplyDecimal as multiply,
-    subtractDecimal, toDecimalNumber, type DecimalInput,
+    toDecimalNumber, type DecimalInput,
 } from '../dsi/number.js';
 import { DSICovarianceMatrix } from '../dsi/uncertainty.js';
 import { compareIntervals, validateWithMonteCarlo } from './gumValidation.js';
+import { at, plus } from './monteCarloMath.js';
 import { bigintSqrtFloor } from './quantities.js';
 
 /** Dimensionless correlation coefficients in input order. */
@@ -44,19 +45,13 @@ export interface DCCGumOutputs {
     readonly covariance: readonly (readonly DecimalNumber[])[];
 }
 
-function at<T>(row: readonly T[], i: number): T {
-    const value = row[i];
-    if (value === undefined) throw new RangeError('Missing matrix entry.');
-    return value;
-}
-
 function decimals(row: readonly DecimalInput[]): DecimalNumber[] {
     // Array.map would skip holes and silently omit a sensitivity from the sum.
     return Array.from(row, (_, i) => toDecimalNumber(at(row, i)));
 }
 
 function dot(a: readonly DecimalNumber[], b: readonly DecimalNumber[]): DecimalNumber {
-    return a.reduce((sum, x, i) => subtractDecimal(sum, negate(multiply(x, at(b, i)))), zero);
+    return a.reduce((sum, x, i) => plus(sum, multiply(x, at(b, i))), zero);
 }
 
 // Round sqrt(variance) / divisor only once, including non-terminating interpolation weights.

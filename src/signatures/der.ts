@@ -17,8 +17,9 @@
 
 import { concatBytes, hexToBytes } from '@noble/hashes/utils.js';
 import { base64ToBytes, bytesToBase64 } from '../base64.js';
+import type { Bytes } from './profiles.js';
 
-export type Bytes = Uint8Array<ArrayBuffer>;
+export type { Bytes };
 export const concat: (...parts: Uint8Array[]) => Bytes = concatBytes;
 export function requireValid(value: unknown, detail = 'Invalid key encoding'): asserts value {
     if (!value) throw Error(detail);

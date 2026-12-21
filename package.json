@@ -48,10 +48,6 @@
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
-    "!dist/schemas/*.generated.d.ts*",
-    "!dist/schemas/schematronMetrology.d.ts*",
-    "!dist/dsi/exact.d.ts*",
-    "!dist/signatures/canonical.d.ts*",
     "schemas/v3.4.0",
     "README.md",
     "LICENSE",

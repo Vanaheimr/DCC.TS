@@ -16,27 +16,31 @@
  */
 
 /**
- * Deduplicates generated schema text and trailing sourceMappingURL comments.
+ * Post-build hygiene for `dist/`:
+ *  1. Strips inline `sourcesContent` from `index.{js,cjs}.map` while keeping full
+ *     file/line/column `mappings` and `sources` (avoids shipping >2 MB of duplicated
+ *     TypeScript source text across ESM and CJS sourcemaps).
+ *  2. Deduplicates trailing `//# sourceMappingURL=` comments emitted by tsup.
+ *  3. Prunes internal `.d.ts` (and `.d.ts.map`) files that are not reachable from
+ *     the package's public declaration entry points (`dist/index.d.ts`, `dist/crypto.d.ts`).
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve }            from 'node:path';
-import { fileURLToPath }               from 'node:url';
+import { existsSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, posix, resolve }                                                     from 'node:path';
+import { fileURLToPath }                                                                     from 'node:url';
+import { preProcessFile }                                                                    from 'typescript';
 
 const dist = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const TRAILING_MAP_COMMENTS = /(?:\s*\/\/# sourceMappingURL=[^\n]*)+\s*$/;
+const PUBLIC_DTS_ENTRIES = ['index.d.ts', 'crypto.d.ts'];
 
 for (const file of ['index.js', 'index.cjs']) {
-    // Both bundles embed the schemas and the package ships the actual files.
-    // Keep mappings and handwritten sources, omit only the generated literals.
     const mapPath = resolve(dist, file + '.map');
     const map = JSON.parse(readFileSync(mapPath, 'utf8')) as {
-        sources: string[];
-        sourcesContent: (string | null)[];
+        sourcesContent?: (string | null)[];
     };
-    const generated = map.sources.findIndex(s => s.endsWith('/schemas/v3.4.0.generated.ts'));
-    if (generated >= 0) {
-        map.sourcesContent[generated] = null;
+    if ('sourcesContent' in map) {
+        delete map.sourcesContent;
         writeFileSync(mapPath, JSON.stringify(map), 'utf8');
     }
 
@@ -61,3 +65,54 @@ for (const file of ['index.js', 'index.cjs']) {
     writeFileSync(path, tidied, 'utf8');
     console.log(`${file}: ${String(comments.length)} source map comments, kept one`);
 }
+
+// Compute the transitive closure of `.d.ts` files reachable from public entry points.
+const reachable = new Set<string>();
+const queue     = [...PUBLIC_DTS_ENTRIES];
+
+while (queue.length > 0) {
+    const rel = queue.shift()!;
+    if (reachable.has(rel)) {
+        continue;
+    }
+    const fullPath = resolve(dist, rel);
+    if (!existsSync(fullPath)) {
+        continue;
+    }
+    reachable.add(rel);
+    const source = readFileSync(fullPath, 'utf8');
+    for (const { fileName } of preProcessFile(source).importedFiles) {
+        if (!fileName.startsWith('.')) {
+            continue;
+        }
+        const target = posix.join(posix.dirname(rel), fileName.replace(/\.js$/, '.d.ts'));
+        if (!reachable.has(target)) {
+            queue.push(target);
+        }
+    }
+}
+
+let prunedCount = 0;
+for (const entry of readdirSync(dist, { recursive: true })) {
+    const rel = String(entry).replace(/\\/g, '/');
+    if (rel.endsWith('.d.ts') && !reachable.has(rel)) {
+        rmSync(resolve(dist, rel), { force: true });
+        rmSync(resolve(dist, rel + '.map'), { force: true });
+        prunedCount++;
+    }
+}
+
+function removeEmptyDirs(dir: string): void {
+    for (const name of readdirSync(dir)) {
+        const child = join(dir, name);
+        if (statSync(child).isDirectory()) {
+            removeEmptyDirs(child);
+            if (readdirSync(child).length === 0) {
+                rmdirSync(child);
+            }
+        }
+    }
+}
+removeEmptyDirs(dist);
+
+console.log(`declarations: kept ${String(reachable.size)} reachable .d.ts files, pruned ${String(prunedCount)} internal .d.ts files`);

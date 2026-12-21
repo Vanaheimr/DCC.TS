@@ -15,14 +15,28 @@
  * limitations under the License.
  */
 
-import { decimal, integer, mantissaOf, scaleOf, type DecimalNumber } from '@vanaheimr/metrological-cbor';
-import { DECIMAL_ZERO as zero } from '../dsi/number.js';
+import { decimal, integer, mantissaOf, negate, scaleOf, type DecimalNumber } from '@vanaheimr/metrological-cbor';
+import { DECIMAL_ZERO as zero, subtractDecimal } from '../dsi/number.js';
 import { bigintSqrtFloor } from './quantities.js';
 
 export function at<T>(row: readonly T[], i: number): T {
     const x = row[i];
     if (x === undefined) throw new RangeError('Missing sample or matrix entry.');
     return x;
+}
+
+export function plus(x: DecimalNumber, y: DecimalNumber): DecimalNumber {
+    return subtractDecimal(x, negate(y));
+}
+
+export function places(xs: readonly (DecimalNumber | undefined)[]): number {
+    let n = 0;
+    for (const x of xs) {
+        if (x !== undefined && scaleOf(x) > n) {
+            n = scaleOf(x);
+        }
+    }
+    return n;
 }
 
 export function pow(n: number): bigint { return 10n ** BigInt(n); }

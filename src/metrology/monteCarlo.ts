@@ -16,7 +16,7 @@
  */
 
 import {
-    decimal, mantissaOf, negate, scaleOf, compareDecimal, type DecimalNumber,
+    decimal, mantissaOf, scaleOf, compareDecimal, type DecimalNumber,
 } from '@vanaheimr/metrological-cbor';
 import {
     DECIMAL_ZERO as zero, multiplyDecimal as mul, subtractDecimal as sub, toDecimalNumber as dec, type DecimalInput,
@@ -24,7 +24,7 @@ import {
 import { DSIReal } from '../dsi/real.js';
 import { DSICoverageIntervalMU, type DSICovarianceMatrix } from '../dsi/uncertainty.js';
 import type { DSIUnitInput } from '../dsi/unit.js';
-import { at, divide, Moments, pow, root, scaled, tolerance, value } from './monteCarloMath.js';
+import { at, divide, Moments, plus, pow, root, scaled, tolerance, value } from './monteCarloMath.js';
 import {
     adaptiveMany, propagateMany, summarizeMany, smallestRegion, toDSIRealList, toDSIRealListXmlList,
     type DCCMonteCarloJointOptions, type DCCMonteCarloJointAdaptiveOptions, type DCCMonteCarloVectorModel,
@@ -74,8 +74,6 @@ export interface DCCMonteCarloAdaptiveResult extends DCCMonteCarloResult {
 
 /** A single draw of the measurement model, in consistent coordinate units. */
 export type DCCMonteCarloModel = (random: DCCMonteCarloSampler) => DecimalInput;
-
-function plus(x: DecimalNumber, y: DecimalNumber): DecimalNumber { return sub(x, negate(y)); }
 
 const word = 1n << 64n;
 const mask = word - 1n;

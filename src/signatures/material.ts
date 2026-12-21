@@ -23,14 +23,22 @@ import { sha256, sha512 } from '@noble/hashes/sha2.js';
 import { shake128_32, shake256, shake256_64 } from '@noble/hashes/sha3.js';
 import { ml_dsa44, ml_dsa65, ml_dsa87 } from '@noble/post-quantum/ml-dsa.js';
 import * as slh from '@noble/post-quantum/slh-dsa.js';
-import { type CompositeMLDsaAlgorithm, type DCCSignatureAlgorithm, type HashMLDsaAlgorithm, type HashSlhDsaAlgorithm,
-    digest, family, prehashArc, isComposite } from './profiles.js';
-import { type Bytes, concat, der, integer, oid, pkcs8, Reader, requireValid, seq, spki, unwrap } from './der.js';
+import {
+    DCCCryptoProvider,
+    type Bytes,
+    type CompositeMLDsaAlgorithm,
+    type CryptoKeyPair,
+    type DCCSignatureAlgorithm,
+    type HashMLDsaAlgorithm,
+    type HashSlhDsaAlgorithm,
+    digest,
+    family,
+    prehashArc,
+    isComposite,
+} from './profiles.js';
+import { concat, der, integer, oid, pkcs8, Reader, requireValid, seq, spki, unwrap } from './der.js';
 
-export const DCCCryptoProvider = Object.freeze({
-    Auto:'auto', WebCrypto:'webcrypto', Noble:'noble',
-} as const);
-export type DCCCryptoProvider = typeof DCCCryptoProvider[keyof typeof DCCCryptoProvider];
+export { DCCCryptoProvider, type CryptoKeyPair };
 
 export interface Material {
     publicKey: Uint8Array;
@@ -40,7 +48,6 @@ export interface Material {
     destroy?(): void;
 }
 export interface Input { publicKey?: Uint8Array; secret?: Uint8Array }
-export interface CryptoKeyPair { publicKey:CryptoKey; privateKey:CryptoKey }
 
 const registry: Record<CompositeMLDsaAlgorithm, [number,string]> = {
     'mldsa44-rsa2048-pss-sha256': [37, 'MLDSA44-RSA2048-PSS-SHA256'],
