@@ -63,6 +63,33 @@ describe('DCCSchematron', () => {
         expect(rounded.isValid).toBe(true);
     });
 
+    it('compares tiny bounds, covariance products and SI prefixes exactly', () => {
+        const source = String.raw`
+            <digitalCalibrationCertificate xmlns="https://ptb.de/dcc" xmlns:s="https://ptb.de/si" schemaVersion="3.4.0-rc.4">
+              <s:realInterval>
+                <s:valueLowerBoundIncluded>2E-500</s:valueLowerBoundIncluded>
+                <s:valueUpperBoundIncluded>1e-500</s:valueUpperBoundIncluded>
+              </s:realInterval>
+              <s:covarianceMatrixXMLList>
+                <s:columnXMLList><s:covarianceXMLList>
+                  <s:valueXMLList>1E-500 2e-500</s:valueXMLList><s:unitXMLList>\one</s:unitXMLList>
+                </s:covarianceXMLList></s:columnXMLList>
+                <s:columnXMLList><s:covarianceXMLList>
+                  <s:valueXMLList>2E-500 1e-500</s:valueXMLList><s:unitXMLList>\one</s:unitXMLList>
+                </s:covarianceXMLList></s:columnXMLList>
+              </s:covarianceMatrixXMLList>
+              <s:hybrid>
+                <s:real><s:value>1</s:value><s:unit>\volt</s:unit></s:real>
+                <s:real><s:value>999.999999999999999999999</s:value><s:unit>\milli\volt</s:unit></s:real>
+              </s:hybrid>
+            </digitalCalibrationCertificate>`;
+        const result = DCCSchematron.validate(source);
+        expect(result.findings.filter(f => f.role === 'error').map(f => f.id).sort()).toEqual(['COV-BOUND', 'RANGE-ORDER']);
+        expect(result.findings.filter(f => f.role === 'warning').map(f => f.id)).toEqual(['HYBRID-VALUE']);
+        const valid = source.replaceAll('2E-500', '1e-500').replace('2e-500', '1e-500').replace('999.999999999999999999999', '1000');
+        expect(DCCSchematron.validate(valid).findings).toHaveLength(0);
+    });
+
     it('rejects malformed, oversized, foreign and DTD-bearing XML', () => {
         expect(() => DCCSchematron.validate('<bad>')).toThrow(DCCXmlError);
         expect(() => DCCSchematron.validate(xml, { maxInputLength: 10 })).toThrow(DCCXmlError);

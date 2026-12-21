@@ -92,12 +92,19 @@ for (const { id, role, location, message } of semantic.findings) {
 const accepted = xsd.isValid && semantic.isValid;
 ```
 
-In Node and browsers the validator runs offline using the 63 rules of the
+In Node and browsers the validator runs offline using the 96 rules of the
 [Vanaheimr profile](schemas/v3.4.0/dcc-3.4.0-rc.4.sch). The predicates are
 implemented in TypeScript. The embedded profile supplies messages, roles,
 code lists and spacing selectors. `DCCSchematron.getProfileSource()` returns
 the source for independent validation. Only errors make `isValid` false.
 The profile is specific to rc.4 and does not execute user-supplied XPath.
+
+Metrology checks cover interval boundaries, coverage, real and complex lists,
+uncertainty contributions, correlations, covariance matrices and hybrid units.
+The validator uses exact decimal comparisons for finite values. Covariance
+bounds are pairwise and unit conversion covers selected simple SI units.
+Use original XML to diagnose empty or reversed intervals. Parsing them as
+typed quantities already throws `ERR_DSI_QUANTITY_INVALID`.
 
 Pass original XML for lexical checks, or an `XmlDocument` for an existing tree.
 `certificate.validateSchematron()` checks the current model's serialized form.

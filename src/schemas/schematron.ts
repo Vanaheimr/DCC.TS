@@ -20,6 +20,7 @@ import { attributeValue as attr, childElement, childElements, descendantElements
 import { DCCSchema } from './dccSchema.js';
 import { DCCSchemaError } from '../errors.js';
 import { EMBEDDED_SCHEMATRON } from './v3.4.0.generated.js';
+import { metrology, tokens } from './schematronMetrology.js';
 
 /** Severity of a failed assertion or successful report. */
 export type DCCSchematronRole = 'error' | 'warning' | 'information';
@@ -43,10 +44,6 @@ const D = DCCSchema.NAMESPACE_URI;
 const S = DCCSchema.SI_NAMESPACE_URI;
 const SCH = 'http://purl.oclc.org/dsdl/schematron';
 const fields = [['METHOD', 'usedMethods'], ['SOFTWARE', 'usedSoftware'], ['CONDITION', 'influenceConditions']] as const;
-
-function tokens(value: string): string[] {
-    return value.split(/[ \t\r\n]+/).filter(Boolean);
-}
 
 function normalized(value: string): string {
     return tokens(value).join(' ');
@@ -172,7 +169,8 @@ function uncertainties(list: Element, report: Report): void {
     const size = tokens(text(child(list, S, 'valueXMLList'))).length;
     const magnitudes = ['uncertaintyXMLList', 'standardUncXMLList', 'valueExpandedMUXMLList', 'valueStandardMUXMLList'];
     const parameters = ['coverageFactorXMLList', 'coverageProbabilityXMLList', 'distributionXMLList',
-                        'degreesOfFreedomXMLList', 'intervalMinXMLList', 'intervalMaxXMLList'];
+                        'distrParameter1XMLList', 'distrParameter2XMLList', 'degreesOfFreedomXMLList',
+                        'intervalMinXMLList', 'intervalMaxXMLList'];
     const containers = childElements(list, S).flatMap(el => {
         if (el.name.localName === 'measurementUncertaintyUnivariateXMLList') return childElements(el);
         return ['expandedUncXMLList', 'coverageIntervalXMLList'].includes(el.name.localName) ? [el] : [];
@@ -214,7 +212,12 @@ function evaluate(root: Element): DCCSchematronResult {
     const references = new Set<string>();
     const languages = new Set<string>();
     const units = new Set<string>();
-    for (const el of [root, ...descendantElements(root, D)]) {
+    const identifiers = new Set<string>();
+    for (const el of [root, ...descendantElements(root)]) {
+        if (is(el, S, 'uniqueID') || is(el, S, 'uniqueIDXMLList')) {
+            for (const value of tokens(elementText(el))) identifiers.add(value);
+        }
+        if (el.name.namespaceUri !== D) continue;
         const id = attr(el, 'id');
         if (id !== undefined) ids.add(normalized(id));
         for (const ref of tokens(attr(el, 'refId') ?? '')) references.add(ref);
@@ -279,10 +282,16 @@ function evaluate(root: Element): DCCSchematronResult {
             if (name === 'nonSIUnit' && !child(parent, D, 'nonSIDefinition')) report('UNIT-DEFINITION');
             if (name === 'nonSIDefinition' && !child(parent, D, 'nonSIUnit')) report('UNIT-NAME');
             if (name === 'relativeUncertainty') {
+                if (is(parent, D, 'uncertainty')) {
+                    const count = childElements(el, S).filter(e =>
+                        /^(coverageFactor|coverageProbability|distribution)(XMLList)?$/.test(e.name.localName)).length;
+                    if (count !== 0 && count !== 3) report('REL-COVERAGE');
+                }
                 const q = is(parent, D, 'uncertainty') && is(grand, D, 'uncertainties') ? ancestors.at(-3) : parent;
                 if (q && is(q, D, 'quantity')) relative(el, q, report);
             }
         } else if (ns === S) {
+            metrology(el, ancestors, identifiers, report);
             if (name === 'realListXMLList') uncertainties(el, report);
             if (name === 'unit' && is(parent, S, 'real')) {
                 const value = elementText(el);
