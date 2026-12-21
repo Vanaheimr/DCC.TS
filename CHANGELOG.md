@@ -11,6 +11,8 @@ Until 1.0.0 the public API may change in minor releases.
 
 ### Added
 
+- `DCCGum.validateWithMonteCarlo` for adaptive scalar GUM validation under
+  JCGM 101 section 8 and `DCCGum.compareIntervals` for D-SI readings in Node and browsers.
 - Joint Monte Carlo propagation under GUM Supplement 2 in Node and browsers,
   including adaptive stopping, empirical coverage regions, grid estimates
   and D-SI region export through `DCCMonteCarlo`.

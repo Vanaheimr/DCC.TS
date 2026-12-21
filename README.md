@@ -229,6 +229,47 @@ assume the relevant moments exist. Model exceptions propagate to the caller.
 The implementation retains all draws of the output and sorts them for the
 interval calculation.
 
+### Validate a scalar GUM prediction with Monte Carlo
+
+[JCGM 101:2008, section 8](https://www.bipm.org/documents/20126/2071204/JCGM_101_2008_E.pdf#page=41)
+compares both endpoints of a GUM coverage interval with an adaptive Monte
+Carlo interval. Supply the estimate at the operating point, its propagated
+uncertainty and a sampler for the same model in the same output unit.
+Choose the GUM coverage factor for the requested probability. This example
+uses a standard normal input and an approximate 95 % factor of 1.96.
+
+```ts
+import { DCCGum } from '@vanaheimr/dcc';
+
+const gumResult = DCCGum.fromCorrelations([1], [[1]]).propagate([1], '1.96');
+const check = DCCGum.validateWithMonteCarlo({
+    estimate: 0, gumResult, model: r => r.normal(), probability: '0.95',
+    significantDigits: 1, maxBatches: 5, seed: 42n,
+});
+console.log(check.status, check.comparison, check.monteCarloResult.batches);
+```
+
+The comparison tolerance δ is half a unit in the last retained place of
+the pooled Monte Carlo standard uncertainty, rounded to one or two significant
+digits (default two). The simulation uses δ/5 for the mean, standard
+uncertainty and both endpoints. A constant sample requires exact agreement.
+`comparison` reports the GUM limits, both absolute differences,
+`numericalTolerance` and `intervalsAgree`. Check `status` first.
+
+- `validated` means the simulation converged and both differences are ≤ δ.
+- `notValidated` means it converged and at least one difference exceeds δ.
+- `inconclusive` means the batch budget ran out before convergence.
+
+The outcome applies to this probability and the chosen interval (symmetric
+or shortest). `isValidated` is true only in the first case. Tightening the
+stopping tolerance can require substantially more draws. Use a Web Worker for long browser runs.
+
+For existing D-SI readings, pass a `si:real` with `si:expandedMU` and
+one with `si:coverageIntervalMU` to `DCCGum.compareIntervals`.
+Both must use the same unit text and state the same probability strictly
+between zero and one. This returns the endpoint comparison only. The XML
+does not carry evidence that the Monte Carlo stopping criterion was met.
+
 ### Monte Carlo propagation of multiple outputs
 
 [GUM Supplement 2, JCGM 102:2011, sections 7.6–7.8](https://www.bipm.org/documents/20126/2071204/JCGM_102_2011_E.pdf#page=36)

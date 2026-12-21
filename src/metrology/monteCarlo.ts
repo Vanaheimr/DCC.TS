@@ -253,39 +253,7 @@ export const DCCMonteCarlo = Object.freeze({
 
     /** Check the estimate, standard uncertainty and both interval limits after each independent batch. */
     adaptive(model: DCCMonteCarloModel, options: DCCMonteCarloAdaptiveOptions): DCCMonteCarloAdaptiveResult {
-        const settings = coverage(options);
-        const { a, b } = settings;
-        const minimum = (100n * b + b - a - 1n) / (b - a);
-        const size = minimum > 10000n ? minimum : 10000n;
-        const digits = options.significantDigits ?? 2;
-        if (!Number.isSafeInteger(options.maxBatches) || options.maxBatches < 2 ||
-            BigInt(options.maxBatches) * size > 2147483647n || ![1, 2].includes(digits)) {
-            throw new RangeError('Invalid adaptive budget or precision.');
-        }
-        const count = Number(size);
-        gap(count, settings);
-        const random = new DCCMonteCarloSampler(options.seed);
-        const all: DecimalNumber[] = [];
-        const pooled = new Moments();
-        const fields = ['estimate', 'standardUncertainty', 'lower', 'upper'] as const;
-        const stats = fields.map(field => ({ field, moments: new Moments() }));
-        for (let batches = 1; ; batches++) {
-            const batch: DecimalNumber[] = [];
-            for (let i = 0; i < count; i++) {
-                const x = dec(model(random));
-                batch.push(x);
-                all.push(x);
-                pooled.add(x);
-            }
-            const result = summarize(batch, settings);
-            for (const { field, moments } of stats) moments.add(result[field]);
-            if (batches < 2) continue;
-            const delta = tolerance(pooled.standard(), digits);
-            const converged = stats.every(s => s.moments.stable(delta));
-            if (converged || batches === options.maxBatches) {
-                return { ...summarize(all, settings), batches, converged, tolerance: delta };
-            }
-        }
+        return adaptiveScalar(model, options, false);
     },
 
     /** Factor a D-SI covariance once and return a joint Gaussian sampler, including singular cases. */
@@ -329,3 +297,43 @@ export const DCCMonteCarlo = Object.freeze({
         };
     },
 });
+
+/** @internal Shared implementation of the section 7.9.4 and 8.2 stopping criteria. */
+export function adaptiveScalar(model: DCCMonteCarloModel, options: DCCMonteCarloAdaptiveOptions,
+                               forValidation: boolean): DCCMonteCarloAdaptiveResult {
+    const settings = coverage(options);
+    const { a, b } = settings;
+    const minimum = (100n * b + b - a - 1n) / (b - a);
+    const size = minimum > 10000n ? minimum : 10000n;
+    const digits = options.significantDigits ?? 2;
+    if (!Number.isSafeInteger(options.maxBatches) || options.maxBatches < 2 ||
+        BigInt(options.maxBatches) * size > 2147483647n || ![1, 2].includes(digits)) {
+        throw new RangeError('Invalid adaptive budget or precision.');
+    }
+    const count = Number(size);
+    gap(count, settings);
+    const random = new DCCMonteCarloSampler(options.seed);
+    const all: DecimalNumber[] = [];
+    const pooled = new Moments();
+    const fields = ['estimate', 'standardUncertainty', 'lower', 'upper'] as const;
+    const stats = fields.map(field => ({ field, moments: new Moments() }));
+    for (let batches = 1; ; batches++) {
+        const batch: DecimalNumber[] = [];
+        for (let i = 0; i < count; i++) {
+            const x = dec(model(random));
+            batch.push(x);
+            all.push(x);
+            pooled.add(x);
+        }
+        const result = summarize(batch, settings);
+        for (const { field, moments } of stats) moments.add(result[field]);
+        if (batches < 2) continue;
+        const delta = tolerance(pooled.standard(), digits);
+        // JCGM 101 section 8.2 tightens only the stopping criterion in 7.9.4 k).
+        const limit = forValidation ? value(2n * mantissaOf(delta), scaleOf(delta) + 1) : delta;
+        const converged = stats.every(s => s.moments.stable(limit));
+        if (converged || batches === options.maxBatches) {
+            return { ...summarize(all, settings), batches, converged, tolerance: limit };
+        }
+    }
+}

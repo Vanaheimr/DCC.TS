@@ -24,6 +24,7 @@ import {
     subtractDecimal, toDecimalNumber, type DecimalInput,
 } from '../dsi/number.js';
 import { DSICovarianceMatrix } from '../dsi/uncertainty.js';
+import { compareIntervals, validateWithMonteCarlo } from './gumValidation.js';
 import { bigintSqrtFloor } from './quantities.js';
 
 /** Dimensionless correlation coefficients in input order. */
@@ -78,6 +79,12 @@ function root(variance: DecimalNumber, divisor: DecimalNumber): DecimalNumber {
 
 /** First-order GUM propagation for a fixed input covariance in the caller's coordinate units. */
 export class DCCGum {
+
+    /** Validate a scalar prediction with an adaptive Monte Carlo run under JCGM 101 section 8. */
+    static readonly validateWithMonteCarlo = validateWithMonteCarlo;
+
+    /** Compare D-SI expanded and empirical intervals at the same probability and unit. */
+    static readonly compareIntervals = compareIntervals;
     private constructor(private readonly matrix: readonly (readonly DecimalNumber[])[]) {}
 
     /** Use the D-SI entries as stated. Include any unit conversion in the sensitivities. */

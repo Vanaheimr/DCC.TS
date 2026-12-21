@@ -20,4 +20,11 @@ export * from './calibration.js';
 export { DCCGum, type DCCGumCorrelations, type DCCGumOutputs, type DCCGumResult } from './gum.js';
 export * from './quantities.js';
 export * from './cborJson.js';
-export * from './monteCarlo.js';
+export type { DCCGumIntervalComparison, DCCGumValidationOptions, DCCGumValidationResult } from './gumValidation.js';
+export {
+    DCCMonteCarlo, DCCMonteCarloSampler, type DCCMonteCarloCoverage, type DCCMonteCarloOptions,
+    type DCCMonteCarloAdaptiveOptions, type DCCMonteCarloResult, type DCCMonteCarloAdaptiveResult,
+    type DCCMonteCarloModel, type DCCMonteCarloGrid, type DCCMonteCarloJointOptions, type DCCMonteCarloJointCoverage,
+    type DCCMonteCarloJointAdaptiveOptions, type DCCMonteCarloVectorModel, type DCCMonteCarloJointResult,
+    type DCCMonteCarloJointAdaptiveResult,
+} from './monteCarlo.js';
