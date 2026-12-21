@@ -96,7 +96,7 @@ function snapshot(row: readonly DecimalInput[], dimension: number | undefined): 
 
 // Fraction-free elimination. Keep the pivot columns for all subsequent
 // right-hand sides. Zero pivots of a PSD matrix are redundant coordinates.
-function factor(matrix: bigint[][]): number {
+export function factor(matrix: bigint[][]): number {
     let previous = 1n;
     let rank = 0;
     for (const [j, column] of matrix.entries()) {
@@ -126,7 +126,7 @@ function compare(a: Ratio, b: Ratio): number {
 }
 
 // Squared distances share the multiplier (M-1)/M. Rank them before rounding.
-function score(x: bigint[], matrix: bigint[][], diagonal: bigint[], region: DSIRegionKind): Ratio {
+export function score(x: bigint[], matrix: bigint[][], diagonal: bigint[], region: DSIRegionKind): Ratio {
     let n = 0n;
     let d = 1n;
     for (const [j, column] of matrix.entries()) {
@@ -139,7 +139,11 @@ function score(x: bigint[], matrix: bigint[][], diagonal: bigint[], region: DSIR
             }
         } else {
             const pivot = at(column, j);
-            if (pivot === 0n) continue;
+            if (pivot === 0n) {
+                // External points may lie outside the support of a singular ellipsoid.
+                if (w !== 0n) return { n: 1n, d: 0n };
+                continue;
+            }
             // Accumulate the Mahalanobis norm on the affine support.
             n = (pivot * n + w * w) / d;
             for (let i = j + 1; i < x.length; i++) x[i] = (pivot * at(x, i) - w * at(column, i)) / d;
@@ -262,16 +266,18 @@ export function adaptiveMany(draw: Draw, options: DCCMonteCarloJointAdaptiveOpti
     }
 }
 
+export function coordinateUnit(unit: DSIUnitInput): string {
+    const u = toDSIUnit(unit);
+    if (u.text !== '\\one' && (u.terms.length !== 1 || u.terms[0]?.numerator !== 1 ||
+        u.terms[0].denominator !== 1 || u.text.includes('{'))) throw new RangeError('Expected simple coordinate units.');
+    return u.text;
+}
+
 function report(result: DCCMonteCarloJointResult, units: readonly DSIUnitInput[]): DSIRegionMU {
     if (units.length !== result.estimates.length || compareDecimal(result.coverageFactor, DECIMAL_ONE) < 0) {
         throw new RangeError('Expected one unit per output and a D-SI coverage factor of at least one.');
     }
-    const axes = units.map(unit => {
-        const u = toDSIUnit(unit);
-        if (u.text !== '\\one' && (u.terms.length !== 1 || u.terms[0]?.numerator !== 1 ||
-            u.terms[0].denominator !== 1 || u.text.includes('{'))) throw new RangeError('Expected simple coordinate units.');
-        return u.text;
-    });
+    const axes = units.map(coordinateUnit);
     const covarianceMatrix = new DSICovarianceMatrix(result.covariance.map((row, i) => row.map((x, j) => {
         const a = at(axes, i);
         const b = at(axes, j);

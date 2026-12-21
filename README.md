@@ -416,6 +416,48 @@ Verify with the independently agreed rule and ordered quantities.
 `matches` checks this description, references, scalar/list shape and
 recomputed statuses. Validate the schema and signatures separately.
 
+### Assess several properties together
+
+`DCCJointConformity` evaluates at least two properties in a fixed order.
+Choose a tolerance region for the property values and, optionally, a
+separate acceptance region for the measured vector. Here both readings
+are within their individual limits, but 0.8² + 0.8² exceeds 1.
+
+```typescript
+import { DCCJointConformity, DCCJointRegion } from '@vanaheimr/dcc';
+
+const box = DCCJointRegion.box([{ lower: -1, upper: 1 }, { lower: -1, upper: 1 }]);
+const disk = DCCJointRegion.ellipsoid([0, 0], [[1, 0], [0, 1]]);
+const rule = new DCCJointConformity(['\\volt', '\\ampere'], box, disk);
+const a = rule.assessSamples(['0.8', '0.8'], [[0, 0], [1, -1], [2, 2]]);
+// a.result.accepted === false, a.conformingTrials === 2, a.trials === 3
+```
+
+Boxes allow one-sided bounds. Ellipsoids take a center, a positive
+semidefinite shape in pairwise product units and a positive radius
+(default 1). Both regions include their boundaries. For a singular shape,
+the offset from the center must lie in the range of the shape matrix.
+
+Keep complete samples together to preserve dependence. The fraction in
+tolerance estimates joint conformance probability. The specific risk is
+the probability of nonconformance for an accepted item or conformance
+for a rejected one. `meetsProbability` compares the empirical fraction
+before rounding. It supplies neither a confidence bound nor a new status.
+
+- `assessMonteCarlo` draws a complete vector from a user model per trial.
+  `assessNormal` takes a D-SI covariance with simple coordinate units.
+  `assessCorrelatedNormal` takes standard uncertainties and correlations.
+- `globalSamples` counts false acceptance and false rejection over all
+  (property, measurement) pairs. `globalNormal` simulates a Gaussian
+  process with independent additive Gaussian measurement errors and
+  optional bias. Each covariance may include correlations.
+- `createStatement` references the identified D-SI real quantities in
+  coordinate order and sets a single binary `dcc:conformity`. Use
+  `matches` with the independently agreed rule to verify that status,
+  the ordered references and the local `DCC-Joint/1` convention.
+  The convention describes regions and units. It carries no samples
+  or risk estimates and is specific to these libraries.
+
 ### 2. Build an Eichrecht DC Fast-Charger Calibration Certificate with `MetrologicalCBOR`
 
 ```ts

@@ -17,8 +17,12 @@
 
 export * from './bridge.js';
 export * from './calibration.js';
-export * from './conformity.js';
-export * from './decisionRule.js';
+export {
+    DCCConformity, type DCCConformityLimits, type DCCConformityBounds, type DCCConformityResult,
+    type DCCConformanceBounds, type DCCGlobalRisks,
+} from './conformity.js';
+export { DCCDecisionRule, type DCCDecisionMode } from './decisionRule.js';
+export * from './jointConformity.js';
 export { DCCGum, type DCCGumCorrelations, type DCCGumOutputs, type DCCGumResult } from './gum.js';
 export * from './quantities.js';
 export * from './cborJson.js';

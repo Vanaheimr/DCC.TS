@@ -26,7 +26,7 @@ import { value } from './monteCarloMath.js';
 /** ILAC-G8 binary and non-binary decisions, or explicit DCC pass/noPass and fail/noFail conventions. */
 export type DCCDecisionMode = 'binary' | 'nonBinary' | 'passOnly' | 'failOnly';
 
-function numberText(x: DecimalNumber | undefined): string {
+export function numberText(x: DecimalNumber | undefined): string {
     return x === undefined ? '*' : formatDecimal(value(mantissaOf(x), scaleOf(x)));
 }
 

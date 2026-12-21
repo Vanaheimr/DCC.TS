@@ -77,6 +77,23 @@ function root(variance: DecimalNumber, divisor: DecimalNumber): DecimalNumber {
     return scale === 0 ? integer(m) : decimal(m, -scale);
 }
 
+export function validateCorrelations(u: readonly DecimalNumber[], correlations: DCCGumCorrelations): DSICovarianceMatrix {
+    if (!u.length || u.some(isNegative) || correlations.length !== u.length ||
+        correlations.some(row => row.length !== u.length)) {
+        throw new RangeError('Expected non-negative standard uncertainties and a matching square matrix.');
+    }
+    const matrix = new DSICovarianceMatrix(Array.from(correlations, (_, i) => {
+        const row = decimals(at(correlations, i));
+        if (compareDecimal(at(row, i), one) !== 0) {
+            throw new RangeError('Correlation diagonal must be one.');
+        }
+        return row.map(value => ({ value, unit: '\\one' }));
+    }));
+    // Unit diagonal and PSD imply |r_ij| <= 1.
+    if (matrix.isPositiveSemidefinite() !== true) throw new RangeError('Invalid correlation matrix.');
+    return matrix;
+}
+
 /** First-order GUM propagation for a fixed input covariance in the caller's coordinate units. */
 export class DCCGum {
 
@@ -98,19 +115,7 @@ export class DCCGum {
     /** Form diag(u) R diag(u). Validate R before any zero uncertainty can mask an invalid correlation. */
     static fromCorrelations(standardUncertainties: readonly DecimalInput[], correlations: DCCGumCorrelations): DCCGum {
         const u = decimals(standardUncertainties);
-        if (!u.length || u.some(isNegative) || correlations.length !== u.length ||
-            correlations.some(row => row.length !== u.length)) {
-            throw new RangeError('Expected non-negative standard uncertainties and a matching square matrix.');
-        }
-        const matrix = new DSICovarianceMatrix(Array.from(correlations, (_, i) => {
-            const row = decimals(at(correlations, i));
-            if (compareDecimal(at(row, i), one) !== 0) {
-                throw new RangeError('Correlation diagonal must be one.');
-            }
-            return row.map(value => ({ value, unit: '\\one' }));
-        }));
-        // Unit diagonal and PSD imply |r_ij| <= 1.
-        if (matrix.isPositiveSemidefinite() !== true) throw new RangeError('Invalid correlation matrix.');
+        const matrix = validateCorrelations(u, correlations);
         return new DCCGum(matrix.columns.map((col, i) =>
             col.map((c, j) => multiply(c.value, multiply(at(u, i), at(u, j))))));
     }

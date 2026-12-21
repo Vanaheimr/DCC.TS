@@ -89,11 +89,11 @@ function bounds(t: DCCConformityBounds, n: number, factor = 1n): Bounds {
     return result;
 }
 
-function probability(x: bigint, total: bigint, digits = 28): DecimalNumber {
+export function probability(x: bigint, total: bigint, digits = 28): DecimalNumber {
     return value(divide(x * pow(digits), total), digits);
 }
 
-function report(accepted: boolean, p: DecimalNumber): DCCConformityResult {
+export function report(accepted: boolean, p: DecimalNumber): DCCConformityResult {
     const q = sub(one, p);
     return {
         accepted, conformanceProbability: p, nonconformanceProbability: q,
