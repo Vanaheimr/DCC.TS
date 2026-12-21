@@ -9,6 +9,12 @@ Until 1.0.0 the public API may change in minor releases.
 
 ## [Unreleased]
 
+### Added
+
+- Offline `DCCSchematron.validate` and `DigitalCalibrationCertificate.validateSchematron`
+  for the bundled Vanaheimr 3.4.0-rc.4 profile, with rule IDs, roles, XML paths
+  and messages in Node and browsers.
+
 ## [0.3.0] - 2026-12-21
 
 ### Added

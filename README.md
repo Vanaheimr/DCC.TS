@@ -79,6 +79,32 @@ const cert = DigitalCalibrationCertificate.parse(dccXmlString);
 console.log(cert.administrativeData.coreData.uniqueIdentifier);
 ```
 
+### Check the DCC 3.4.0-rc.4 Schematron profile
+
+```ts
+import { DCCSchema, DCCSchematron } from '@vanaheimr/dcc';
+
+const xsd = DCCSchema.validate(xml);
+const semantic = DCCSchematron.validate(xml);
+for (const { id, role, location, message } of semantic.findings) {
+    console.log(id, role, location, message);
+}
+const accepted = xsd.isValid && semantic.isValid;
+```
+
+In Node and browsers the validator runs offline using the 63 rules of the
+[Vanaheimr profile](schemas/v3.4.0/dcc-3.4.0-rc.4.sch). The predicates are
+implemented in TypeScript. The embedded profile supplies messages, roles,
+code lists and spacing selectors. `DCCSchematron.getProfileSource()` returns
+the source for independent validation. Only errors make `isValid` false.
+The profile is specific to rc.4 and does not execute user-supplied XPath.
+
+Pass original XML for lexical checks, or an `XmlDocument` for an existing tree.
+`certificate.validateSchematron()` checks the current model's serialized form.
+Malformed XML, DTDs and foreign roots throw. Use the existing XSD validator
+separately for structure and datatypes. A Schematron verdict alone cannot
+establish XSD validity, signature validity or PTB certification.
+
 ### 2. Build an Eichrecht DC Fast-Charger Calibration Certificate with `MetrologicalCBOR`
 
 ```ts

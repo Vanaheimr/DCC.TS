@@ -48,6 +48,8 @@
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
+    "!dist/schemas/*.generated.d.ts*",
+    "!dist/signatures/canonical.d.ts*",
     "schemas/v3.4.0",
     "README.md",
     "LICENSE",

@@ -16,7 +16,7 @@
  */
 
 /**
- * Deduplicates trailing `//# sourceMappingURL=...` comments emitted by tsup + esbuild.
+ * Deduplicates generated schema text and trailing sourceMappingURL comments.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -27,6 +27,19 @@ const dist = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const TRAILING_MAP_COMMENTS = /(?:\s*\/\/# sourceMappingURL=[^\n]*)+\s*$/;
 
 for (const file of ['index.js', 'index.cjs']) {
+    // Both bundles embed the schemas and the package ships the actual files.
+    // Keep mappings and handwritten sources, omit only the generated literals.
+    const mapPath = resolve(dist, file + '.map');
+    const map = JSON.parse(readFileSync(mapPath, 'utf8')) as {
+        sources: string[];
+        sourcesContent: (string | null)[];
+    };
+    const generated = map.sources.findIndex(s => s.endsWith('/schemas/v3.4.0.generated.ts'));
+    if (generated >= 0) {
+        map.sourcesContent[generated] = null;
+        writeFileSync(mapPath, JSON.stringify(map), 'utf8');
+    }
+
     const path   = resolve(dist, file);
     const source = readFileSync(path, 'utf8');
     const match  = TRAILING_MAP_COMMENTS.exec(source);

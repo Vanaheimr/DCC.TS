@@ -16,6 +16,8 @@
  */
 
 export { DCCValidationResult } from './validationResult.js';
+export { DCCSchematron, type DCCSchematronFinding, type DCCSchematronResult,
+         type DCCSchematronRole } from './schematron.js';
 
 export {
     CompiledXsdSchemaSet,

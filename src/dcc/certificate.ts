@@ -30,6 +30,7 @@ import {
 import { DCCMcborSignature, type DCCMcborSignOptions } from '../mcbor/signatures.js';
 import { DCCSchema, type DCCValidateOptions } from '../schemas/dccSchema.js';
 import type { DCCValidationResult } from '../schemas/validationResult.js';
+import { DCCSchematron, type DCCSchematronResult } from '../schemas/schematron.js';
 import { canonical } from '../signatures/canonical.js';
 import { family, type DCCSigningKey } from '../signatures/profiles.js';
 import { DCCXmlSignature, type DCCSignOptions } from '../signatures/xml.js';
@@ -504,6 +505,11 @@ export class DigitalCalibrationCertificate {
     /** Validates this certificate against the bundled offline PTB DCC v3.4.0 + D-SI v2.3.0 + XMLDSig XSD suite. */
     validate(options?: DCCValidateOptions): DCCValidationResult {
         return DCCSchema.validate(this.toXmlDocument(), options);
+    }
+
+    /** Evaluates the Vanaheimr Schematron profile on this certificate's XML representation. */
+    validateSchematron(): DCCSchematronResult {
+        return DCCSchematron.validate(this.toXmlDocument());
     }
 
     /**

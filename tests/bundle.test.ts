@@ -26,9 +26,11 @@
 
 import { execSync }                               from 'node:child_process';
 import { existsSync, readFileSync, rmSync }       from 'node:fs';
-import { dirname, resolve }                       from 'node:path';
+import { dirname, posix, resolve }                from 'node:path';
 import { fileURLToPath }                          from 'node:url';
 import { createContext, runInContext }            from 'node:vm';
+import type { DCCSchematron }                     from '../src/index.js';
+import { preProcessFile }                         from 'typescript';
 import { beforeAll, describe, expect, it }        from 'vitest';
 
 const root        = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -134,6 +136,14 @@ describe.runIf(built)('built bundle inside a pure browser VM (zero Node globals)
         expect(typeof dccLib['DCCSchema']).toBe('object');
         expect(typeof (dccLib['DCCSchema'] as Record<string, unknown>)['validate']).toBe('function');
         expect(typeof dccLib['toDSIHybridWithCoherentSI']).toBe('function');
+    });
+
+    it('evaluates the embedded Schematron profile without a DOM or Node globals', () => {
+        const profile = dccLib['DCCSchematron'] as typeof DCCSchematron;
+        const result = profile.validate(minimalXml);
+        expect(result.isValid).toBe(false);
+        expect(result.findings.some(f => f.id === 'RELEASE' && f.role === 'error')).toBe(true);
+        expect(profile.validate(minimalXml.replace('>1.0.0<', '>v1.0.0<')).isValid).toBe(true);
     });
 
     it('validates minimal_v3.4.0.xml offline against bundled PTB XSDs inside the browser VM', () => {
@@ -261,6 +271,7 @@ describe.runIf(built)('npm pack --dry-run publishable tarball contents', () => {
         expect(paths).toContain('dist/crypto.cjs');
         expect(paths).toContain('dist/crypto.d.ts');
         expect(paths).toContain('schemas/v3.4.0/dcc.xsd');
+        expect(paths).toContain('schemas/v3.4.0/dcc-3.4.0-rc.4.sch');
         expect(paths).toContain('schemas/v3.4.0/SI_Format.xsd');
         expect(paths).toContain('schemas/v3.4.0/xmldsig-core-schema.xsd');
         expect(paths).toContain('schemas/v3.4.0/COPYING.LESSER');
@@ -276,6 +287,18 @@ describe.runIf(built)('npm pack --dry-run publishable tarball contents', () => {
         }
         for (const rootOnly of ['AGENTS.md', 'CODE_OF_CONDUCT.md', 'CONTRIBUTING.md', 'SECURITY.md', 'typedoc.json']) {
             expect(paths).not.toContain(rootOnly);
+        }
+    });
+
+    it('ships every relative import used by the public declarations', () => {
+        const packaged = new Set(paths);
+        for (const file of paths.filter(path => path.endsWith('.d.ts'))) {
+            const source = readFileSync(resolve(root, file), 'utf8');
+            for (const { fileName } of preProcessFile(source).importedFiles) {
+                if (!fileName.startsWith('.')) continue;
+                const target = posix.join(posix.dirname(file), fileName.replace(/\.js$/, '.d.ts'));
+                expect(packaged.has(target), file + ' imports ' + target).toBe(true);
+            }
         }
     });
 
