@@ -43,6 +43,10 @@ Until 1.0.0 the public API may change in minor releases.
 - Evaluate the `REL-RATIO` Schematron rule (`src/schemas/schematron.ts` and `schemas/v3.4.0/dcc-3.4.0-rc.4.sch`) using exact arbitrary-exponent decimal arithmetic (`src/dsi/exact.ts`) supporting scientific notation (`1e-500`, `1e500000`) without power-of-ten zero expansion.
 - Split `src/mcbor/codec.ts` into focused submodules, deduplicate shared exact-decimal helpers in `src/metrology/`, automatically prune unreachable internal `.d.ts` files during build, and omit duplicated inline `sourcesContent` from published sourcemaps (reducing unpacked tarball size by ~28% and `.tgz` size by ~30%).
 
+### Documentation
+
+- Restructure `README.md` with a table of contents, consistent lifecycle vs. metrology/conformity chapters, absolute repository links for npm rendering, and complete coverage of Schematron, `@vanaheimr/dcc/crypto`, `mCBOR-DCC (v1)`, GUM/Monte Carlo, calibration curves, and JCGM 106 / ILAC-G8 conformity; update `AGENTS.md` module map and invariants.
+
 ## [0.3.0] - 2026-12-21
 
 ### Added

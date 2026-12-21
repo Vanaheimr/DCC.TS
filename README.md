@@ -12,6 +12,29 @@ This package is the TypeScript counterpart of [`Vanaheimr/DCC.NET`](https://gith
 
 Cross-implementation interoperability is checked continuously by [`Vanaheimr/DCCConformanceTests`](https://github.com/Vanaheimr/DCCConformanceTests): `@vanaheimr/dcc`, [`DCC.NET`](https://github.com/Vanaheimr/DCC.NET), PTB [`dcclib`](https://gitlab1.ptb.de/d-ptb/dcc/dcclib) (lxml XSD validation), and PTB [`dcc-js`](https://gitlab1.ptb.de/d-ptb/dcc/development/dcc-js) validate shared positive and negative DCC 3.4.0-rc.4 test vectors, and every writer's serialized certificates are read back by the other implementations and re-validated against the PTB XSD.
 
+## Contents
+
+- [Highlights](#highlights)
+- [Installation](#installation)
+- [Quick Start](#quick-start)
+  1. [Validate an Existing DCC XML Document Offline (XSD and Schematron)](#1-validate-an-existing-dcc-xml-document-offline-xsd-and-schematron)
+  2. [Build an Eichrecht DC Fast-Charger Calibration Certificate with `MetrologicalCBOR`](#2-build-an-eichrecht-dc-fast-charger-calibration-certificate-with-metrologicalcbor)
+  3. [Sign and Verify a DCC in Node or Browsers](#3-sign-and-verify-a-dcc-in-node-or-browsers)
+  4. [Lossless `mCBOR-DCC (v1)`, `COSE_Sign` (Tag `98`), and XMLDSig Preservation](#4-lossless-mcbor-dcc-v1-cose_sign-tag-98-and-xmldsig-preservation)
+- [Metrology, Uncertainty Propagation, and Conformity Assessment](#metrology-uncertainty-propagation-and-conformity-assessment)
+  1. [Check a Covariance Matrix for Positive Semidefiniteness](#1-check-a-covariance-matrix-for-positive-semidefiniteness)
+  2. [Evaluate a Piecewise-Linear Calibration Curve and Maximum Permissible Error](#2-evaluate-a-piecewise-linear-calibration-curve-and-maximum-permissible-error)
+  3. [Propagate Correlated Measurement Uncertainties (First-Order GUM)](#3-propagate-correlated-measurement-uncertainties-first-order-gum)
+  4. [Scalar Monte Carlo Uncertainty Propagation (GUM Supplement 1)](#4-scalar-monte-carlo-uncertainty-propagation-gum-supplement-1)
+  5. [Validate a Scalar GUM Prediction with Adaptive Monte Carlo](#5-validate-a-scalar-gum-prediction-with-adaptive-monte-carlo)
+  6. [Multivariate Monte Carlo Propagation of Multiple Outputs (GUM Supplement 2)](#6-multivariate-monte-carlo-propagation-of-multiple-outputs-gum-supplement-2)
+  7. [Assess Conformity and Decision Risks (JCGM 106)](#7-assess-conformity-and-decision-risks-jcgm-106)
+  8. [Issue and Verify DCC Conformity Statements (ILAC-G8 and JCGM 106)](#8-issue-and-verify-dcc-conformity-statements-ilac-g8-and-jcgm-106)
+  9. [Joint Multivariate Conformity Assessment](#9-joint-multivariate-conformity-assessment)
+- [Package Architecture](#package-architecture)
+- [Development and Verification](#development-and-verification)
+- [License](#license)
+
 ---
 
 ## Highlights
@@ -26,20 +49,27 @@ Cross-implementation interoperability is checked continuously by [`Vanaheimr/DCC
     - `<ds:Signature>` *(W3C XMLDSig envelopes)*
 - **Complete PTB D-SI v2.3.0 Domain Model (`src/dsi/`)**
   - All 11 D-SI quantity & list types: `DSIReal`, `DSIRealInterval`, `DSIConstant`, `DSIComplex` (Cartesian & Polar), `DSIHybrid`, `DSIRealList`, `DSIRealListXmlList`, `DSIRealIntervalXmlList`, `DSIComplexList`, `DSIComplexListXmlList`, and recursive `DSIList`.
-  - Complete GUM uncertainty model: `DSIStandardMU`, `DSIExpandedMU`, `DSICoverageIntervalMU`, `DSIDependenciesMU`, `DSICovarianceMatrix`, `DSIRegionMU` (ellipsoidal & rectangular), and `DSIMultiDependenciesMU`.
+  - Complete GUM uncertainty model: `DSIStandardMU`, `DSIExpandedMU`, `DSICoverageIntervalMU`, `DSIDependenciesMU`, `DSICovarianceMatrix` (including exact positive-semidefiniteness checking via `isPositiveSemidefinite()`), `DSIRegionMU` (ellipsoidal & rectangular), and `DSIMultiDependenciesMU`.
   - BIPM SIDF & QUDT v3 persistent identifier (PID) support (`DSIUnitPid`, `DSIQuantityKindPid`), including automatic disambiguation of active (`W`), apparent (`VA`), and reactive (`var`) electric power.
 - **Zero-Float Arbitrary-Precision Metrology**
   - Every numeric value, interval bound, covariance entry, and uncertainty magnitude is backed by `@vanaheimr/metrological-cbor` `DecimalNumber` (`bigint` mantissa + exact base-10 exponent).
   - Trailing significant zeros (`"800.00"` vs `"800"`) and 20+ digit mantissas survive `CBOR Tag 44252 ⇄ MetrologicalValue ⇄ D-SI XML ⇄ DCC` completely intact.
   - Division-free / `Math.sqrt`-free `bigint` GUM compatibility checks (`DSIReal.isCompatibleWith`) and pure `bigint` Newton-Raphson Type A sample statistics (`computeExactSampleStatistics`, `samplesToDSIReal`).
-- **Self-Contained Offline XSD 1.0 Validation (`DCCSchema`)**
-  - Embeds the official PTB `dcc.xsd` (`v3.4.0-rc.4`), `SI_Format.xsd` (`v2.3.0`), and W3C `xmldsig-core-schema.xsd`.
-  - Validates element sequences, choices, `xs:all` groups, substitution groups (`si:quantityType`, `si:unitPid`), regex/numeric facets, list types, wildcards (`strict` vs `lax`), and document-wide `xs:ID` / `xs:IDREF` / `xs:IDREFS` integrity completely offline (`0` network requests).
+- **Self-Contained Offline XSD 1.0 & Schematron Validation (`DCCSchema`, `DCCSchematron`)**
+  - Embeds the official PTB `dcc.xsd` (`v3.4.0-rc.4`), `SI_Format.xsd` (`v2.3.0`), W3C `xmldsig-core-schema.xsd`, and the 98-rule Vanaheimr `dcc-3.4.0-rc.4.sch` semantic & metrological Schematron profile.
+  - Validates element sequences, choices, `xs:all` groups, substitution groups (`si:quantityType`, `si:unitPid`), regex/numeric facets, list types, wildcards (`strict` vs `lax`), document-wide `xs:ID` / `xs:IDREF` / `xs:IDREFS` integrity, D-SI intervals/lists/uncertainties/covariance matrices, and administrative cross-references completely offline (`0` network requests, `0` dynamic XPath evaluation).
   - Hardened XML 1.0 parser prohibiting `<!DOCTYPE>` / `<!ENTITY>` (`ERR_XML_DTD_PROHIBITED`, immune to XXE and Billion Laughs attacks).
+- **W3C XMLDSig & Post-Quantum / Hybrid Cryptography (`src/signatures/`, `@vanaheimr/dcc/crypto`)**
+  - Policy-driven XMLDSig creation, co-signing, and verification (`DCCXmlSignature`, `RequireAllPresentValid`, `RequirePostQuantum`, `RequireHybrid`) interoperable with `DCC.NET`.
+  - Optional `@vanaheimr/dcc/crypto` entry (`DCCKey`) combining WebCrypto and `@noble/*` across **all 59 `DCCSignatureAlgorithm` identifiers** (11 classical ECDSA/EdDSA/RSA profiles, 3 pure ML-DSA, 3 NIST HashML-DSA, 12 pure SLH-DSA, 12 RFC 9909 HashSLH-DSA, and all 18 RFC 10073 Atomic Composites) plus dual classical + post-quantum hybrid co-signing.
 - **100% Lossless Binary `mCBOR-DCC (v1)` & RFC 9052 `COSE_Sign` Multi-Signatures (`src/mcbor/`)**
   - Byte-for-byte wire-identical with `DCC.NET` using RFC 8949 §4.2.1 deterministic CBOR (`#6.55799(DccRootMap)`), descriptive `camelCase` text keys (`toMcborJson` / `toMcborJsonText`), and native **CBOR Tag `44252`** scalar readings (`toMcborBytes`, `fromMcborBytes`, `parseAuto`, `toCanonicalXmlString`).
-  - Native **RFC 9052 `COSE_Sign` (CBOR Tag `98`)** multi-signatures (`signToMcborBytes`, `signHybridDualToMcborBytes`, `DCCMcborSignature.sign`, `signMulti`, `appendSignature`, `verify`) across **all 94 signature profiles** (classical, pure/prehashed ML-DSA & SLH-DSA, 35 dual hybrids, and all 18 RFC 10073 Atomic Composites) in Node.js and Browsers — with zero extra runtime dependencies.
+  - Native **RFC 9052 `COSE_Sign` (CBOR Tag `98`)** multi-signatures (`signToMcborBytes`, `signHybridDualToMcborBytes`, `DCCMcborSignature.sign`, `signMulti`, `appendSignature`, `verify`) across all 59 standalone/composite signature algorithms and dual classical + PQ hybrids in Node.js and Browsers.
   - Zero-duplication W3C XMLDSig preservation (`"xmlSignatures"`): `Signed Canonical XML -> COSE_Sign mCBOR -> Standard XML` preserves and re-validates all original XMLDSig signatures without duplicating XML payload bytes.
+- **GUM, Monte Carlo (Supplements 1 & 2), Calibration Curves & Conformity Assessment (`src/metrology/`)**
+  - Correlated first-order GUM propagation (`DCCGum`, JCGM 100 & JCGM 102), fixed and adaptive scalar/multivariate Monte Carlo propagation (`DCCMonteCarlo`, JCGM 101 & JCGM 102), and adaptive scalar GUM validation (`DCCGum.validateWithMonteCarlo`, JCGM 101 §8).
+  - Piecewise-linear calibration curve interpolation, correlated curve evaluation, and maximum permissible error (MPE) checks (`DCCCalibrationCurve`).
+  - Scalar and multivariate conformity decisions, specific/global producer and consumer risks, ILAC-G8 / JCGM 106 guard bands, and verifiable `<dcc:statementMetaData>` generation (`DCCConformity`, `DCCDecisionRule`, `DCCJointConformity`, `DCCJointRegion`).
 - **First-Class `@vanaheimr/metrological-cbor` & Legal Metrology (Eichrecht) Bridge (`src/metrology/`)**
   - Bidirectional mapping across all **50 standard mCBOR units** and all **24 SI prefixes** (`\quecto` $10^{-30}$ to `\quetta` $10^{30}$), safely handling `\kilogram` and exponentiated units (`m²`, `m³`).
   - `toDSIHybridWithCoherentSI(...)` pairs legal-metrology units with coherent SI units (`kWh ⇄ MJ`, `Wh ⇄ J`, `MWh ⇄ GJ`, `Ah/mAh ⇄ C`, `t ⇄ kg`, `l ⇄ m³`, `min/h/d ⇄ s`).
@@ -53,15 +83,19 @@ Cross-implementation interoperability is checked continuously by [`Vanaheimr/DCC
 npm install @vanaheimr/dcc @vanaheimr/metrological-cbor
 ```
 
-- **Runtime dependencies:** Only `@vanaheimr/metrological-cbor` (`^0.13.0`)
-- **Module formats:** Dual ESM (`dist/index.js`) + CommonJS (`dist/index.cjs`) + TypeScript declarations (`dist/index.d.ts`)
-- **Environments:** Node.js `>= 22.18`, Browsers, Web Workers, Deno, Cloudflare Workers (`platform: "neutral"`)
+- **Entry points:**
+  - `@vanaheimr/dcc` — core DCC/D-SI domain model, XML/XSD/Schematron validators, `DCCXmlSignature` & `DCCMcborSignature` signers/verifiers, `mCBOR-DCC` codec, and GUM/Monte Carlo/calibration/conformity/Eichrecht metrology (`@vanaheimr/metrological-cbor` `^0.13.0` is the **only** runtime dependency).
+  - `@vanaheimr/dcc/crypto` — optional key generation, SPKI/PKCS#8/encrypted PEM import & export, and cryptographic providers (`DCCKey`) backed by standard WebCrypto and bundled `@noble/curves`, `@noble/hashes`, and `@noble/post-quantum`.
+- **Module formats:** Dual ESM (`dist/index.js`, `dist/crypto.js`) + CommonJS (`dist/index.cjs`, `dist/crypto.cjs`) + TypeScript declarations (`dist/index.d.ts`, `dist/crypto.d.ts`).
+- **Environments:** Node.js `>= 22.18`, Browsers, Web Workers, Deno, Cloudflare Workers (`platform: "neutral"`).
 
 ---
 
 ## Quick Start
 
-### 1. Validate an Existing DCC XML Document Offline
+### 1. Validate an Existing DCC XML Document Offline (XSD and Schematron)
+
+#### Structural XSD 1.0 Validation and Domain Parsing
 
 ```ts
 import { DCCSchema, DigitalCalibrationCertificate } from '@vanaheimr/dcc';
@@ -79,7 +113,7 @@ const cert = DigitalCalibrationCertificate.parse(dccXmlString);
 console.log(cert.administrativeData.coreData.uniqueIdentifier);
 ```
 
-### Check the DCC 3.4.0-rc.4 Schematron profile
+#### Semantic and Metrological Schematron Profile (`dcc-3.4.0-rc.4.sch`)
 
 ```ts
 import { DCCSchema, DCCSchematron } from '@vanaheimr/dcc';
@@ -93,7 +127,7 @@ const accepted = xsd.isValid && semantic.isValid;
 ```
 
 In Node and browsers the validator runs offline using the 98 rules of the
-[Vanaheimr profile](schemas/v3.4.0/dcc-3.4.0-rc.4.sch). The predicates are
+[Vanaheimr profile](https://github.com/Vanaheimr/DCC.TS/blob/master/schemas/v3.4.0/dcc-3.4.0-rc.4.sch). The predicates are
 implemented in TypeScript. The embedded profile supplies messages, roles,
 code lists and spacing selectors. `DCCSchematron.getProfileSource()` returns
 the source for independent validation. Only errors make `isValid` false.
@@ -112,351 +146,7 @@ Malformed XML, DTDs and foreign roots throw. Use the existing XSD validator
 separately for structure and datatypes. A Schematron verdict alone cannot
 establish XSD validity, signature validity or PTB certification.
 
-### Check a covariance matrix
-
-```ts
-import { DSICovarianceMatrix, covarianceComponent } from '@vanaheimr/dcc';
-
-const matrix = new DSICovarianceMatrix([
-    [1, 1, 1], [1, 1, -1], [1, -1, 1],
-].map(column => column.map(x => covarianceComponent(x, '\\one'))));
-const psd = matrix.isPositiveSemidefinite(); // false despite valid pairwise bounds
-```
-
-The method uses exact integer elimination in Node and browsers and accepts
-singular positive semidefinite matrices. It returns `undefined` when units
-cannot be compared or the relative decimal scaling after normalization
-exceeds 4,096 places. Use equal units or literal products of the simple
-coordinate units. Schematron reports `COV-PSD` for a failed full check and
-`COV-PSD-UNKNOWN` for an inconclusive one, including XML containing `NaN`.
-Specific errors for negative variance, asymmetry or pairwise bounds take
-precedence. Compact XML shares identical units within each column.
-
-### Propagate correlated measurement uncertainties
-
-The first-order law in [JCGM 100:2008, section 5.2](https://www.bipm.org/documents/20126/20763265/JCGM_100_2008_E.pdf/cb0ef43f-baa5-11cf-3f85-4dcd86f77bd6#page=33)
-uses the signed sensitivities at the operating point. Each row of the Jacobian
-defines one output. The joint result retains the cross-covariances in
-`J U Jᵀ` as described in [JCGM 102:2011](https://www.bipm.org/documents/20126/2071204/JCGM_102_2011_E.pdf).
-For example, at 12 V and 2 A the gradients of power and resistance are
-`[2, 12]` and `[0.5, -3]`. With standard uncertainties of 0.1 V and 0.02 A
-and correlation −0.25, the variances are 0.0736 W² and 0.0076 Ω².
-Their covariance is −0.0044 W·Ω.
-
-```ts
-import { DCCGum } from '@vanaheimr/dcc';
-
-const model = DCCGum.fromCorrelations(['0.1', '0.02'], [[1, '-0.25'], ['-0.25', 1]]);
-const power = model.propagate([2, 12], '2.5');
-const joint = model.propagateMany([[2, 12], ['0.5', -3]]);
-const cross = joint.covariance[0]?.[1];
-```
-
-Use `DCCGum.fromCovariance(matrix)` for a `DSICovarianceMatrix`.
-Pass decimal strings, safe integers, bigint or `DecimalNumber`. The same
-code runs in Node and browsers. Products and sums are exact. Standard and
-expanded uncertainties are rounded independently with 34 guard places.
-
-The covariance and correlation constructors require a symmetric positive
-semidefinite matrix. Singular matrices are valid. Correlations require a
-unit diagonal even for inputs of zero uncertainty. Use the same input order
-throughout and express each derivative in the units of the corresponding
-coordinate, including any prefix conversion. An indeterminate D-SI unit
-comparison is an error. The default expansion factor is 2. A factor alone
-does not determine a coverage probability or distribution.
-
-For calibration curves, `evaluateCorrelated(live, correlations, k)` expects one row
-and column per point correction in increasing indication order, followed by
-the live reading. The knot positions are fixed. Within the selected segment
-the sensitivities are `1 − t`, `t` and `Δreference / Δindication`.
-At an interior knot the segment on the right supplies the slope. The reported
-calibration uncertainty holds the reading fixed, while the combined uncertainty
-includes the live contribution and all its cross terms. Extrapolation requires
-explicit opt-in. The original `evaluate` method retains its interpolation model.
-
-### Monte Carlo propagation of a scalar measurement model
-
-Use [GUM Supplement 1, JCGM 101:2008](https://www.bipm.org/documents/20126/2071204/JCGM_101_2008_E.pdf#page=38)
-when a nonlinear transformation changes the shape of the output distribution.
-For example, squaring a uniform input on [−1, 1] gives an expected value
-of 1/3 and standard uncertainty of √(4/45). The derivative at zero vanishes.
-The following example estimates the shortest 95 % coverage interval.
-
-```ts
-import { DCCMonteCarlo, multiplyDecimal, serializeXml } from '@vanaheimr/dcc';
-
-const result = DCCMonteCarlo.propagate(r => {
-    const x = r.rectangular(-1, 1);
-    return multiplyDecimal(x, x);
-}, { trials: 100_000, seed: 42n, interval: 'shortest' });
-const xml = serializeXml(DCCMonteCarlo.toDSIReal(result, '\\one').toXml());
-```
-
-The model callback returns one scalar per trial. Use consistent coordinate
-units and draw each shared input once per trial. The sampler supports normal
-(mean and standard uncertainty), rectangular and symmetric triangular inputs
-(lower and upper limits). The open-unit uniform draw also supports custom
-transforms. For correlated Gaussian inputs, prepare the joint sampler once
-from the means and a positive semidefinite D-SI covariance matrix.
-Singular matrices are supported. Other dependence models need an explicit
-joint sampling function.
-
-The unsigned 64-bit seed selects a reproducible SplitMix64 simulation stream.
-The polar Gaussian transform uses integer arithmetic and 24 decimal places
-for standardized draws. Results include the sample mean, standard deviation
-with divisor M − 1, and empirical interval endpoints. The default is a
-probabilistically symmetric interval at p = 0.95. Section 7.7.2 uses a
-rounded index gap q = round(pM). The API requires 1 ≤ q < M and chooses
-the earliest of tied shortest intervals. No coverage factor is inferred.
-
-Use `DCCMonteCarlo.multivariateNormal(means, covariance)` to prepare a
-joint draw, `summarize(samples)` for previously recorded model values and
-`adaptive(model, { maxBatches: 20, seed: 42n })` for a bounded adaptive run.
-Inspect `converged` and `tolerance` before using the pooled result.
-Use decimal strings or exact decimal objects for fractional inputs.
-The same synchronous API runs in Node and browsers. Use a Web Worker for
-large runs to keep the page responsive. The D-SI export preserves asymmetric
-limits in `DSICoverageIntervalMU`.
-
-The adaptive procedure follows section 7.9.4. Each batch contains the larger
-of 10,000 and ceil(100 / (1 − p)) trials. It checks the mean, standard
-uncertainty and both interval limits against the numerical tolerance derived
-from one or two significant digits of the pooled uncertainty. Check the
-convergence flag before using a result. An exhausted budget returns the
-pooled estimate with a false flag. For identical observations the tolerance
-is zero. A fixed trial count provides no convergence guarantee. Results
-assume the relevant moments exist. Model exceptions propagate to the caller.
-The implementation retains all draws of the output and sorts them for the
-interval calculation.
-
-### Validate a scalar GUM prediction with Monte Carlo
-
-[JCGM 101:2008, section 8](https://www.bipm.org/documents/20126/2071204/JCGM_101_2008_E.pdf#page=41)
-compares both endpoints of a GUM coverage interval with an adaptive Monte
-Carlo interval. Supply the estimate at the operating point, its propagated
-uncertainty and a sampler for the same model in the same output unit.
-Choose the GUM coverage factor for the requested probability. This example
-uses a standard normal input and an approximate 95 % factor of 1.96.
-
-```ts
-import { DCCGum } from '@vanaheimr/dcc';
-
-const gumResult = DCCGum.fromCorrelations([1], [[1]]).propagate([1], '1.96');
-const check = DCCGum.validateWithMonteCarlo({
-    estimate: 0, gumResult, model: r => r.normal(), probability: '0.95',
-    significantDigits: 1, maxBatches: 5, seed: 42n,
-});
-console.log(check.status, check.comparison, check.monteCarloResult.batches);
-```
-
-The comparison tolerance δ is half a unit in the last retained place of
-the pooled Monte Carlo standard uncertainty, rounded to one or two significant
-digits (default two). The simulation uses δ/5 for the mean, standard
-uncertainty and both endpoints. A constant sample requires exact agreement.
-`comparison` reports the GUM limits, both absolute differences,
-`numericalTolerance` and `intervalsAgree`. Check `status` first.
-
-- `validated` means the simulation converged and both differences are ≤ δ.
-- `notValidated` means it converged and at least one difference exceeds δ.
-- `inconclusive` means the batch budget ran out before convergence.
-
-The outcome applies to this probability and the chosen interval (symmetric
-or shortest). `isValidated` is true only in the first case. Tightening the
-stopping tolerance can require substantially more draws. Use a Web Worker for long browser runs.
-
-For existing D-SI readings, pass a `si:real` with `si:expandedMU` and
-one with `si:coverageIntervalMU` to `DCCGum.compareIntervals`.
-Both must use the same unit text and state the same probability strictly
-between zero and one. This returns the endpoint comparison only. The XML
-does not carry evidence that the Monte Carlo stopping criterion was met.
-
-### Monte Carlo propagation of multiple outputs
-
-[GUM Supplement 2, JCGM 102:2011, sections 7.6–7.8](https://www.bipm.org/documents/20126/2071204/JCGM_102_2011_E.pdf#page=36)
-describes the joint evaluation of a vector of measurands. Return at least
-two coordinates in the same order on every trial. Here the two outputs
-are dependent even though the theoretical correlation is zero.
-
-```ts
-import { DCCMonteCarlo as mc, multiplyDecimal, serializeXml } from '@vanaheimr/dcc';
-
-const result = mc.propagateMany(r => {
-    const x = r.rectangular(-1, 1);
-    return [x, multiplyDecimal(x, x)];
-}, { trials: 100_000, seed: 42n });
-const xml = serializeXml(mc.toDSIRealList(result, ['\\one', '\\one']).toXml());
-```
-
-Use `summarizeMany` for existing paired observations. Results include
-means, standard uncertainties, sample covariance (divisor M − 1), correlation
-and rank. A constant coordinate has undefined correlations. With singular
-covariance the ellipsoid is evaluated on the affine span of the sample.
-
-The default 95 % ellipsoid uses empirical Mahalanobis distances. Set
-`region: 'rectangular'` for the maximum absolute standardized
-coordinate instead. The common coverage factor is the distance at one-based
-rank ceil(pM), with 0 < p < 1. The closed region includes all boundary ties.
-`coveredTrials` counts the included points before the factor is rounded.
-
-`adaptiveMany` checks every mean and standard uncertainty, the largest
-correlation eigenvalue and the coverage factor after at least eleven batches.
-Each batch contains max(10,000, ceil(100 / (1 − p))) trials. Check
-`converged` before using the pooled estimates. Rank deficiency or an exhausted
-budget without stabilization gives a false flag. All rows stay in memory.
-Use a Web Worker for large simulations to keep the UI responsive.
-
-`toDSIRealList` and `toDSIRealListXmlList` export the estimates and
-joint region. Use one simple unit per coordinate, including prefixes or
-`\one`. Export requires a factor of at least one and a positive semidefinite
-covariance after rounding. `smallestRegion` separately approximates a
-smallest region on a uniform grid spanning the sample extrema. It returns
-occupied cells in descending frequency, resolving ties by first occurrence.
-The approximation depends on the number of bins per axis and has no
-D-SI region export.
-
-### Assess conformity and decision risks
-
-`DCCConformity` implements binary decisions for a scalar property under
-[JCGM 106:2012, sections 7–9 and Annex A.5](https://www.bipm.org/documents/20126/2071204/JCGM_106_2012_E.pdf).
-Use consistent units throughout. Tolerance limits describe permissible
-property values. Acceptance limits apply to the measured value. Both include
-their endpoints. Omit one side for a one-sided requirement.
-
-```ts
-import { DCCConformity } from '@vanaheimr/dcc';
-
-const rule = DCCConformity.guarded({ lower: -1, upper: 1 }, '0.2');
-const item = rule.assessNormal('0.9', '0.1');
-console.log(item.accepted, item.conformanceProbability, item.specificProducerRisk);
-
-const inspection = DCCConformity.guarded({ lower: '1499.8', upper: '1500.2' }, '0.02');
-const risks = inspection.globalNormal(1500, '0.12', '0.04');
-```
-
-The first rule accepts readings from −0.8 through 0.8. The reading 0.9 is
-rejected even though the probability of conformity is about 84.13 %. This
-is the specific producer's risk for that decision. For an accepted item the
-specific consumer's risk is 1 − p<sub>c</sub>. Only the applicable risk is populated.
-
-Use the constructor with tolerance limits alone for simple acceptance.
-Supply a second set of limits for asymmetric acceptance. `guarded`
-uses an absolute width on each bounded side. Positive widths narrow the
-acceptance interval, negative widths widen it. Inverted bounds are rejected.
-
-- `assessNormal` takes a measured value, a standard uncertainty and
-  an optional posterior mean that defaults to the measured value.
-  `assessRectangular` takes a measured value and the support of a
-  uniform distribution. Zero spread represents a point mass.
-- `assessSamples` counts equally weighted posterior draws inside
-  tolerance. `assessInterval` and `assessIntervalReading`
-  return probability bounds for a supplied coverage interval. If the
-  interval overlaps a limit, the available information may only imply [0, 1].
-- `assessNormalReading` requires matching D-SI unit text and an
-  explicitly normal `si:standardMU` or `si:expandedMU`. The latter uses
-  u = U/k. `assessMpeNormal` preserves an existing MPE decision
-  and requires the expansion factor used for that result.
-- `measurementCapabilityIndex` returns the two-sided tolerance
-  width divided by four times the positive measurement standard uncertainty.
-
-`globalNormal` models a normal population and independent additive normal
-measurement error. Its arguments are process mean, process standard deviation,
-measurement standard deviation and optional bias (measurement minus property).
-In the resistor example above the probabilities of false acceptance and false
-rejection are about 0.99 % and 6.90 % of **all** items. `globalSamples`
-accepts pairs of property and measured values for other process models.
-
-Normal probabilities use fixed-point arithmetic and truncate tails beyond
-12 standard deviations. Item probabilities are rounded to 28 decimal places.
-The normal process calculation uses numerical quadrature and reports 18
-decimal places. A rounded zero can represent a very small nonzero risk.
-
-### Issue and verify DCC conformity statements
-
-`DCCDecisionRule` connects [ILAC-G8:09/2019 §4.2](https://sys.global-aci.org/uploads/documents/ILAC_G8_09_2019.pdf#page=9)
-and [JCGM 106 §8](https://www.bipm.org/documents/20126/2071204/JCGM_106_2012_E.pdf)
-to the DCC 3.4.0-rc.4 statement model. Agree the rule and boundary convention
-before measuring. This example uses a guard equal to the expanded uncertainty
-of each reading.
-
-```ts
-import { DCCConformity, DCCDecisionRule, DCCQuantity, DSIExpandedMU, DSIReal } from '@vanaheimr/dcc';
-
-const rule = new DCCDecisionRule(new DCCConformity({ upper: 1 }), '\\volt', 'nonBinary', 1);
-const reading = new DSIReal({
-    value: '.85', unit: '\\volt',
-    uncertainty: new DSIExpandedMU({ valueExpandedMU: '.2', coverageFactor: 2 }),
-});
-const quantity = new DCCQuantity({ value: reading, id: 'q1' });
-const statement = rule.createStatement([quantity]);  // conditionalPass
-const consistent = rule.matches(statement, [quantity]);
-```
-
-Use the returned metadata in the administrative statements before signing.
-Supply one or more distinct, identified D-SI real quantities in the same
-unit. The ordered `refId` tokens correspond to one `dcc:conformity` for a
-singleton or the entries of `dcc:conformityXMLList` for multiple readings.
-
-- `binary` accepts both acceptance endpoints. Choose simple limits, fixed
-  asymmetric acceptance limits or a guard. A negative guard widens acceptance.
-- `nonBinary` uses non-negative inward guards. With upper tolerance T and
-  width w > 0, x < T − w gives `pass`, T − w ≤ x ≤ T gives `conditionalPass`,
-  T < x ≤ T + w gives `conditionalFail` and x > T + w gives `fail`.
-  Mirror this at a lower limit. Zero guard includes the tolerance endpoint.
-  These tie choices are part of the agreed convention.
-- `passOnly` reports `pass` or `noPass`. `failOnly` reports `noFail` or `fail`.
-  These are optional DCC reporting conventions beyond ILAC's four outcomes.
-
-A multiplier uses w = r × U directly from each `si:expandedMU`. Omit it for
-fixed limits. An inverted acceptance interval is invalid. The binary limits
-returned by `limitsFor` support the separate JCGM 106 risk calculation.
-
-`DCC-Decision/1` in `dcc:convention` is a local description of the mode,
-limits, guard and exact unit text. An asterisk denotes an open-ended side.
-Verify with the independently agreed rule and ordered quantities.
-`matches` checks this description, references, scalar/list shape and
-recomputed statuses. Validate the schema and signatures separately.
-
-### Assess several properties together
-
-`DCCJointConformity` evaluates at least two properties in a fixed order.
-Choose a tolerance region for the property values and, optionally, a
-separate acceptance region for the measured vector. Here both readings
-are within their individual limits, but 0.8² + 0.8² exceeds 1.
-
-```typescript
-import { DCCJointConformity, DCCJointRegion } from '@vanaheimr/dcc';
-
-const box = DCCJointRegion.box([{ lower: -1, upper: 1 }, { lower: -1, upper: 1 }]);
-const disk = DCCJointRegion.ellipsoid([0, 0], [[1, 0], [0, 1]]);
-const rule = new DCCJointConformity(['\\volt', '\\ampere'], box, disk);
-const a = rule.assessSamples(['0.8', '0.8'], [[0, 0], [1, -1], [2, 2]]);
-// a.result.accepted === false, a.conformingTrials === 2, a.trials === 3
-```
-
-Boxes allow one-sided bounds. Ellipsoids take a center, a positive
-semidefinite shape in pairwise product units and a positive radius
-(default 1). Both regions include their boundaries. For a singular shape,
-the offset from the center must lie in the range of the shape matrix.
-
-Keep complete samples together to preserve dependence. The fraction in
-tolerance estimates joint conformance probability. The specific risk is
-the probability of nonconformance for an accepted item or conformance
-for a rejected one. `meetsProbability` compares the empirical fraction
-before rounding. It supplies neither a confidence bound nor a new status.
-
-- `assessMonteCarlo` draws a complete vector from a user model per trial.
-  `assessNormal` takes a D-SI covariance with simple coordinate units.
-  `assessCorrelatedNormal` takes standard uncertainties and correlations.
-- `globalSamples` counts false acceptance and false rejection over all
-  (property, measurement) pairs. `globalNormal` simulates a Gaussian
-  process with independent additive Gaussian measurement errors and
-  optional bias. Each covariance may include correlations.
-- `createStatement` references the identified D-SI real quantities in
-  coordinate order and sets a single binary `dcc:conformity`. Use
-  `matches` with the independently agreed rule to verify that status,
-  the ordered references and the local `DCC-Joint/1` convention.
-  The convention describes regions and units. It carries no samples
-  or risk estimates and is specific to these libraries.
+---
 
 ### 2. Build an Eichrecht DC Fast-Charger Calibration Certificate with `MetrologicalCBOR`
 
@@ -555,9 +245,9 @@ console.log(certifiedVoltage.isCompatibleWith(liveVoltage)); // true
 
 ---
 
-### 3. Sign and verify a DCC in Node or a browser
+### 3. Sign and Verify a DCC in Node or Browsers
 
-The XML API is part of the core. Import `@vanaheimr/dcc/crypto` when you need
+The XML signature API is part of the core entry point. Import `@vanaheimr/dcc/crypto` when you need
 key generation, import, export or the bundled signature providers. Use a
 secure browser context (HTTPS or localhost) with WebCrypto.
 
@@ -637,7 +327,9 @@ instructions are unsupported.
   integrity of stored key files separately. `destroy()` disables a handle
   and clears owned buffers on a best-effort basis.
 
-### 4. Lossless `mCBOR-DCC (v1)`, `COSE_Sign` (Tag `98`) & XMLDSig Preservation
+---
+
+### 4. Lossless `mCBOR-DCC (v1)`, `COSE_Sign` (Tag `98`), and XMLDSig Preservation
 
 ```ts
 import { DCCMcborSignature, DCCXmlSignature, DigitalCalibrationCertificate } from '@vanaheimr/dcc';
@@ -677,7 +369,33 @@ async function bridgeXmlAndMcbor(unsignedXml: string) {
 }
 ```
 
-### 5. Evaluate a calibration curve
+---
+
+## Metrology, Uncertainty Propagation, and Conformity Assessment
+
+### 1. Check a Covariance Matrix for Positive Semidefiniteness
+
+```ts
+import { DSICovarianceMatrix, covarianceComponent } from '@vanaheimr/dcc';
+
+const matrix = new DSICovarianceMatrix([
+    [1, 1, 1], [1, 1, -1], [1, -1, 1],
+].map(column => column.map(x => covarianceComponent(x, '\\one'))));
+const psd = matrix.isPositiveSemidefinite(); // false despite valid pairwise bounds
+```
+
+The method uses exact integer elimination in Node and browsers and accepts
+singular positive semidefinite matrices. It returns `undefined` when units
+cannot be compared or the relative decimal scaling after normalization
+exceeds 4,096 places. Use equal units or literal products of the simple
+coordinate units. Schematron reports `COV-PSD` for a failed full check and
+`COV-PSD-UNKNOWN` for an inconclusive one, including XML containing `NaN`.
+Specific errors for negative variance, asymmetry or pairwise bounds take
+precedence. Compact XML shares identical units within each column.
+
+---
+
+### 2. Evaluate a Piecewise-Linear Calibration Curve and Maximum Permissible Error
 
 ```ts
 import { DCCCalibrationCurve } from '@vanaheimr/dcc';
@@ -713,38 +431,380 @@ For a simultaneous reference reading, use the static
 `DCCCalibrationCurve.checkMaximumPermissibleError(live, reference, options)`.
 The optional absolute floor uses the reference prefix for that comparison.
 
+---
+
+### 3. Propagate Correlated Measurement Uncertainties (First-Order GUM)
+
+The first-order law in [JCGM 100:2008, section 5.2](https://www.bipm.org/documents/20126/20763265/JCGM_100_2008_E.pdf/cb0ef43f-baa5-11cf-3f85-4dcd86f77bd6#page=33)
+uses the signed sensitivities at the operating point. Each row of the Jacobian
+defines one output. The joint result retains the cross-covariances in
+`J U Jᵀ` as described in [JCGM 102:2011](https://www.bipm.org/documents/20126/2071204/JCGM_102_2011_E.pdf).
+For example, at 12 V and 2 A the gradients of power and resistance are
+`[2, 12]` and `[0.5, -3]`. With standard uncertainties of 0.1 V and 0.02 A
+and correlation −0.25, the variances are 0.0736 W² and 0.0076 Ω².
+Their covariance is −0.0044 W·Ω.
+
+```ts
+import { DCCGum } from '@vanaheimr/dcc';
+
+const model = DCCGum.fromCorrelations(['0.1', '0.02'], [[1, '-0.25'], ['-0.25', 1]]);
+const power = model.propagate([2, 12], '2.5');
+const joint = model.propagateMany([[2, 12], ['0.5', -3]]);
+const cross = joint.covariance[0]?.[1];
+```
+
+Use `DCCGum.fromCovariance(matrix)` for a `DSICovarianceMatrix`.
+Pass decimal strings, safe integers, bigint or `DecimalNumber`. The same
+code runs in Node and browsers. Products and sums are exact. Standard and
+expanded uncertainties are rounded independently with 34 guard places.
+
+The covariance and correlation constructors require a symmetric positive
+semidefinite matrix. Singular matrices are valid. Correlations require a
+unit diagonal even for inputs of zero uncertainty. Use the same input order
+throughout and express each derivative in the units of the corresponding
+coordinate, including any prefix conversion. An indeterminate D-SI unit
+comparison is an error. The default expansion factor is 2. A factor alone
+does not determine a coverage probability or distribution.
+
+For calibration curves, `evaluateCorrelated(live, correlations, k)` expects one row
+and column per point correction in increasing indication order, followed by
+the live reading. The knot positions are fixed. Within the selected segment
+the sensitivities are `1 − t`, `t` and `Δreference / Δindication`.
+At an interior knot the segment on the right supplies the slope. The reported
+calibration uncertainty holds the reading fixed, while the combined uncertainty
+includes the live contribution and all its cross terms. Extrapolation requires
+explicit opt-in. The original `evaluate` method retains its interpolation model.
+
+---
+
+### 4. Scalar Monte Carlo Uncertainty Propagation (GUM Supplement 1)
+
+Use [GUM Supplement 1, JCGM 101:2008](https://www.bipm.org/documents/20126/2071204/JCGM_101_2008_E.pdf#page=38)
+when a nonlinear transformation changes the shape of the output distribution.
+For example, squaring a uniform input on [−1, 1] gives an expected value
+of 1/3 and standard uncertainty of √(4/45). The derivative at zero vanishes.
+The following example estimates the shortest 95 % coverage interval.
+
+```ts
+import { DCCMonteCarlo, multiplyDecimal, serializeXml } from '@vanaheimr/dcc';
+
+const result = DCCMonteCarlo.propagate(r => {
+    const x = r.rectangular(-1, 1);
+    return multiplyDecimal(x, x);
+}, { trials: 100_000, seed: 42n, interval: 'shortest' });
+const xml = serializeXml(DCCMonteCarlo.toDSIReal(result, '\\one').toXml());
+```
+
+The model callback returns one scalar per trial. Use consistent coordinate
+units and draw each shared input once per trial. The sampler supports normal
+(mean and standard uncertainty), rectangular and symmetric triangular inputs
+(lower and upper limits). The open-unit uniform draw also supports custom
+transforms. For correlated Gaussian inputs, prepare the joint sampler once
+from the means and a positive semidefinite D-SI covariance matrix.
+Singular matrices are supported. Other dependence models need an explicit
+joint sampling function.
+
+The unsigned 64-bit seed selects a reproducible SplitMix64 simulation stream.
+The polar Gaussian transform uses integer arithmetic and 24 decimal places
+for standardized draws. Results include the sample mean, standard deviation
+with divisor M − 1, and empirical interval endpoints. The default is a
+probabilistically symmetric interval at p = 0.95. Section 7.7.2 uses a
+rounded index gap q = round(pM). The API requires 1 ≤ q < M and chooses
+the earliest of tied shortest intervals. No coverage factor is inferred.
+
+Use `DCCMonteCarlo.multivariateNormal(means, covariance)` to prepare a
+joint draw, `summarize(samples)` for previously recorded model values and
+`adaptive(model, { maxBatches: 20, seed: 42n })` for a bounded adaptive run.
+Inspect `converged` and `tolerance` before using the pooled result.
+Use decimal strings or exact decimal objects for fractional inputs.
+The same synchronous API runs in Node and browsers. Use a Web Worker for
+large runs to keep the page responsive. The D-SI export preserves asymmetric
+limits in `DSICoverageIntervalMU`.
+
+The adaptive procedure follows section 7.9.4. Each batch contains the larger
+of 10,000 and ceil(100 / (1 − p)) trials. It checks the mean, standard
+uncertainty and both interval limits against the numerical tolerance derived
+from one or two significant digits of the pooled uncertainty. Check the
+convergence flag before using a result. An exhausted budget returns the
+pooled estimate with a false flag. For identical observations the tolerance
+is zero. A fixed trial count provides no convergence guarantee. Results
+assume the relevant moments exist. Model exceptions propagate to the caller.
+The implementation retains all draws of the output and sorts them for the
+interval calculation.
+
+---
+
+### 5. Validate a Scalar GUM Prediction with Adaptive Monte Carlo
+
+[JCGM 101:2008, section 8](https://www.bipm.org/documents/20126/2071204/JCGM_101_2008_E.pdf#page=41)
+compares both endpoints of a GUM coverage interval with an adaptive Monte
+Carlo interval. Supply the estimate at the operating point, its propagated
+uncertainty and a sampler for the same model in the same output unit.
+Choose the GUM coverage factor for the requested probability. This example
+uses a standard normal input and an approximate 95 % factor of 1.96.
+
+```ts
+import { DCCGum } from '@vanaheimr/dcc';
+
+const gumResult = DCCGum.fromCorrelations([1], [[1]]).propagate([1], '1.96');
+const check = DCCGum.validateWithMonteCarlo({
+    estimate: 0, gumResult, model: r => r.normal(), probability: '0.95',
+    significantDigits: 1, maxBatches: 5, seed: 42n,
+});
+console.log(check.status, check.comparison, check.monteCarloResult.batches);
+```
+
+The comparison tolerance δ is half a unit in the last retained place of
+the pooled Monte Carlo standard uncertainty, rounded to one or two significant
+digits (default two). The simulation uses δ/5 for the mean, standard
+uncertainty and both endpoints. A constant sample requires exact agreement.
+`comparison` reports the GUM limits, both absolute differences,
+`numericalTolerance` and `intervalsAgree`. Check `status` first.
+
+- `validated` means the simulation converged and both differences are ≤ δ.
+- `notValidated` means it converged and at least one difference exceeds δ.
+- `inconclusive` means the batch budget ran out before convergence.
+
+The outcome applies to this probability and the chosen interval (symmetric
+or shortest). `isValidated` is true only in the first case. Tightening the
+stopping tolerance can require substantially more draws. Use a Web Worker for long browser runs.
+
+For existing D-SI readings, pass a `si:real` with `si:expandedMU` and
+one with `si:coverageIntervalMU` to `DCCGum.compareIntervals`.
+Both must use the same unit text and state the same probability strictly
+between zero and one. This returns the endpoint comparison only. The XML
+does not carry evidence that the Monte Carlo stopping criterion was met.
+
+---
+
+### 6. Multivariate Monte Carlo Propagation of Multiple Outputs (GUM Supplement 2)
+
+[GUM Supplement 2, JCGM 102:2011, sections 7.6–7.8](https://www.bipm.org/documents/20126/2071204/JCGM_102_2011_E.pdf#page=36)
+describes the joint evaluation of a vector of measurands. Return at least
+two coordinates in the same order on every trial. Here the two outputs
+are dependent even though the theoretical correlation is zero.
+
+```ts
+import { DCCMonteCarlo as mc, multiplyDecimal, serializeXml } from '@vanaheimr/dcc';
+
+const result = mc.propagateMany(r => {
+    const x = r.rectangular(-1, 1);
+    return [x, multiplyDecimal(x, x)];
+}, { trials: 100_000, seed: 42n });
+const xml = serializeXml(mc.toDSIRealList(result, ['\\one', '\\one']).toXml());
+```
+
+Use `summarizeMany` for existing paired observations. Results include
+means, standard uncertainties, sample covariance (divisor M − 1), correlation
+and rank. A constant coordinate has undefined correlations. With singular
+covariance the ellipsoid is evaluated on the affine span of the sample.
+
+The default 95 % ellipsoid uses empirical Mahalanobis distances. Set
+`region: 'rectangular'` for the maximum absolute standardized
+coordinate instead. The common coverage factor is the distance at one-based
+rank ceil(pM), with 0 < p < 1. The closed region includes all boundary ties.
+`coveredTrials` counts the included points before the factor is rounded.
+
+`adaptiveMany` checks every mean and standard uncertainty, the largest
+correlation eigenvalue and the coverage factor after at least eleven batches.
+Each batch contains max(10,000, ceil(100 / (1 − p))) trials. Check
+`converged` before using the pooled estimates. Rank deficiency or an exhausted
+budget without stabilization gives a false flag. All rows stay in memory.
+Use a Web Worker for large simulations to keep the UI responsive.
+
+`toDSIRealList` and `toDSIRealListXmlList` export the estimates and
+joint region. Use one simple unit per coordinate, including prefixes or
+`\one`. Export requires a factor of at least one and a positive semidefinite
+covariance after rounding. `smallestRegion` separately approximates a
+smallest region on a uniform grid spanning the sample extrema. It returns
+occupied cells in descending frequency, resolving ties by first occurrence.
+The approximation depends on the number of bins per axis and has no
+D-SI region export.
+
+---
+
+### 7. Assess Conformity and Decision Risks (JCGM 106)
+
+`DCCConformity` implements binary decisions for a scalar property under
+[JCGM 106:2012, sections 7–9 and Annex A.5](https://www.bipm.org/documents/20126/2071204/JCGM_106_2012_E.pdf).
+Use consistent units throughout. Tolerance limits describe permissible
+property values. Acceptance limits apply to the measured value. Both include
+their endpoints. Omit one side for a one-sided requirement.
+
+```ts
+import { DCCConformity } from '@vanaheimr/dcc';
+
+const rule = DCCConformity.guarded({ lower: -1, upper: 1 }, '0.2');
+const item = rule.assessNormal('0.9', '0.1');
+console.log(item.accepted, item.conformanceProbability, item.specificProducerRisk);
+
+const inspection = DCCConformity.guarded({ lower: '1499.8', upper: '1500.2' }, '0.02');
+const risks = inspection.globalNormal(1500, '0.12', '0.04');
+```
+
+The first rule accepts readings from −0.8 through 0.8. The reading 0.9 is
+rejected even though the probability of conformity is about 84.13 %. This
+is the specific producer's risk for that decision. For an accepted item the
+specific consumer's risk is 1 − p<sub>c</sub>. Only the applicable risk is populated.
+
+Use the constructor with tolerance limits alone for simple acceptance.
+Supply a second set of limits for asymmetric acceptance. `guarded`
+uses an absolute width on each bounded side. Positive widths narrow the
+acceptance interval, negative widths widen it. Inverted bounds are rejected.
+
+- `assessNormal` takes a measured value, a standard uncertainty and
+  an optional posterior mean that defaults to the measured value.
+  `assessRectangular` takes a measured value and the support of a
+  uniform distribution. Zero spread represents a point mass.
+- `assessSamples` counts equally weighted posterior draws inside
+  tolerance. `assessInterval` and `assessIntervalReading`
+  return probability bounds for a supplied coverage interval. If the
+  interval overlaps a limit, the available information may only imply [0, 1].
+- `assessNormalReading` requires matching D-SI unit text and an
+  explicitly normal `si:standardMU` or `si:expandedMU`. The latter uses
+  u = U/k. `assessMpeNormal` preserves an existing MPE decision
+  and requires the expansion factor used for that result.
+- `measurementCapabilityIndex` returns the two-sided tolerance
+  width divided by four times the positive measurement standard uncertainty.
+
+`globalNormal` models a normal population and independent additive normal
+measurement error. Its arguments are process mean, process standard deviation,
+measurement standard deviation and optional bias (measurement minus property).
+In the resistor example above the probabilities of false acceptance and false
+rejection are about 0.99 % and 6.90 % of **all** items. `globalSamples`
+accepts pairs of property and measured values for other process models.
+
+Normal probabilities use fixed-point arithmetic and truncate tails beyond
+12 standard deviations. Item probabilities are rounded to 28 decimal places.
+The normal process calculation uses numerical quadrature and reports 18
+decimal places. A rounded zero can represent a very small nonzero risk.
+
+---
+
+### 8. Issue and Verify DCC Conformity Statements (ILAC-G8 and JCGM 106)
+
+`DCCDecisionRule` connects [ILAC-G8:09/2019 §4.2](https://sys.global-aci.org/uploads/documents/ILAC_G8_09_2019.pdf#page=9)
+and [JCGM 106 §8](https://www.bipm.org/documents/20126/2071204/JCGM_106_2012_E.pdf)
+to the DCC 3.4.0-rc.4 statement model. Agree the rule and boundary convention
+before measuring. This example uses a guard equal to the expanded uncertainty
+of each reading.
+
+```ts
+import { DCCConformity, DCCDecisionRule, DCCQuantity, DSIExpandedMU, DSIReal } from '@vanaheimr/dcc';
+
+const rule = new DCCDecisionRule(new DCCConformity({ upper: 1 }), '\\volt', 'nonBinary', 1);
+const reading = new DSIReal({
+    value: '.85', unit: '\\volt',
+    uncertainty: new DSIExpandedMU({ valueExpandedMU: '.2', coverageFactor: 2 }),
+});
+const quantity = new DCCQuantity({ value: reading, id: 'q1' });
+const statement = rule.createStatement([quantity]);  // conditionalPass
+const consistent = rule.matches(statement, [quantity]);
+```
+
+Use the returned metadata in the administrative statements before signing.
+Supply one or more distinct, identified D-SI real quantities in the same
+unit. The ordered `refId` tokens correspond to one `dcc:conformity` for a
+singleton or the entries of `dcc:conformityXMLList` for multiple readings.
+
+- `binary` accepts both acceptance endpoints. Choose simple limits, fixed
+  asymmetric acceptance limits or a guard. A negative guard widens acceptance.
+- `nonBinary` uses non-negative inward guards. With upper tolerance T and
+  width w > 0, x < T − w gives `pass`, T − w ≤ x ≤ T gives `conditionalPass`,
+  T < x ≤ T + w gives `conditionalFail` and x > T + w gives `fail`.
+  Mirror this at a lower limit. Zero guard includes the tolerance endpoint.
+  These tie choices are part of the agreed convention.
+- `passOnly` reports `pass` or `noPass`. `failOnly` reports `noFail` or `fail`.
+  These are optional DCC reporting conventions beyond ILAC's four outcomes.
+
+A multiplier uses w = r × U directly from each `si:expandedMU`. Omit it for
+fixed limits. An inverted acceptance interval is invalid. The binary limits
+returned by `limitsFor` support the separate JCGM 106 risk calculation.
+
+`DCC-Decision/1` in `dcc:convention` is a local description of the mode,
+limits, guard and exact unit text. An asterisk denotes an open-ended side.
+Verify with the independently agreed rule and ordered quantities.
+`matches` checks this description, references, scalar/list shape and
+recomputed statuses. Validate the schema and signatures separately.
+
+---
+
+### 9. Joint Multivariate Conformity Assessment
+
+`DCCJointConformity` evaluates at least two properties in a fixed order.
+Choose a tolerance region for the property values and, optionally, a
+separate acceptance region for the measured vector. Here both readings
+are within their individual limits, but 0.8² + 0.8² exceeds 1.
+
+```typescript
+import { DCCJointConformity, DCCJointRegion } from '@vanaheimr/dcc';
+
+const box = DCCJointRegion.box([{ lower: -1, upper: 1 }, { lower: -1, upper: 1 }]);
+const disk = DCCJointRegion.ellipsoid([0, 0], [[1, 0], [0, 1]]);
+const rule = new DCCJointConformity(['\\volt', '\\ampere'], box, disk);
+const a = rule.assessSamples(['0.8', '0.8'], [[0, 0], [1, -1], [2, 2]]);
+// a.result.accepted === false, a.conformingTrials === 2, a.trials === 3
+```
+
+Boxes allow one-sided bounds. Ellipsoids take a center, a positive
+semidefinite shape in pairwise product units and a positive radius
+(default 1). Both regions include their boundaries. For a singular shape,
+the offset from the center must lie in the range of the shape matrix.
+
+Keep complete samples together to preserve dependence. The fraction in
+tolerance estimates joint conformance probability. The specific risk is
+the probability of nonconformance for an accepted item or conformance
+for a rejected one. `meetsProbability` compares the empirical fraction
+before rounding. It supplies neither a confidence bound nor a new status.
+
+- `assessMonteCarlo` draws a complete vector from a user model per trial.
+  `assessNormal` takes a D-SI covariance with simple coordinate units.
+  `assessCorrelatedNormal` takes standard uncertainties and correlations.
+- `globalSamples` counts false acceptance and false rejection over all
+  (property, measurement) pairs. `globalNormal` simulates a Gaussian
+  process with independent additive Gaussian measurement errors and
+  optional bias. Each covariance may include correlations.
+- `createStatement` references the identified D-SI real quantities in
+  coordinate order and sets a single binary `dcc:conformity`. Use
+  `matches` with the independently agreed rule to verify that status,
+  the ordered references and the local `DCC-Joint/1` convention.
+  The convention describes regions and units. It carries no samples
+  or risk estimates and is specific to these libraries.
+
+---
+
 ## Package Architecture
 
 | Module | Responsibility |
 | --- | --- |
 | `src/errors.ts` | Typed error hierarchy (`DCCError`, `DCCXmlError`, `DCCSchemaError`, `DSIError`, `DCCModelError`, `DCCMcborError`, `DCCSignatureError`, `DCCMetrologyError`) with machine-readable `code`, `line`, `column`, and `path`. |
 | `src/xml/` | Security-hardened, zero-dependency XML 1.0 parser (`parseXml`) and deterministic namespace-aware serializer (`serializeXml`). |
-| `src/schemas/` | Bundled PTB DCC `v3.4.0-rc.4` + D-SI `v2.3.0` + W3C XMLDSig XSDs, structural XSD 1.0 compiler/validator, `DCCSchema`, and `DCCValidationResult`. |
-| `src/dsi/` | Complete PTB D-SI `v2.3.0` domain model (`DSIUnit`, `DSIUnitPid`, `DSIQuantityKindPid`, all 7 GUM uncertainty classes, and all 11 D-SI quantity/list classes). |
+| `src/schemas/` | Bundled PTB DCC `v3.4.0-rc.4` + D-SI `v2.3.0` + W3C XMLDSig XSDs and 98-rule Vanaheimr Schematron profile (`dcc-3.4.0-rc.4.sch`), structural XSD 1.0 compiler/validator (`DCCSchema`), semantic validator (`DCCSchematron`), and validation result types. |
+| `src/dsi/` | Complete PTB D-SI `v2.3.0` domain model (`DSIUnit`, `DSIUnitPid`, `DSIQuantityKindPid`, all 7 GUM uncertainty classes including exact `DSICovarianceMatrix.isPositiveSemidefinite()`, arbitrary-exponent decimal helpers, and all 11 D-SI quantity/list classes). |
 | `src/dcc/` | Complete PTB DCC `v3.4.0` certificate domain model (`DigitalCalibrationCertificate`, `DCCAdministrativeData`, `DCCMeasurementResultList`, formulas, lists, uncertainties, contacts, hashes, binary documents). |
-| `src/signatures/` & `src/crypto.ts` | W3C XMLDSig canonicalization, signing, co-signing, and verification (`DCCXmlSignature`), plus Node + Browser WebCrypto/Noble key providers (`DCCKey`) across all 59 standalone/composite algorithms. |
-| `src/mcbor/` | Lossless RFC 8949 deterministic `mCBOR-DCC (v1)` codec (`toMcborBytes`, `fromMcborBytes`, `parseAuto`, `toMcborJson`) and RFC 9052 `COSE_Sign` (Tag `98`) multi-signatures (`DCCMcborSignature`). |
-| `src/metrology/` | `@vanaheimr/metrological-cbor` (IANA CBOR Tag 44252) bridges, Eichrecht `<si:hybrid>` builders, pure `bigint` Type A sample statistics, SI unit helpers, and schema-aware JSON/mCBOR certificate projections. |
+| `src/signatures/` & `src/crypto.ts` | W3C XMLDSig canonicalization, signing, co-signing, and verification (`DCCXmlSignature`), plus Node + Browser WebCrypto/Noble key providers (`DCCKey`) across all 59 standalone/composite `DCCSignatureAlgorithm` identifiers. |
+| `src/mcbor/` | Modular RFC 8949 deterministic `mCBOR-DCC (v1)` codec (`toMcborBytes`, `fromMcborBytes`, `parseAuto`, `toMcborJson`) and RFC 9052 `COSE_Sign` (Tag `98`) multi-signatures (`DCCMcborSignature`) with zero-duplication XMLDSig preservation. |
+| `src/metrology/` | `@vanaheimr/metrological-cbor` (IANA CBOR Tag 44252) bridges, Eichrecht `<si:hybrid>` builders, pure `bigint` Type A sample statistics, calibration curves & MPE (`DCCCalibrationCurve`), GUM & Supplements 1/2 Monte Carlo propagation (`DCCGum`, `DCCMonteCarlo`), JCGM 106 / ILAC-G8 conformity & decision rules (`DCCConformity`, `DCCDecisionRule`, `DCCJointConformity`), and schema-aware JSON/mCBOR certificate projections. |
 
 ---
 
-## Development & Verification
+## Development and Verification
 
 ```bash
-# Regenerate or verify embedded TypeScript XSD module
+# Regenerate or verify embedded TypeScript XSD + Schematron module
 npm run generate:schemas
 npm run check:schemas
 
 # Type-check against both Node and DOM-free Browser/Neutral tsconfigs
 npm run typecheck
 
-# Strict ESLint (including floating-point ban inside src/dsi/ and src/metrology/)
+# Strict ESLint (float ban in src/dsi/, src/metrology/, src/schemas/schematron* + typed DCCError throws)
 npm run lint
 
-# Build dual ESM + CJS bundles and .d.ts declarations
+# Build dual ESM + CJS bundles and pruned .d.ts declarations
 npm run build
 
-# Run unit, XSD conformance, fast-check fuzzing, and sterile browser-VM bundle tests
+# Run unit, XSD/Schematron conformance, fast-check fuzzing, and sterile browser-VM bundle tests
 npm test
 npm run test:coverage
 
@@ -764,5 +824,6 @@ Contributions follow [`CONTRIBUTING.md`](https://github.com/Vanaheimr/DCC.TS/blo
 
 ## License
 
-- **Library source code:** Licensed under the **Apache License 2.0 (`Apache-2.0`)** — Copyright (c) 2026 GraphDefined GmbH. See [`LICENSE`](https://github.com/Vanaheimr/DCC.TS/blob/master/LICENSE) and [`NOTICE`](https://github.com/Vanaheimr/DCC.TS/blob/master/NOTICE).
-- **Bundled PTB XML Schemas (`schemas/v3.4.0/`):** `dcc.xsd` (Copyright (c) 2019–2026 Physikalisch-Technische Bundesanstalt) and `SI_Format.xsd` (Copyright (c) 2018–2026 Physikalisch-Technische Bundesanstalt) are distributed under the **GNU Lesser General Public License v3.0 (`LGPL-3.0`)**; see [`schemas/v3.4.0/COPYING.LESSER`](https://github.com/Vanaheimr/DCC.TS/blob/master/schemas/v3.4.0/COPYING.LESSER). `xmldsig-core-schema.xsd` is distributed under the W3C Software and Document Notice and License.
+- **Library source code & Schematron profile (`schemas/v3.4.0/dcc-3.4.0-rc.4.sch`):** Licensed under the **Apache License 2.0 (`Apache-2.0`)** — Copyright (c) 2026 GraphDefined GmbH. See [`LICENSE`](https://github.com/Vanaheimr/DCC.TS/blob/master/LICENSE) and [`NOTICE`](https://github.com/Vanaheimr/DCC.TS/blob/master/NOTICE).
+- **Bundled PTB & W3C XML Schemas (`schemas/v3.4.0/`):** `dcc.xsd` (Copyright (c) 2019–2026 Physikalisch-Technische Bundesanstalt) and `SI_Format.xsd` (Copyright (c) 2018–2026 Physikalisch-Technische Bundesanstalt) are distributed under the **GNU Lesser General Public License v3.0 (`LGPL-3.0`)**; see [`schemas/v3.4.0/COPYING.LESSER`](https://github.com/Vanaheimr/DCC.TS/blob/master/schemas/v3.4.0/COPYING.LESSER). `xmldsig-core-schema.xsd` is distributed under the W3C Software and Document Notice and License.
+- **Optional `@vanaheimr/dcc/crypto` entry point:** Bundles `@noble/curves`, `@noble/hashes`, and `@noble/post-quantum` (Copyright (c) Paul Miller) under the **MIT License (`MIT`)**, as documented in [`NOTICE`](https://github.com/Vanaheimr/DCC.TS/blob/master/NOTICE).

@@ -4,18 +4,33 @@ Guidelines and invariants for AI coding agents working in this repository.
 
 ## 1. Project Overview
 
-- **Package:** `@vanaheimr/dcc` — pure TypeScript implementation of the **PTB Digital Calibration Certificate (DCC v3.4.0)** and **Digital System of Units (D-SI v2.3.0)** standards.
+- **Package:** `@vanaheimr/dcc` — pure TypeScript implementation of the **PTB Digital Calibration Certificate (DCC v3.4.0)** and **Digital System of Units (D-SI v2.3.0)** standards, supporting both **DCC-XML (W3C XMLDSig)** and **deterministic binary `mCBOR-DCC (v1)` (RFC 9052 `COSE_Sign` CBOR Tag `98`)**.
+- **Public Entry Points:**
+  - `.` (`src/index.ts` → `dist/index.{js,cjs,d.ts}`) — core DCC/D-SI domain models, hardened XML/XSD/Schematron validators, `DCCXmlSignature` & `DCCMcborSignature` signers/verifiers, `mCBOR-DCC` codec, and GUM/Monte Carlo/calibration/conformity/Eichrecht metrology (`@vanaheimr/metrological-cbor` is the **only** runtime dependency).
+  - `./crypto` (`src/crypto.ts` → `dist/crypto.{js,cjs,d.ts}`) — optional key generation, SPKI/PKCS#8/encrypted PEM import & export, and cryptographic providers (`DCCKey`), combining WebCrypto with bundled, pinned `@noble/curves`, `@noble/hashes`, and `@noble/post-quantum`.
 - **Related Repositories:**
-  - [`Vanaheimr/MetrologicalCBOR.TS`](https://github.com/Vanaheimr/MetrologicalCBOR.TS) (`@vanaheimr/metrological-cbor`, IANA CBOR Tag 44252) — the **only** permitted runtime dependency.
-  - [`Vanaheimr/DCC.NET`](https://github.com/Vanaheimr/DCC.NET) — the .NET sister implementation.
+  - [`Vanaheimr/MetrologicalCBOR.TS`](https://github.com/Vanaheimr/MetrologicalCBOR.TS) (`@vanaheimr/metrological-cbor`, IANA CBOR Tag 44252) — the **only** permitted runtime dependency in `dependencies`.
+  - [`Vanaheimr/DCC.NET`](https://github.com/Vanaheimr/DCC.NET) — the .NET sister implementation (maintain byte-for-byte wire compatibility across canonical DCC-XML, XMLDSig profiles, `mCBOR-DCC (v1)`, and `COSE_Sign` Tag `98`).
   - [`Vanaheimr/DCCConformanceTests`](https://github.com/Vanaheimr/DCCConformanceTests) — cross-implementation DCC 3.4.0-rc.4 conformance suite (DCC.TS, DCC.NET, PTB `dcclib`, PTB `dcc-js`); changes to XML serialization or the bundled XSDs can surface there.
-- **Licensing:** Library source files use `Apache-2.0` (`GraphDefined GmbH`, matching file headers across `src/`, `tests/`, `scripts/`, `examples/`). Bundled PTB XSD files in `schemas/v3.4.0/` remain under PTB's `LGPL-3.0` (`COPYING.LESSER`) and W3C's software/document license, documented in `NOTICE`.
+- **Licensing:** Library source files across `src/`, `tests/`, `scripts/`, `examples/`, and `schemas/v3.4.0/dcc-3.4.0-rc.4.sch` use `Apache-2.0` (`GraphDefined GmbH`). Bundled PTB XSD files (`dcc.xsd`, `SI_Format.xsd`) remain under PTB's `LGPL-3.0` (`COPYING.LESSER`), W3C's `xmldsig-core-schema.xsd` under the W3C Software and Document Notice and License, and `@noble/*` bundled into `dist/crypto.*` under `MIT` — all documented in `NOTICE`.
+- **Repository Module Map:**
+
+  | Directory / File | Scope |
+  | --- | --- |
+  | `src/errors.ts` | Typed `DCCError` hierarchy (`DCCXmlError`, `DCCSchemaError`, `DSIError`, `DCCModelError`, `DCCMcborError`, `DCCSignatureError`, `DCCMetrologyError`) and `DCCErrorCode` union. |
+  | `src/xml/` | Zero-dependency, DTD-prohibiting XML 1.0 parser (`parseXml`) and deterministic serializer (`serializeXml`). |
+  | `src/schemas/` | Embedded XSD + Schematron payloads (`v3.4.0.generated.ts`), structural XSD 1.0 validator (`DCCSchema`), and 98-rule offline semantic/metrological Schematron validator (`DCCSchematron`). |
+  | `src/dsi/` | D-SI `v2.3.0` units, PIDs, 11 quantity/list classes, 7 GUM uncertainty classes, and arbitrary-exponent exact decimal & matrix PSD elimination (`exact.ts`). |
+  | `src/dcc/` | DCC `v3.4.0` certificate domain model (`certificate.ts`, `administrative.ts`, `measurement.ts`, `common.ts`). |
+  | `src/signatures/` & `src/crypto.ts` | Exclusive XML C14N, XMLDSig signing/co-signing/verification (`DCCXmlSignature`), 59 `DCCSignatureAlgorithm` profiles (`profiles.ts`), ASN.1 DER/PEM/PKCS#8 helpers, and WebCrypto + `@noble/*` key providers (`DCCKey`). |
+  | `src/mcbor/` | Modular RFC 8949 deterministic `mCBOR-DCC (v1)` codec (`codec.ts`, `helpers.ts`, `dsi.ts`, `common.ts`, `measurementResults.ts`, `administrativeData.ts`) and RFC 9052 `COSE_Sign` Tag `98` multi-signatures (`signatures.ts`). |
+  | `src/metrology/` | mCBOR Tag 44252 & Eichrecht `<si:hybrid>` bridges, `bigint` Type A statistics, calibration curves & MPE (`calibrationCurve.ts`), GUM (`gum.ts`), Supplements 1 & 2 Monte Carlo (`monteCarlo.ts`, `monteCarloMath.ts`, `jointMonteCarlo.ts`), JCGM 106 & ILAC-G8 conformity (`conformity.ts`, `decisionRule.ts`, `jointConformity.ts`), and schema-aware certificate projections (`cborJson.ts`). |
 
 ## 2. Non-Negotiable Architecture & Metrology Invariants
 
-1. **Zero-Float Metrology (`src/dsi/`, `src/metrology/`):**
-   - Never use `parseFloat`, `Number.parseFloat`, `Math.*`, `Number.EPSILON`, or lossy binary IEEE-754 `number` conversions for measurement values, bounds, covariance entries, uncertainties, or unit scaling (enforced by `eslint.config.js`).
-   - Represent all numeric quantities with `@vanaheimr/metrological-cbor` `DecimalNumber` and `bigint`.
+1. **Zero-Float Metrology (`src/dsi/`, `src/metrology/`, `src/schemas/schematron*.ts`):**
+   - Never use `parseFloat`, `Number.parseFloat`, `Math.*`, `Number.EPSILON`, or lossy binary IEEE-754 `number` conversions for measurement values, bounds, covariance entries, uncertainties, probabilities, or unit scaling (enforced by `eslint.config.js`).
+   - Represent all numeric quantities with `@vanaheimr/metrological-cbor` `DecimalNumber`, `bigint`, or exact arbitrary-exponent decimals (`src/dsi/exact.ts`).
    - Maintain mCBOR Clause 3.1 canonical representation: `decimal(mantissa, exponent)` must always have `exponent < 0`; normalize any result with `exponent >= 0` to `integer(...)`.
    - Preserve significant trailing zeros (e.g. `"800.00"` vs `"800"`) across XML, D-SI, and CBOR Tag 44252 round-trips.
 2. **Prefix-Folding Safety:**
@@ -23,14 +38,17 @@ Guidelines and invariants for AI coding agents working in this repository.
 3. **Platform-Neutral Runtime (`Node >= 22.18` & Browsers):**
    - Never use `node:*` imports, `Buffer`, `process`, or `__dirname` inside `src/`.
    - Both `tsc --noEmit -p tsconfig.browser.json` and the zero-Node-global V8 VM sandbox in `tests/bundle.test.ts` must pass.
-4. **Hardened Offline XML & XSD Validation:**
+4. **Hardened Offline XML, XSD & Schematron Validation:**
    - `parseXml` must strictly prohibit `<!DOCTYPE` and `<!ENTITY` declarations (`ERR_XML_DTD_PROHIBITED`, zero external entity resolution).
-   - `DCCSchema.validate` must operate completely offline using `src/schemas/v3.4.0.generated.ts`. Whenever files in `schemas/v3.4.0/` change, run `npm run generate:schemas` (verified by `npm run check:schemas`).
+   - `DCCSchema.validate` and `DCCSchematron.validate` must operate completely offline using `src/schemas/v3.4.0.generated.ts` and must never evaluate untrusted XPath expressions. Whenever files in `schemas/v3.4.0/` (`*.xsd`, `*.sch`) change, run `npm run generate:schemas` (verified by `npm run check:schemas`).
 5. **Schema-Aware mCBOR JSON Projection:**
    - Never rely on blind `'auto'` reading detection across free-text certificate fields; use schema-aware path predicates (such as `isProjectedReadingPath` in `src/metrology/cborJson.ts`) so prose strings like `"1 h"` are never misencoded as CBOR Tag 44252 readings.
-6. **Clean Modularity & Packaging Discipline:**
+6. **Typed `DCCError` Discipline (`src/**/*.ts`):**
+   - Never throw bare `Error`, `RangeError`, or `TypeError` inside `src/` (enforced by `eslint.config.js`).
+   - Always throw the appropriate `DCCError` subclass (`DCCXmlError`, `DCCSchemaError`, `DSIError`, `DCCModelError`, `DCCMcborError`, `DCCSignatureError`, `DCCMetrologyError`) with a machine-readable `DCCErrorCode`.
+7. **Clean Modularity & Packaging Discipline:**
    - The tarball thresholds in `tests/bundle.test.ts` (`< 10 MB` unpacked, `< 150` files) are generous safety guardrails against accidental packaging mishaps — **not** an excuse for sloppy architecture, multi-thousand-line monoliths, duplicated helpers, or leaked internal declarations.
-   - Split large subsystems into focused, cohesive modules, keep internal helpers out of public barrels (`src/index.ts`, `src/crypto.ts`) so `scripts/finish-build.ts` prunes internal `.d.ts` files automatically, and never paper over bloat with manual `!dist/...` negation globs in `package.json` or ad-hoc minification hacks.
+   - Split large subsystems into focused, cohesive modules, keep internal helpers out of public barrels (`src/index.ts`, `src/crypto.ts`) so `scripts/finish-build.ts` prunes unreachable internal `.d.ts` files automatically (and strips duplicated inline `sourcesContent` from sourcemaps), and never paper over bloat with manual `!dist/...` negation globs in `package.json` or ad-hoc minification hacks.
 
 ## 3. Verification Pipeline
 
@@ -41,12 +59,12 @@ npm run verify
 ```
 
 This executes, in order:
-1. `npm run check:schemas` — verifies `src/schemas/v3.4.0.generated.ts` matches `schemas/v3.4.0/*.xsd`.
+1. `npm run check:schemas` — verifies `src/schemas/v3.4.0.generated.ts` matches `schemas/v3.4.0/*.xsd` and `schemas/v3.4.0/dcc-3.4.0-rc.4.sch`.
 2. `npm run typecheck` — strict TypeScript check for both Node (`tsconfig.json`) and DOM/Node-free Browser/Neutral (`tsconfig.browser.json`).
-3. `npm run lint` — strict `typescript-eslint` (`--max-warnings=0`), including the float ban in `src/dsi/` and `src/metrology/`.
-4. `npm run build` — builds dual ESM (`dist/index.js`) + CJS (`dist/index.cjs`) + `.d.ts` declarations and deduplicates `sourceMappingURL` comments (`scripts/finish-build.ts`).
-5. `npm test` — runs all unit, XSD conformance, `fast-check` fuzzing (`DCC_PROPERTY_SEED`, `DCC_FUZZ_RUNS`), example, `npm pack --dry-run`, and browser-VM bundle tests.
-6. `npm run docs:api` — builds the TypeDoc API reference into `docs/api/`, treating unexported public-surface symbols (`notExported`) and broken `{@link}` tags (`invalidLink`) as errors.
+3. `npm run lint` — strict `typescript-eslint` (`--max-warnings=0`), including the float ban in `src/dsi/`, `src/metrology/`, and `src/schemas/schematron*.ts` plus the `DCCError`-only throw rule across `src/`.
+4. `npm run build` — builds dual ESM/CJS bundles for `.` and `./crypto`, emits `.d.ts` declarations, deduplicates `sourceMappingURL` comments, strips inline `sourcesContent` from `.map` files, and prunes unreachable internal `.d.ts` files (`scripts/finish-build.ts`).
+5. `npm test` — runs all unit, XSD & Schematron conformance, `fast-check` fuzzing (`DCC_PROPERTY_SEED`, `DCC_FUZZ_RUNS`), example, `npm pack --dry-run`, and browser-VM bundle tests.
+6. `npm run docs:api` — builds the TypeDoc API reference (including `README.md`) into `docs/api/`, treating unexported public-surface symbols (`notExported`) and broken links (`invalidLink`) as errors.
 
 ## 4. Git & Multi-Remote Push Policy
 
