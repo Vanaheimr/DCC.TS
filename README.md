@@ -314,6 +314,62 @@ occupied cells in descending frequency, resolving ties by first occurrence.
 The approximation depends on the number of bins per axis and has no
 D-SI region export.
 
+### Assess conformity and decision risks
+
+`DCCConformity` implements binary decisions for a scalar property under
+[JCGM 106:2012, sections 7–9 and Annex A.5](https://www.bipm.org/documents/20126/2071204/JCGM_106_2012_E.pdf).
+Use consistent units throughout. Tolerance limits describe permissible
+property values. Acceptance limits apply to the measured value. Both include
+their endpoints. Omit one side for a one-sided requirement.
+
+```ts
+import { DCCConformity } from '@vanaheimr/dcc';
+
+const rule = DCCConformity.guarded({ lower: -1, upper: 1 }, '0.2');
+const item = rule.assessNormal('0.9', '0.1');
+console.log(item.accepted, item.conformanceProbability, item.specificProducerRisk);
+
+const inspection = DCCConformity.guarded({ lower: '1499.8', upper: '1500.2' }, '0.02');
+const risks = inspection.globalNormal(1500, '0.12', '0.04');
+```
+
+The first rule accepts readings from −0.8 through 0.8. The reading 0.9 is
+rejected even though the probability of conformity is about 84.13 %. This
+is the specific producer's risk for that decision. For an accepted item the
+specific consumer's risk is 1 − p<sub>c</sub>. Only the applicable risk is populated.
+
+Use the constructor with tolerance limits alone for simple acceptance.
+Supply a second set of limits for asymmetric acceptance. `guarded`
+uses an absolute width on each bounded side. Positive widths narrow the
+acceptance interval, negative widths widen it. Inverted bounds are rejected.
+
+- `assessNormal` takes a measured value, a standard uncertainty and
+  an optional posterior mean that defaults to the measured value.
+  `assessRectangular` takes a measured value and the support of a
+  uniform distribution. Zero spread represents a point mass.
+- `assessSamples` counts equally weighted posterior draws inside
+  tolerance. `assessInterval` and `assessIntervalReading`
+  return probability bounds for a supplied coverage interval. If the
+  interval overlaps a limit, the available information may only imply [0, 1].
+- `assessNormalReading` requires matching D-SI unit text and an
+  explicitly normal `si:standardMU` or `si:expandedMU`. The latter uses
+  u = U/k. `assessMpeNormal` preserves an existing MPE decision
+  and requires the expansion factor used for that result.
+- `measurementCapabilityIndex` returns the two-sided tolerance
+  width divided by four times the positive measurement standard uncertainty.
+
+`globalNormal` models a normal population and independent additive normal
+measurement error. Its arguments are process mean, process standard deviation,
+measurement standard deviation and optional bias (measurement minus property).
+In the resistor example above the probabilities of false acceptance and false
+rejection are about 0.99 % and 6.90 % of **all** items. `globalSamples`
+accepts pairs of property and measured values for other process models.
+
+Normal probabilities use fixed-point arithmetic and truncate tails beyond
+12 standard deviations. Item probabilities are rounded to 28 decimal places.
+The normal process calculation uses numerical quadrature and reports 18
+decimal places. A rounded zero can represent a very small nonzero risk.
+
 ### 2. Build an Eichrecht DC Fast-Charger Calibration Certificate with `MetrologicalCBOR`
 
 ```ts

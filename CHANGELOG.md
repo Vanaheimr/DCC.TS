@@ -11,6 +11,8 @@ Until 1.0.0 the public API may change in minor releases.
 
 ### Added
 
+- `DCCConformity` for JCGM 106 decisions, item and process risks, D-SI readings,
+  coverage interval bounds and measurement capability in Node and browsers.
 - `DCCGum.validateWithMonteCarlo` for adaptive scalar GUM validation under
   JCGM 101 section 8 and `DCCGum.compareIntervals` for D-SI readings in Node and browsers.
 - Joint Monte Carlo propagation under GUM Supplement 2 in Node and browsers,
