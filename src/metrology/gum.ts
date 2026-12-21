@@ -1,0 +1,151 @@
+/*
+ * Copyright (c) 2026 GraphDefined GmbH <achim.friedland@graphdefined.com>
+ * This file is part of Digital Calibration Certificate (DCC) <https://github.com/Vanaheimr/DCC.TS>
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import {
+    compareDecimal, decimal, exponentOf, integer, isNegative, mantissaOf, negate, scaleOf,
+    type DecimalNumber,
+} from '@vanaheimr/metrological-cbor';
+import {
+    DECIMAL_ONE as one, DECIMAL_ZERO as zero, multiplyDecimal as multiply,
+    subtractDecimal, toDecimalNumber, type DecimalInput,
+} from '../dsi/number.js';
+import { DSICovarianceMatrix } from '../dsi/uncertainty.js';
+import { bigintSqrtFloor } from './quantities.js';
+
+/** Dimensionless correlation coefficients in input order. */
+export type DCCGumCorrelations = readonly (readonly DecimalInput[])[];
+
+/** First-order uncertainty of one output. No distribution or coverage probability is inferred. */
+export interface DCCGumResult {
+    readonly variance: DecimalNumber;
+    readonly standardUncertainty: DecimalNumber;
+    readonly expandedUncertainty: DecimalNumber;
+    readonly coverageFactor: DecimalNumber;
+}
+
+/** Joint results in Jacobian row order, including all cross-covariances. */
+export interface DCCGumOutputs {
+    readonly outputs: readonly DCCGumResult[];
+    readonly covariance: readonly (readonly DecimalNumber[])[];
+}
+
+function at<T>(row: readonly T[], i: number): T {
+    const value = row[i];
+    if (value === undefined) throw new RangeError('Missing matrix entry.');
+    return value;
+}
+
+function decimals(row: readonly DecimalInput[]): DecimalNumber[] {
+    // Array.map would skip holes and silently omit a sensitivity from the sum.
+    return Array.from(row, (_, i) => toDecimalNumber(at(row, i)));
+}
+
+function dot(a: readonly DecimalNumber[], b: readonly DecimalNumber[]): DecimalNumber {
+    return a.reduce((sum, x, i) => subtractDecimal(sum, negate(multiply(x, at(b, i)))), zero);
+}
+
+// Round sqrt(variance) / divisor only once, including non-terminating interpolation weights.
+function root(variance: DecimalNumber, divisor: DecimalNumber): DecimalNumber {
+    if (isNegative(variance)) throw new RangeError('Negative propagated variance.');
+    const places = scaleOf(variance) + mantissaOf(divisor).toString().length + 34;
+    const n = mantissaOf(variance) * 10n ** BigInt(2 * places + exponentOf(variance) - 2 * exponentOf(divisor));
+    const d = mantissaOf(divisor) ** 2n;
+    let m = bigintSqrtFloor(n / d);
+    const delta = 4n * n - (2n * m + 1n) ** 2n * d;
+    if (delta > 0n || (delta === 0n && m % 2n !== 0n)) m++;
+    if (m === 0n) return zero;
+    let scale = places;
+    while (scale > 0 && m % 10n === 0n) {
+        m /= 10n;
+        scale--;
+    }
+    return scale === 0 ? integer(m) : decimal(m, -scale);
+}
+
+/** First-order GUM propagation for a fixed input covariance in the caller's coordinate units. */
+export class DCCGum {
+    private constructor(private readonly matrix: readonly (readonly DecimalNumber[])[]) {}
+
+    /** Use the D-SI entries as stated. Include any unit conversion in the sensitivities. */
+    static fromCovariance(matrix: DSICovarianceMatrix): DCCGum {
+        if (matrix.isPositiveSemidefinite() !== true) {
+            throw new RangeError('Expected a symmetric positive semidefinite covariance in compatible units.');
+        }
+        return new DCCGum(matrix.columns.map(col => col.map(c => c.value)));
+    }
+
+    /** Form diag(u) R diag(u). Validate R before any zero uncertainty can mask an invalid correlation. */
+    static fromCorrelations(standardUncertainties: readonly DecimalInput[], correlations: DCCGumCorrelations): DCCGum {
+        const u = decimals(standardUncertainties);
+        if (!u.length || u.some(isNegative) || correlations.length !== u.length ||
+            correlations.some(row => row.length !== u.length)) {
+            throw new RangeError('Expected non-negative standard uncertainties and a matching square matrix.');
+        }
+        const matrix = new DSICovarianceMatrix(Array.from(correlations, (_, i) => {
+            const row = decimals(at(correlations, i));
+            if (compareDecimal(at(row, i), one) !== 0) {
+                throw new RangeError('Correlation diagonal must be one.');
+            }
+            return row.map(value => ({ value, unit: '\\one' }));
+        }));
+        // Unit diagonal and PSD imply |r_ij| <= 1.
+        if (matrix.isPositiveSemidefinite() !== true) throw new RangeError('Invalid correlation matrix.');
+        return new DCCGum(matrix.columns.map((col, i) =>
+            col.map((c, j) => multiply(c.value, multiply(at(u, i), at(u, j))))));
+    }
+
+    /** Propagate one row of signed sensitivity coefficients. */
+    propagate(sensitivities: readonly DecimalInput[], coverageFactor: DecimalInput = 2): DCCGumResult {
+        return at(this.propagateMany([sensitivities], coverageFactor).outputs, 0);
+    }
+
+    /** Propagate a Jacobian (one row per output) as J U J^T. */
+    propagateMany(jacobian: readonly (readonly DecimalInput[])[], coverageFactor: DecimalInput = 2): DCCGumOutputs {
+        const k = toDecimalNumber(coverageFactor);
+        if (compareDecimal(k, zero) <= 0 || !jacobian.length) throw new RangeError('Expected positive k and outputs.');
+        const covariance = this.moments(jacobian);
+        const outputs = covariance.map((row, i) => {
+            const variance = at(row, i);
+            return {
+                variance, coverageFactor: k, standardUncertainty: root(variance, one),
+                expandedUncertainty: root(multiply(variance, multiply(k, k)), one),
+            };
+        });
+        return { outputs, covariance };
+    }
+
+    /** @internal Expanded uncertainty of a weighted calibration sum divided by the segment span. */
+    expandedRatio(weights: readonly DecimalNumber[], k: DecimalNumber, span: DecimalNumber): DecimalNumber {
+        if (compareDecimal(k, zero) <= 0 || compareDecimal(span, zero) <= 0) {
+            throw new RangeError('Expected positive k and segment span.');
+        }
+        const variance = at(at(this.moments([weights]), 0), 0);
+        return root(multiply(variance, multiply(k, k)), span);
+    }
+
+    private moments(jacobian: readonly (readonly DecimalInput[])[]): DecimalNumber[][] {
+        const rows = Array.from(jacobian, (_, i) => {
+            const row = at(jacobian, i);
+            if (row.length !== this.matrix.length) throw new RangeError('Wrong number of sensitivities.');
+            return decimals(row);
+        });
+        return rows.map(row => {
+            const weighted = this.matrix.map(col => dot(col, row));
+            return rows.map(other => dot(weighted, other));
+        });
+    }
+}

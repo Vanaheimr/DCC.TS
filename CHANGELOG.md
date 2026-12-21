@@ -11,6 +11,9 @@ Until 1.0.0 the public API may change in minor releases.
 
 ### Added
 
+- `DCCGum` for scalar and joint first-order uncertainty propagation from D-SI
+  covariance matrices or standard uncertainties and correlations. Added
+  `DCCCalibrationCurve.evaluateCorrelated` for Node and browsers.
 - `DSICovarianceMatrix.isPositiveSemidefinite()` with exact arithmetic, support
   for singular matrices and an explicit indeterminate result. Compact XML
   now shares identical units within a covariance column.

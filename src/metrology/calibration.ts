@@ -27,6 +27,7 @@ import {
 } from '../dsi/number.js';
 import { DSIError } from '../errors.js';
 import { tryToMetrologicalValues } from './bridge.js';
+import { DCCGum, type DCCGumCorrelations } from './gum.js';
 import { bigintSqrtFloor } from './quantities.js';
 
 const two = integer(2n);
@@ -165,7 +166,7 @@ function point(reference: MetrologicalValue, indicated: MetrologicalValue, prefi
                                    scale(indicated.value, indicated.prefix - prefix), expanded, k);
 }
 
-/** Piecewise-linear correction versus indication. Uncertainty contributions are assumed independent. */
+/** Piecewise-linear correction versus indication. Use evaluateCorrelated to include correlations between corrections and the live reading. */
 export class DCCCalibrationCurve {
     readonly points: readonly DCCCalibrationPoint[];
 
@@ -236,12 +237,29 @@ export class DCCCalibrationCurve {
 
     /** Interpolate correction and standard uncertainty. Extrapolation requires explicit opt-in. */
     evaluate(live: MetrologicalValue, allowExtrapolation = false): DCCCalibrationEvaluation {
+        return this.evaluateCore(live, allowExtrapolation);
+    }
+
+    /**
+     * Propagate correlated point corrections (sorted by indication) followed by the live reading.
+     * Indication knots are fixed. At an interior knot use the segment on its right.
+     */
+    evaluateCorrelated(live: MetrologicalValue, correlations: DCCGumCorrelations,
+                       coverageFactor: DecimalInput = two, allowExtrapolation = false): DCCCalibrationEvaluation {
+        return this.evaluateCore(live, allowExtrapolation, {
+            correlations, k: positive(coverageFactor, 'Coverage factor'),
+        });
+    }
+
+    private evaluateCore(live: MetrologicalValue, allowExtrapolation: boolean,
+                         gum?: { correlations: DCCGumCorrelations; k: DecimalNumber }): DCCCalibrationEvaluation {
         requireUnit(live, this.unit, this.prefix);
         const x = scale(live.value, live.prefix - this.prefix);
         const outside = compareDecimal(x, this.minimumIndicatedValue) < 0 ||
                         compareDecimal(x, this.maximumIndicatedValue) > 0;
         if (outside && !allowExtrapolation) throw new RangeError('Reading outside certified calibration range.');
-        const index = this.segment(x);
+        let index = this.segment(x);
+        if (gum && index + 2 < this.points.length && compareDecimal(x, this.at(index + 1).indicatedValue) === 0) index++;
         const a = this.at(index);
         const b = this.at(index + 1);
         const offset = subtract(x, a.indicatedValue);
@@ -252,17 +270,31 @@ export class DCCCalibrationCurve {
         };
         const correction = interpolate(a.correction, b.correction);
         const sameK = compareDecimal(a.coverageFactor, b.coverageFactor) === 0;
-        const k = sameK ? a.coverageFactor : two;
-        let u = interpolate(a.standardUncertainty, b.standardUncertainty);
-        let expanded = sameK ? interpolate(a.expandedUncertainty, b.expandedUncertainty) : multiply(u, k);
-        if (isNegative(expanded)) expanded = u = zero;
+        const k = gum?.k ?? (sameK ? a.coverageFactor : two);
         const liveU = standard(live, live.prefix);
-        const combined = isZero(liveU) ? expanded : multiply(quadrature(u, liveU), k);
+        let expanded: DecimalNumber;
+        let combined: DecimalNumber;
+        if (gum) {
+            const inputs = this.points.map(p => scale(p.standardUncertainty, this.prefix - live.prefix));
+            const model = DCCGum.fromCorrelations([...inputs, liveU], gum.correlations);
+            // y = x + C(x). The live derivative is the slope of the reference chord.
+            const weights = this.points.map(() => zero);
+            weights[index] = subtract(span, offset);
+            weights[index + 1] = offset;
+            const rise = subtract(b.referenceValue, a.referenceValue);
+            expanded = model.expandedRatio([...weights, zero], k, span);
+            combined = model.expandedRatio([...weights, rise], k, span);
+        } else {
+            let u = interpolate(a.standardUncertainty, b.standardUncertainty);
+            expanded = sameK ? interpolate(a.expandedUncertainty, b.expandedUncertainty) : multiply(u, k);
+            if (isNegative(expanded)) expanded = u = zero;
+            combined = isZero(liveU) ? expanded : multiply(quadrature(u, liveU), k);
+        }
         const correctedValue = metrologicalValue({
             value: subtract(live.value, negate(correction)), unit: this.unit, prefix: live.prefix,
-            uncertainty: !isZero(combined) || live.uncertainty ? uncertainty({
-                magnitude: combined, coverageFactor: k, distribution: 'normal',
-                coverageProbability: compareDecimal(k, two) === 0 ? decimal(95n, -2) : undefined,
+            uncertainty: gum || !isZero(combined) || live.uncertainty ? uncertainty({
+                magnitude: combined, coverageFactor: k, distribution: gum ? undefined : 'normal',
+                coverageProbability: !gum && compareDecimal(k, two) === 0 ? decimal(95n, -2) : undefined,
             }) : undefined,
         });
         return {
