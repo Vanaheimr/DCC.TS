@@ -28,6 +28,9 @@ Guidelines and invariants for AI coding agents working in this repository.
    - `DCCSchema.validate` must operate completely offline using `src/schemas/v3.4.0.generated.ts`. Whenever files in `schemas/v3.4.0/` change, run `npm run generate:schemas` (verified by `npm run check:schemas`).
 5. **Schema-Aware mCBOR JSON Projection:**
    - Never rely on blind `'auto'` reading detection across free-text certificate fields; use schema-aware path predicates (such as `isProjectedReadingPath` in `src/metrology/cborJson.ts`) so prose strings like `"1 h"` are never misencoded as CBOR Tag 44252 readings.
+6. **Clean Modularity & Packaging Discipline:**
+   - The tarball thresholds in `tests/bundle.test.ts` (`< 10 MB` unpacked, `< 150` files) are generous safety guardrails against accidental packaging mishaps — **not** an excuse for sloppy architecture, multi-thousand-line monoliths, duplicated helpers, or leaked internal declarations.
+   - Split large subsystems into focused, cohesive modules, keep internal helpers out of public barrels (`src/index.ts`, `src/crypto.ts`) so `scripts/finish-build.ts` prunes internal `.d.ts` files automatically, and never paper over bloat with manual `!dist/...` negation globs in `package.json` or ad-hoc minification hacks.
 
 ## 3. Verification Pipeline
 
