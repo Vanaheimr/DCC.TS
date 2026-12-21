@@ -16,6 +16,6 @@ const shared: Options = {
 };
 
 export default defineConfig([
-    { ...shared, entry: ['src/index.ts'] },
+    { ...shared, entry: ['src/index.ts'], minifyWhitespace: true },
     { ...shared, entry: ['src/crypto.ts'], noExternal: [/^@noble\//], minify: true, sourcemap: false },
 ]);

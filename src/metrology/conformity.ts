@@ -27,8 +27,8 @@ import { at, divide, pow, scaled, value } from './monteCarloMath.js';
 
 /** Inclusive limits in a common unit. Omit one side for a one-sided requirement. */
 export interface DCCConformityLimits {
-    readonly lower?: DecimalInput;
-    readonly upper?: DecimalInput;
+    readonly lower?: DecimalInput | undefined;
+    readonly upper?: DecimalInput | undefined;
 }
 
 /** Binary decision and posterior probabilities for one measured item. */

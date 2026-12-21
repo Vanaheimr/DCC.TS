@@ -370,6 +370,52 @@ Normal probabilities use fixed-point arithmetic and truncate tails beyond
 The normal process calculation uses numerical quadrature and reports 18
 decimal places. A rounded zero can represent a very small nonzero risk.
 
+### Issue and verify DCC conformity statements
+
+`DCCDecisionRule` connects [ILAC-G8:09/2019 §4.2](https://sys.global-aci.org/uploads/documents/ILAC_G8_09_2019.pdf#page=9)
+and [JCGM 106 §8](https://www.bipm.org/documents/20126/2071204/JCGM_106_2012_E.pdf)
+to the DCC 3.4.0-rc.4 statement model. Agree the rule and boundary convention
+before measuring. This example uses a guard equal to the expanded uncertainty
+of each reading.
+
+```ts
+import { DCCConformity, DCCDecisionRule, DCCQuantity, DSIExpandedMU, DSIReal } from '@vanaheimr/dcc';
+
+const rule = new DCCDecisionRule(new DCCConformity({ upper: 1 }), '\\volt', 'nonBinary', 1);
+const reading = new DSIReal({
+    value: '.85', unit: '\\volt',
+    uncertainty: new DSIExpandedMU({ valueExpandedMU: '.2', coverageFactor: 2 }),
+});
+const quantity = new DCCQuantity({ value: reading, id: 'q1' });
+const statement = rule.createStatement([quantity]);  // conditionalPass
+const consistent = rule.matches(statement, [quantity]);
+```
+
+Use the returned metadata in the administrative statements before signing.
+Supply one or more distinct, identified D-SI real quantities in the same
+unit. The ordered `refId` tokens correspond to one `dcc:conformity` for a
+singleton or the entries of `dcc:conformityXMLList` for multiple readings.
+
+- `binary` accepts both acceptance endpoints. Choose simple limits, fixed
+  asymmetric acceptance limits or a guard. A negative guard widens acceptance.
+- `nonBinary` uses non-negative inward guards. With upper tolerance T and
+  width w > 0, x < T − w gives `pass`, T − w ≤ x ≤ T gives `conditionalPass`,
+  T < x ≤ T + w gives `conditionalFail` and x > T + w gives `fail`.
+  Mirror this at a lower limit. Zero guard includes the tolerance endpoint.
+  These tie choices are part of the agreed convention.
+- `passOnly` reports `pass` or `noPass`. `failOnly` reports `noFail` or `fail`.
+  These are optional DCC reporting conventions beyond ILAC's four outcomes.
+
+A multiplier uses w = r × U directly from each `si:expandedMU`. Omit it for
+fixed limits. An inverted acceptance interval is invalid. The binary limits
+returned by `limitsFor` support the separate JCGM 106 risk calculation.
+
+`DCC-Decision/1` in `dcc:convention` is a local description of the mode,
+limits, guard and exact unit text. An asterisk denotes an open-ended side.
+Verify with the independently agreed rule and ordered quantities.
+`matches` checks this description, references, scalar/list shape and
+recomputed statuses. Validate the schema and signatures separately.
+
 ### 2. Build an Eichrecht DC Fast-Charger Calibration Certificate with `MetrologicalCBOR`
 
 ```ts
