@@ -18,13 +18,13 @@
 /**
  * Browser-VM & npm tarball verification for `@vanaheimr/dcc`.
  *
- * Evaluates both `@vanaheimr/metrological-cbor` and `dist/index.cjs` inside a sterile V8 VM
+ * Evaluates both `@vanaheimr/metrological-cbor` and `dist/index.js` inside a sterile V8 VM
  * context exposing **only** standard Web/ECMAScript globals (no `process`, no `Buffer`,
  * no `__dirname`, no Node built-ins), then exercises offline XSD 1.0 validation,
  * DCC v3.4.0 construction/parsing, CBOR Tag 44252 round-tripping, and 24-digit `bigint` precision.
  */
 
-import { execSync }                               from 'node:child_process';
+import { execFileSync, execSync }                 from 'node:child_process';
 import { existsSync, readFileSync, rmSync }       from 'node:fs';
 import { dirname, posix, resolve }                from 'node:path';
 import { fileURLToPath }                          from 'node:url';
@@ -34,10 +34,9 @@ import ts, { preProcessFile }                     from 'typescript';
 import { beforeAll, describe, expect, it }        from 'vitest';
 
 const root        = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const cjsBundle   = resolve(root, 'dist', 'index.cjs');
 const esmBundle   = resolve(root, 'dist', 'index.js');
-const mcborBundle = resolve(root, 'node_modules', '@vanaheimr', 'metrological-cbor', 'dist', 'index.cjs');
-const built       = existsSync(cjsBundle) && existsSync(esmBundle) && existsSync(mcborBundle);
+const mcborBundle = resolve(root, 'node_modules', '@vanaheimr', 'metrological-cbor', 'dist', 'index.js');
+const built       = existsSync(esmBundle) && existsSync(mcborBundle);
 
 function createBrowserGlobals(): Record<string, unknown> {
     const globals: Record<string, unknown> = {
@@ -76,6 +75,13 @@ function createBrowserGlobals(): Record<string, unknown> {
     return globals;
 }
 
+/** Rewrites the exports of a published ES module, so that a VM context can load it without a module loader. */
+function asCommonJs(path: string): string {
+    return ts.transpileModule(readFileSync(path, 'utf8'), {
+        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2023 },
+    }).outputText;
+}
+
 function loadInBrowserSandbox(): {
     readonly dccLib: Record<string, unknown>;
     readonly mcbor:  Record<string, unknown>;
@@ -87,15 +93,15 @@ function loadInBrowserSandbox(): {
         exports: {},
     };
     mcborSandbox['globalThis'] = mcborSandbox;
-    runInContext(readFileSync(mcborBundle, 'utf8'), createContext(mcborSandbox), {
-        filename: 'metrological-cbor.cjs',
+    runInContext(asCommonJs(mcborBundle), createContext(mcborSandbox), {
+        filename: 'metrological-cbor.js',
     });
     const mcborExports: Record<string, unknown> = {
         ...(mcborSandbox['exports'] as Record<string, unknown>),
         ...((mcborSandbox['module'] as { exports: Record<string, unknown> }).exports),
     };
 
-    // 2. Load @vanaheimr/dcc in a zero-Node-global browser VM whose CJS `require`
+    // 2. Load @vanaheimr/dcc in a zero-Node-global browser VM whose `require`
     //    can ONLY resolve its single declared runtime dependency `@vanaheimr/metrological-cbor`.
     const dccSandbox: Record<string, unknown> = {
         ...createBrowserGlobals(),
@@ -109,8 +115,8 @@ function loadInBrowserSandbox(): {
         },
     };
     dccSandbox['globalThis'] = dccSandbox;
-    runInContext(readFileSync(cjsBundle, 'utf8'), createContext(dccSandbox), {
-        filename: 'dcc.cjs',
+    runInContext(asCommonJs(esmBundle), createContext(dccSandbox), {
+        filename: 'dcc.js',
     });
 
     const dccExports: Record<string, unknown> = {
@@ -210,11 +216,9 @@ describe.runIf(built)('built bundle inside a pure browser VM (zero Node globals)
 
 describe.runIf(built)('bundle source hygiene', () => {
 
-    let cjsSource: string;
     let esmSource: string;
 
     beforeAll(() => {
-        cjsSource = readFileSync(cjsBundle, 'utf8');
         esmSource = readFileSync(esmBundle, 'utf8');
     });
 
@@ -223,21 +227,17 @@ describe.runIf(built)('bundle source hygiene', () => {
         ['Buffer',         /(?<![.#\w$])Buffer\b/],
         ['__dirname',      /\b__dirname\b/],
         ['node: imports',  /["']node:/],
-    ])('contains no %s in ESM or CJS output', (_label, pattern) => {
-        expect(pattern.test(cjsSource)).toBe(false);
+    ])('contains no %s in the output', (_label, pattern) => {
         expect(pattern.test(esmSource)).toBe(false);
     });
 
     it('only externalizes @vanaheimr/metrological-cbor', () => {
-        const cjsRequires = [...cjsSource.matchAll(/(?<![.#\w$])require\s*\(\s*["']([^"']+)["']\s*\)/g)].map(m => m[1]);
-        expect(cjsRequires.every(spec => spec === '@vanaheimr/metrological-cbor')).toBe(true);
-
+        expect(/(?<![.#\w$])require\s*\(/.test(esmSource)).toBe(false);
         const esmImports = [...esmSource.matchAll(/\bfrom\s*["']([^"']+)["']/g)].map(m => m[1]);
         expect(esmImports).toEqual(['@vanaheimr/metrological-cbor']);
     });
 
-    it('carries exactly one sourceMappingURL comment per bundle', () => {
-        expect(cjsSource.match(/\/\/# sourceMappingURL=/g)?.length).toBe(1);
+    it('carries exactly one sourceMappingURL comment', () => {
         expect(esmSource.match(/\/\/# sourceMappingURL=/g)?.length).toBe(1);
     });
 
@@ -263,9 +263,9 @@ describe.runIf(built)('published TypeScript declarations', () => {
     `;
 
     it.each([
-        ['Node16',   'consumer.cts', importing],
-        ['Node16',   'required.cts', requiring],
         ['Node16',   'consumer.mts', importing],
+        ['Node20',   'consumer.cts', importing],
+        ['Node20',   'required.cts', requiring],
         ['NodeNext', 'consumer.cts', importing],
         ['NodeNext', 'consumer.mts', importing],
         ['ESNext',   'consumer.ts',  importing],
@@ -287,9 +287,22 @@ describe.runIf(built)('published TypeScript declarations', () => {
         const program = ts.createProgram([file], options, host);
         expect(ts.getPreEmitDiagnostics(program).map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n'))).toEqual([]);
 
-        const extension = name.endsWith('.cts') ? '.d.cts' : '.d.ts';
-        const used = program.getSourceFiles().map(f => f.fileName).filter(path => /\/dist\/(?:index|crypto)\.d\./.test(path) && !path.includes('node_modules'));
-        expect(used.map(path => path.slice(path.lastIndexOf('/') + 1)).sort()).toEqual(['crypto' + extension, 'index' + extension]);
+        const used = program.getSourceFiles().map(f => f.fileName);
+        for (const entry of ['index', 'crypto']) {
+            expect(used.some(path => path.endsWith(`/dist/${entry}.d.ts`) && !path.includes('node_modules'))).toBe(true);
+        }
+    });
+
+    it('loads as one module through import and require', () => {
+        // In a Node.js process of its own, since Vitest loads modules its own way.
+        const code = `
+            import { createRequire } from 'node:module';
+            import { DCCError } from '@vanaheimr/dcc';
+            import { DCCKey } from '@vanaheimr/dcc/crypto';
+            const require = createRequire(process.cwd() + '/');
+            process.stdout.write(String(require('@vanaheimr/dcc').DCCError === DCCError && require('@vanaheimr/dcc/crypto').DCCKey === DCCKey));
+        `;
+        expect(execFileSync(process.execPath, ['--input-type=module', '--eval', code], { cwd: root, encoding: 'utf8' })).toBe('true');
     });
 
 });
@@ -324,12 +337,10 @@ describe.runIf(built)('npm pack --dry-run publishable tarball contents', () => {
         }
     });
 
-    it('includes dual ESM/CJS bundles, TypeScript declarations, bundled PTB XSDs, and license/docs', () => {
+    it('includes ESM bundles, TypeScript declarations, bundled PTB XSDs, and license/docs', () => {
         expect(paths).toContain('dist/index.js');
-        expect(paths).toContain('dist/index.cjs');
         expect(paths).toContain('dist/index.d.ts');
         expect(paths).toContain('dist/crypto.js');
-        expect(paths).toContain('dist/crypto.cjs');
         expect(paths).toContain('dist/crypto.d.ts');
         expect(paths).toContain('schemas/v3.4.0/dcc.xsd');
         expect(paths).toContain('schemas/v3.4.0/dcc-3.4.0-rc.4.sch');
@@ -372,12 +383,10 @@ describe.runIf(built)('npm pack --dry-run publishable tarball contents', () => {
         }
 
         expect(packagedDts).toStrictEqual(reachable);
-        expect(new Set(paths.filter(path => path.endsWith('.d.cts')))).toStrictEqual(
-            new Set([...reachable].map(path => path.replace(/\.d\.ts$/, '.d.cts'))));
     });
 
     it('keeps source-map line/column mappings while omitting duplicated inline sourcesContent', () => {
-        for (const mapRel of ['dist/index.js.map', 'dist/index.cjs.map']) {
+        for (const mapRel of ['dist/index.js.map']) {
             expect(paths).toContain(mapRel);
             const parsed = JSON.parse(readFileSync(resolve(root, mapRel), 'utf8')) as {
                 sources?: unknown[];

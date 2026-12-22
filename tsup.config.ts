@@ -1,7 +1,9 @@
 import { defineConfig, type Options } from 'tsup';
 
 const shared: Options = {
-    format:     ['esm', 'cjs'],
+    // ESM only. All supported Node.js versions can `require()` it, and a second build
+    // would load every class twice where a project uses both.
+    format:     ['esm'],
     target:     'es2023',
     platform:   'neutral',
     dts:        false,
@@ -10,9 +12,6 @@ const shared: Options = {
     treeshake:  true,
     splitting:  false,
     tsconfig:   'tsconfig.build.json',
-    outExtension({ format }) {
-        return { js: format === 'esm' ? '.js' : '.cjs' };
-    },
 };
 
 export default defineConfig([

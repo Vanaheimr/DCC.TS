@@ -6,8 +6,8 @@ Guidelines and invariants for AI coding agents working in this repository.
 
 - **Package:** `@vanaheimr/dcc` — pure TypeScript implementation of the **PTB Digital Calibration Certificate (DCC v3.4.0, bundled `schemaVersion="3.4.0-rc.4"`)** and **Digital System of Units (D-SI v2.3.0)** standards, supporting both **DCC-XML (W3C XMLDSig)** and **deterministic binary `mCBOR-DCC (v1)` (RFC 9052 `COSE_Sign` CBOR Tag `98`)**.
 - **Public Entry Points:**
-  - `.` (`src/index.ts` → `dist/index.{js,cjs,d.ts,d.cts}`) — core DCC/D-SI domain models, hardened XML/XSD/Schematron validators, `DCCXmlSignature` & `DCCMcborSignature` signers/verifiers, `mCBOR-DCC` codec, and GUM/Monte Carlo/calibration/conformity/Eichrecht metrology (`@vanaheimr/metrological-cbor` is the **only** runtime dependency).
-  - `./crypto` (`src/crypto.ts` → `dist/crypto.{js,cjs,d.ts,d.cts}`) — optional key generation, SPKI/PKCS#8/encrypted PEM import & export, and cryptographic providers (`DCCKey`), combining WebCrypto with bundled, pinned `@noble/curves`, `@noble/hashes`, and `@noble/post-quantum`.
+  - `.` (`src/index.ts` → `dist/index.{js,d.ts}`) — core DCC/D-SI domain models, hardened XML/XSD/Schematron validators, `DCCXmlSignature` & `DCCMcborSignature` signers/verifiers, `mCBOR-DCC` codec, and GUM/Monte Carlo/calibration/conformity/Eichrecht metrology (`@vanaheimr/metrological-cbor` is the **only** runtime dependency).
+  - `./crypto` (`src/crypto.ts` → `dist/crypto.{js,d.ts}`) — optional key generation, SPKI/PKCS#8/encrypted PEM import & export, and cryptographic providers (`DCCKey`), combining WebCrypto with bundled, pinned `@noble/curves`, `@noble/hashes`, and `@noble/post-quantum`.
 - **Related Repositories:**
   - [`Vanaheimr/MetrologicalCBOR.TS`](https://github.com/Vanaheimr/MetrologicalCBOR.TS) (`@vanaheimr/metrological-cbor`, IANA CBOR Tag 44252) — the **only** permitted runtime dependency in `dependencies`.
   - [`Vanaheimr/DCC.NET`](https://github.com/Vanaheimr/DCC.NET) — the .NET sister implementation (maintain byte-for-byte wire compatibility across canonical DCC-XML, XMLDSig profiles, `mCBOR-DCC (v1)`, and `COSE_Sign` Tag `98`).
@@ -55,7 +55,7 @@ Guidelines and invariants for AI coding agents working in this repository.
 
 ## 3. Verification Pipeline
 
-Use `npm ci` with Node.js 24.11.0+ in the 24.x line or Node.js 26+ for the build (`tsup` v9). The published package requires Node.js 24.11.0+ to match `@vanaheimr/metrological-cbor` 0.14.0. CI installs the tarball on 24.11.0 and exercises both entry points via ESM and CommonJS. When changing the minimum, update the root engine in both package files, CI, nightly and tag workflows, and the contributor and release documentation.
+Use `npm ci` with Node.js 24.11.0+ in the 24.x line or Node.js 26+ for the build (`tsup` v9). The published package requires Node.js 24.11.0+ to match `@vanaheimr/metrological-cbor` 0.14.0. CI installs the tarball on 24.11.0 and exercises both entry points via `import` and `require`. When changing the minimum, update the root engine in both package files, CI, nightly and tag workflows, and the contributor and release documentation.
 
 Before committing or opening a PR, run the full verification gate:
 
@@ -68,7 +68,7 @@ This executes, in order:
 2. `npm run check:traceability` — verifies implementation symbols, test references and the generated matrix. Edit `scripts/traceability/requirements.json` and run `npm run generate:traceability` when references change.
 3. `npm run typecheck` — strict TypeScript check for both Node (`tsconfig.json`) and browser with DOM types and no Node globals (`tsconfig.browser.json`).
 4. `npm run lint` — strict `typescript-eslint` (`--max-warnings=0`), including the float ban in `src/dsi/`, `src/metrology/`, and `src/schemas/schematron*.ts` plus the `DCCError`-only throw rule across `src/`.
-5. `npm run build` — builds dual ESM/CJS bundles for `.` and `./crypto`, emits `.d.ts` declarations, deduplicates `sourceMappingURL` comments, strips inline `sourcesContent` from `.map` files, prunes unreachable internal `.d.ts` files and writes a `.d.cts` twin of each remaining one for CommonJS consumers (`scripts/finish-build.ts`).
+5. `npm run build` — builds the ESM bundles for `.` and `./crypto`, emits `.d.ts` declarations, deduplicates `sourceMappingURL` comments, strips inline `sourcesContent` from `.map` files, and prunes unreachable internal `.d.ts` files (`scripts/finish-build.ts`). Do not add a CommonJS build, since projects that use both would load every class twice.
 6. `npm test` with the traceability reporter — runs all unit, XSD & Schematron conformance, `fast-check` fuzzing (`DCC_PROPERTY_SEED`, `DCC_FUZZ_RUNS`), example, `npm pack --dry-run`, and browser-VM bundle tests.
 7. `npm run docs:api` — builds the TypeDoc API reference (including `README.md`) into `docs/api/`, treating unexported public-surface symbols (`notExported`) and broken links (`invalidLink`) as errors.
 

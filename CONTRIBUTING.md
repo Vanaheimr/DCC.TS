@@ -21,7 +21,7 @@ npm run examples
 ```
 
 `npm run verify` runs the embedded schema and traceability checks, both TypeScript checks
-(Node and browser with DOM types and no Node globals), ESLint, the dual ESM/CJS build, all
+(Node and browser with DOM types and no Node globals), ESLint, the ESM build, all
 unit, XSD and Schematron conformance, fuzzing and browser-VM bundle tests, and the TypeDoc API
 reference build — the same sequence as CI. Run it before opening a pull request.
 
@@ -100,7 +100,7 @@ documentation, commit messages, issues and pull requests.
   test alongside negative tests for inputs that must be rejected.
 - `tests/fuzz/roundtrip.test.ts` exercises property-based round-trips across
   D-SI XML, DCC XML, and mCBOR Tag 44252 (`DCC_PROPERTY_SEED`, `DCC_FUZZ_RUNS`).
-- `tests/bundle.test.ts` executes the built CJS bundle inside a sterile V8 VM
+- `tests/bundle.test.ts` executes the built ESM bundle inside a sterile V8 VM
   context without `Buffer`, `process`, `require`, or Node globals, and checks
   the `npm pack --dry-run` file manifest.
 - Cross-implementation XML interoperability with

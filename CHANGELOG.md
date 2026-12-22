@@ -69,7 +69,6 @@ Until 1.0.0 the public API may change in minor releases.
 
 ### Fixed
 
-- Ship `.d.cts` declarations for `@vanaheimr/dcc` and `@vanaheimr/dcc/crypto`. TypeScript projects that compile to CommonJS with `module: node16` or `node18` previously failed with TS1479.
 - Name the supported schema version and `allowFinalReleaseVersion` when XSD validation rejects `schemaVersion`. XML signatures now report the required version `3.4.0-rc.4` instead of `Expected DCC 3.4.0`.
 - Treat only space, tab, carriage return and line feed as XML whitespace. Other Unicode spaces such as U+00A0 between elements are now XSD errors, and a syntax error outside the root element.
 - Reject undeclared namespace prefixes that match `Object.prototype` members, such as `constructor`, and accept a declared `__proto__` prefix.
@@ -77,6 +76,7 @@ Until 1.0.0 the public API may change in minor releases.
 
 ### Changed
 
+- **Breaking:** Publish ESM only. `dist/index.cjs` and `dist/crypto.cjs` are gone. Every supported Node.js version loads the ESM build with `require()`, and projects that used both builds had every class twice. TypeScript projects that compile to CommonJS need `module: node20` or `nodenext`. With `node16` and `node18` they failed with TS1479 before, too.
 - Run the package smoke test in CI independently of the platform matrix, and enforce minimum coverage in the nightly run.
 - Update `@vanaheimr/metrological-cbor` to `^0.14.0` and raise the Node.js runtime minimum to 24.11.0.
 - Unify runtime error handling onto typed `DCCError` subclasses across XMLDSig/key handling (`DCCSignatureError`), COSE/mCBOR (`DCCMcborError`), and GUM/Monte Carlo/calibration/conformity (`DCCMetrologyError`), enforced by ESLint across `src/`.

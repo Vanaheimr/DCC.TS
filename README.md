@@ -98,7 +98,7 @@ npm install @vanaheimr/dcc @vanaheimr/metrological-cbor
 - **Entry points:**
   - `@vanaheimr/dcc` — core DCC/D-SI domain model, XML/XSD/Schematron validators, `DCCXmlSignature` & `DCCMcborSignature` signers/verifiers, `mCBOR-DCC` codec, and GUM/Monte Carlo/calibration/conformity/Eichrecht metrology (`@vanaheimr/metrological-cbor` `^0.14.0` is the **only** runtime dependency).
   - `@vanaheimr/dcc/crypto` — optional key generation, SPKI/PKCS#8/encrypted PEM import & export, and cryptographic providers (`DCCKey`) backed by standard WebCrypto and bundled `@noble/curves`, `@noble/hashes`, and `@noble/post-quantum`.
-- **Module formats:** Dual ESM (`dist/index.js`, `dist/crypto.js`) + CommonJS (`dist/index.cjs`, `dist/crypto.cjs`) + TypeScript declarations for both (`.d.ts` and `.d.cts`).
+- **Module format:** ESM (`dist/index.js`, `dist/crypto.js`) with TypeScript declarations. CommonJS code can load it with `require()`. TypeScript projects that compile to CommonJS need `module: node20` or `nodenext`.
 - **Environments:** Node.js `>= 24.11.0`, Browsers, Web Workers, Deno, Cloudflare Workers (`platform: "neutral"`).
 
 ---
@@ -1029,7 +1029,7 @@ npm run typecheck
 # Strict ESLint (float ban in src/dsi/, src/metrology/, src/schemas/schematron* + typed DCCError throws)
 npm run lint
 
-# Build dual ESM + CJS bundles with pruned .d.ts and .d.cts declarations
+# Build the ESM bundles with pruned .d.ts declarations
 npm run build
 
 # Run unit, XSD/Schematron conformance, fast-check fuzzing, and sterile browser-VM bundle tests

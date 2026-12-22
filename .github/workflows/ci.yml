@@ -92,7 +92,7 @@ jobs:
       - name: Pack tarball
         run: npm pack --pack-destination /tmp
 
-      - name: Install tarball into a clean project and verify ESM import & CommonJS require
+      - name: Install tarball into a clean project and verify import & require
         run: |
           mkdir -p /tmp/smoke && cd /tmp/smoke
           npm init -y > /dev/null
@@ -107,7 +107,7 @@ jobs:
             if (DCCSchema.SCHEMA_VERSION !== "3.4.0-rc.4") throw new Error("unexpected schema version");
             const hybrid = toDSIHybridWithCoherentSI(kilowattHours("50.000"));
             if (!hybrid.areRealsPhysicallyConsistent()) throw new Error("hybrid consistency check failed");
-            console.log("ESM import ok");
+            console.log("import ok");
           '
           node --input-type=commonjs -e '
             const { DCCSchema, kilowattHours, toDSIHybridWithCoherentSI } = require("@vanaheimr/dcc");
@@ -116,5 +116,5 @@ jobs:
             if (DCCSchema.SI_SCHEMA_VERSION !== "2.3.0") throw new Error("unexpected D-SI version");
             const hybrid = toDSIHybridWithCoherentSI(kilowattHours("1.10"));
             if (hybrid.representations.length !== 2) throw new Error("unexpected hybrid representations");
-            console.log("CommonJS require ok");
+            console.log("require ok");
           '
