@@ -12,8 +12,8 @@ This package is the TypeScript counterpart of [`Vanaheimr/DCC.NET`](https://gith
 
 Cross-implementation interoperability is checked continuously by [`Vanaheimr/DCCConformanceTests`](https://github.com/Vanaheimr/DCCConformanceTests): `@vanaheimr/dcc`, [`DCC.NET`](https://github.com/Vanaheimr/DCC.NET), PTB [`dcclib`](https://gitlab1.ptb.de/d-ptb/dcc/dcclib) (lxml XSD validation), and PTB [`dcc-js`](https://gitlab1.ptb.de/d-ptb/dcc/development/dcc-js) validate shared positive and negative DCC 3.4.0-rc.4 test vectors, and every writer's serialized certificates are read back by the other implementations and re-validated against the PTB XSD.
 
-> **Release status:** This README describes version `0.4.0`. It is ESM only and requires Node.js `>= 24.11.0`.
-> The [changelog](https://github.com/Vanaheimr/DCC.TS/blob/master/CHANGELOG.md) lists what changed since `0.3.0`.
+> **Release status:** This README describes version `0.5.0`. It is ESM only and requires Node.js `>= 24.11.0`.
+> The [changelog](https://github.com/Vanaheimr/DCC.TS/blob/master/CHANGELOG.md) lists what changed since `0.4.0`.
 > The bundled PTB schema is the release candidate `3.4.0-rc.4`.
 
 ## Contents
@@ -223,7 +223,7 @@ const certifiedVoltage = samplesToDSIReal(
 const cert = new DigitalCalibrationCertificate({
     reportTitle: { de: 'Kalibrierschein', en: 'Calibration Certificate' },
     administrativeData: {
-        dccSoftware: [new DCCSoftware({ name: '@vanaheimr/dcc', release: '0.4.0' })],
+        dccSoftware: [new DCCSoftware({ name: '@vanaheimr/dcc', release: '0.5.0' })],
         coreData: {
             countryCodeISO3166_1:      'DE',
             usedLangCodeISO639_1:      ['de', 'en'],
@@ -276,7 +276,7 @@ console.log(certifiedVoltage.isCompatibleWith(liveVoltage)); // true
 ```
 
 This short example is XSD-valid. It does not satisfy the stricter Vanaheimr
-Schematron profile, which also expects a software release such as `v0.4.0`
+Schematron profile, which also expects a software release such as `v0.5.0`
 and `usedMethods` and `influenceConditions` for each quantity. Call
 `cert.validate({ schematron: true })` to list the findings.
 

@@ -9,6 +9,14 @@ Until 1.0.0 the public API may change in minor releases.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
+Only COSE signatures with an X.509 certificate change. XML signatures, unsigned
+binary certificates and COSE signatures without a certificate keep their format.
+0.4.0 can verify the new signatures. To verify older signatures that carry a
+certificate, including those from DCC.NET, set `allowLegacyUnprotectedCertificate`.
+See [X.509 signer binding](https://github.com/Vanaheimr/DCC.TS/blob/master/docs/cose.md#x509-signer-binding).
+
 ### Changed
 
 - Update `@vanaheimr/cose` to `^0.20.0`.
@@ -164,7 +172,8 @@ certificates and COSE signatures keep their format.
 - **Dual Neutral Build & Verification Suite:**
   - Dual ESM (`dist/index.js`) + CommonJS (`dist/index.cjs`) + TypeScript declarations (`dist/index.d.ts`) running identically in Node.js `>= 22.18` and Browsers (verified inside a zero-Node-global V8 VM sandbox and `fast-check` property-based test suite).
 
-[Unreleased]: https://github.com/Vanaheimr/DCC.TS/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Vanaheimr/DCC.TS/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Vanaheimr/DCC.TS/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Vanaheimr/DCC.TS/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Vanaheimr/DCC.TS/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Vanaheimr/DCC.TS/compare/v0.1.0...v0.2.0
