@@ -177,6 +177,7 @@ export const DCCXmlSignature = {
                 if (!matches) throw invalidSig('Invalid reference or digest');
                 let keys = report.keys;
                 if (report.importer) {
+                    check.unavailable = true;
                     const embedded = single(single(block,'KeyInfo'),'DEREncodedKeyValue',ds11);
                     keys = [await report.importer(id,base64ToBytes(elementText(embedded)))];
                 }

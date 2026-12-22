@@ -93,16 +93,16 @@ material retain their original encoding.
 
 ### Interoperability with DCC.NET
 
-DCC.NET currently writes `x5chain` into the unprotected signer header without a
-thumbprint. DCC.TS therefore rejects its signatures by default as soon as they
-carry a certificate. Verify them with `allowLegacyUnprotectedCertificate: true`
-and do not attribute the certificate subject to the signer. DCC.NET signatures
-without a certificate are unaffected.
+DCC.NET builds with `DCCMcborSignature.SignWithCertificateChain` write
+protected `x5chain` and verify both bindings above. Both implementations
+can verify the embedded leaf without a separate `spki` hint. The
+[interop suite](https://github.com/Vanaheimr/DCCConformanceTests/blob/master/mcbor_suite.py)
+checks the exact order of certificates and tests trusted and embedded keys separately.
 
-DCC.NET accepts both DCC.TS bindings but does not check them. It ignores a
-protected `x5chain` and reports no certificate subject for it. Without the
-`spki` header it then needs a trusted key. Use `certificateBinding: 'x5t'` if
-DCC.NET must read the certificate or `includeSpki` is false.
+Older DCC.NET builds write unprotected chains and ignore protected `x5chain`
+when reading. Apply the migration guidance above to existing signatures.
+For these older readers a successful signature check alone provides no
+evidence that the reader checked a certificate binding.
 
 ### Path validation
 

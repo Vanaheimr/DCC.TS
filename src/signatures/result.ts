@@ -44,6 +44,10 @@ export interface DCCSignatureResult {
     readonly policyStatus: DCCCheckStatus;
     readonly schema: DCCCheckStatus;
     readonly schematron: DCCCheckStatus;
+    /** Valid requires both XSD and Schematron. A failed XSD alone is conclusive. */
+    readonly domainValidity: DCCCheckStatus;
+    /** Strict document acceptance requires authentication, policy and full domain validation. */
+    readonly accepted: boolean;
     readonly validation?: DCCValidationResult | undefined;
     readonly signers: readonly DCCSignerResult[];
     readonly isHybridProtected: boolean;
@@ -51,4 +55,11 @@ export interface DCCSignatureResult {
     readonly signatures: readonly DCCSignatureAlgorithm[];
     readonly errors: readonly string[];
     readonly errorCodes: readonly DCCErrorCode[];
+}
+
+/** Keep the version 1 audit encoding stable by deriving the verdict from recorded evidence. */
+export function verdict(result: Pick<DCCSignatureResult, 'schema' | 'schematron' | 'allValid' | 'authenticated'>):
+    Pick<DCCSignatureResult, 'domainValidity' | 'accepted'> {
+    const domainValidity = result.schema === 'valid' ? result.schematron : result.schema;
+    return { domainValidity, accepted: result.allValid && result.authenticated && domainValidity === 'valid' };
 }

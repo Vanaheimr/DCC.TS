@@ -51,7 +51,7 @@ for (const format of ['XML', 'COSE']) describe(format + ' verification evidence'
         const result = await verify(signed, { trustedKeys, validateSchematron: true });
         expect(result).toMatchObject({
             integrity: 'valid', authenticated: true, keyTrust: 'trusted', policyStatus: 'valid',
-            schema: 'valid', schematron: 'invalid', allValid: false, signers: [{ trustedKeyIndex: 0 }],
+            domainValidity: 'invalid', accepted: false, schema: 'valid', schematron: 'invalid', allValid: false, signers: [{ trustedKeyIndex: 0 }],
         });
         expect(result.validation?.findings.some(f => f.source === 'Schematron')).toBe(true);
         expect(Object.isFrozen(result.signers[0])).toBe(true);
@@ -61,6 +61,26 @@ for (const format of ['XML', 'COSE']) describe(format + ' verification evidence'
         const wrong = await DCCKey.generateKey('ed25519');
         expect(await verify(signed, { trustedKeys: [wrong] })).toMatchObject({
             integrity: 'invalid', authenticated: false, keyTrust: 'notEstablished', allValid: false,
+        });
+    });
+
+    it('requires explicit trust and full domain validation for strict acceptance', async () => {
+        const signingKey = await DCCKey.generateKey('p256');
+        const valid = DigitalCalibrationCertificate.parseValidated(xml.replace('>1.0.0<', '>v1.0.0<'));
+        const signed = format === 'XML' ? await valid.signToXmlString({ signingKey }) : await valid.signToMcborBytes({ signingKey });
+        const trustedKeys = [signingKey];
+        const full = { trustedKeys, validateSchematron: true };
+        expect(await verify(signed, full)).toMatchObject({
+            accepted: true, authenticated: true, domainValidity: 'valid', policyStatus: 'valid',
+        });
+        expect(await verify(signed, { trustedKeys, validateSchema: true })).toMatchObject({
+            accepted: false, authenticated: true, domainValidity: 'notChecked', allValid: true,
+        });
+        expect(await verify(signed, { ...embedded, validateSchematron: true })).toMatchObject({
+            accepted: false, authenticated: false, domainValidity: 'valid', allValid: true,
+        });
+        expect(await verify(signed, { ...full, policy: 'RequirePostQuantum' })).toMatchObject({
+            accepted: false, authenticated: true, domainValidity: 'valid', policyStatus: 'invalid',
         });
     });
 
@@ -91,7 +111,7 @@ it('retains cryptographic evidence for an XSD-invalid signed mCBOR payload', asy
     const invalid = DigitalCalibrationCertificate.parse(xml.replace('schemaVersion="3.4.0-rc.4"', 'schemaVersion="3.2.1"'));
     const bytes = await invalid.signToMcborBytes({ signingKey });
     expect(await DCCMcborSignature.verify(bytes, { trustedKeys: [signingKey], validateSchematron: true })).toMatchObject({
-        allValid: false, integrity: 'valid', authenticated: true, schema: 'invalid', schematron: 'notChecked',
+        allValid: false, integrity: 'valid', authenticated: true, domainValidity: 'invalid', accepted: false, schema: 'invalid', schematron: 'notChecked',
     });
 });
 

@@ -98,6 +98,8 @@ klären, bevor Referenzwerte geändert werden.
 
 ## 3. Prüfergebnis auswerten und Messung beurteilen
 
+`report.result.accepted` setzt eine erfolgreiche Authentifizierung, die erfüllte Signaturrichtlinie und den Status `valid` für XSD und Schematron voraus. Die gespeicherten Nachweise in `report.data.result` bleiben in Version 1 unverändert.
+
 | Nachweis | Auswertung |
 | --- | --- |
 | `signers[].attempts`, `integrity`, `keyTrust`, `authenticated` | Jeden Schlüsselversuch und Fingerabdruck prüfen. Eine gültige Signatur mit einem mitgelieferten Schlüssel allein belegt keine vertrauenswürdige Identität. |

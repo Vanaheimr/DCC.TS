@@ -24,6 +24,7 @@ import { DCCSchema } from '../schemas/dccSchema.js';
 import type { DCCValidationFinding } from '../schemas/validationResult.js';
 import { EMBEDDED_DCC_XSD, EMBEDDED_SI_FORMAT_XSD, EMBEDDED_XMLDSIG_XSD, EMBEDDED_SCHEMATRON } from '../schemas/v3.4.0.generated.js';
 import { DCCSignaturePolicy } from '../signatures/profiles.js';
+import { verdict } from '../signatures/result.js';
 import { DCCXmlSignature, type DCCVerifyOptions, type DCCSignatureResult, type DCCSignerResult } from '../signatures/xml.js';
 import { DEFAULT_XML_LIMITS, type ResolvedXmlParseLimits } from '../xml/parser.js';
 import { deterministicCbor, sha256, snapshot, utf8 } from './encoding.js';
@@ -82,7 +83,7 @@ export interface DCCAuditData {
         readonly xmlDsigSha256: string;
         readonly schematronSha256: string;
     };
-    readonly result: Omit<DCCSignatureResult, 'validation' | 'errors' | 'signers'>;
+    readonly result: Omit<DCCSignatureResult, 'validation' | 'errors' | 'signers' | 'domainValidity' | 'accepted'>;
     readonly findings: readonly Omit<DCCValidationFinding, 'message' | 'actual' | 'expected'>[];
     readonly signers: readonly DCCAuditedSigner[];
     readonly calculations: readonly DCCCalculation[];
@@ -143,6 +144,11 @@ function calculationRecords(records: readonly DCCCalculation[]): readonly DCCCal
 export class DCCAuditReport {
     private constructor(readonly data: DCCAuditData) {
         Object.freeze(this);
+    }
+
+    /** Full verification summary including the verdict derived from the unchanged v1 evidence. */
+    get result(): Omit<DCCSignatureResult, 'validation' | 'errors' | 'signers'> {
+        return Object.freeze({ ...this.data.result, ...verdict(this.data.result) });
     }
 
     toJSON(): DCCAuditData { return this.data; }

@@ -9,6 +9,14 @@ Until 1.0.0 the public API may change in minor releases.
 
 ## [Unreleased]
 
+### Added
+
+- XMLDSig and COSE verification results expose `domainValidity` for the
+  combined XSD and Schematron verdict and `accepted` for strict document
+  acceptance. Acceptance requires authentication and a satisfied signature
+  policy as well as valid domain checks. Audit reports derive both fields
+  from existing evidence, preserving the version 1 encoding.
+
 ## [0.5.0] - 2026-12-22
 
 Only COSE signatures with an X.509 certificate change. XML signatures, unsigned

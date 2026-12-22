@@ -20,7 +20,7 @@ import { DCCAuditError, DCCError, DCCSignatureError, type DCCErrorCode } from '.
 import type { DCCValidationResult } from '../schemas/validationResult.js';
 import { DCCSignaturePolicy, family, type DCCSignatureAlgorithm, type DCCVerificationKey } from './profiles.js';
 import type { DCCVerifyOptions } from './xml.js';
-import type { DCCSignerResult, DCCSignatureResult } from './result.js';
+import { verdict, type DCCSignerResult, type DCCSignatureResult } from './result.js';
 
 export function signatureLimit(count: number, max = 32): void {
     if (!Number.isSafeInteger(max) || max < 0 || count > max)
@@ -144,6 +144,7 @@ export class Verification {
         }
         const allValid = verified && policyOk && this.errors.length === 0;
         return Object.freeze({
+            ...verdict({ schema, schematron, allValid, authenticated }),
             allValid, authenticated, integrity, keyTrust: authenticated ? 'trusted' : verified ? 'untrusted' : 'notEstablished',
             policyStatus: verified ? policyOk ? 'valid' : 'invalid' : 'notChecked',
             schema, schematron, validation: this.validation, signers: Object.freeze(this.signers),

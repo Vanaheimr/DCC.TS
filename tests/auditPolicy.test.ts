@@ -85,6 +85,8 @@ describe('independent audit policy v1', () => {
             const packet = file('voltage.' + ext + '.audit.cbor');
             const { decision, report } = await approved.verifyPackage(packet, profilesForTest);
             const other = await strict.verifyPackage(packet, profilesForTest);
+            expect(report.result).toMatchObject({ accepted: true, domainValidity: 'valid', authenticated: true });
+            expect(other.report.result).toEqual(report.result);
             expect(decision).toMatchObject({ accepted: true, reasons: [], policy: { sha256: pin },
                 sourceSha256: hash(file('voltage.' + ext)), packageSha256: hash(packet), reportSha256: hash(report.toCbor()) });
             expect(report.data.calculations[0]).toMatchObject({ inputs: { value: '0.900' }, outputs: { status: 'conditionalPass' } });
@@ -100,6 +102,7 @@ describe('independent audit policy v1', () => {
         const { trust, reviewers } = await profiles();
         const packet = file('voltage.xml.audit.cbor');
         for (const result of [await policy.verifyXml(xml, trust), await policy.verifyMcbor(file('voltage.cbor'), trust)]) {
+            expect(result.report.result.accepted).toBe(true);
             expect(result.decision).toMatchObject({ accepted: false, reasons: [{ code: 'REVIEW_REQUIRED' }] });
         }
         await expect(policy.verifyXml(xml, reviewers)).rejects.toMatchObject({ code: 'ERR_TRUST_PROFILE_INVALID' });

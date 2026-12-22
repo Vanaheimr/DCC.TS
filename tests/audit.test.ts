@@ -53,6 +53,8 @@ describe('versioned verification reports', () => {
         const bytes = await cert.signToMcborBytes({ signingKey });
         const report = await DCCAuditReport.verifyMcbor(bytes, { trust, validateSchematron: true });
         expect(report.data.result.allValid).toBe(true);
+        expect(report.result).toMatchObject({ accepted: true, domainValidity: 'valid' });
+        expect(Object.isFrozen(report.result)).toBe(true);
         expect(hash(bytes)).toBe('f78a2ba2a1d58c272ee567f5921b43c065467bff465b75f2b530336c57f1bb4d');
         expect(hash(report.toJsonText())).toBe('2f9453154c4191cd7605c0905e85fdcec9171a5235d3dc640d7d048592adfc4a');
         expect(hash(report.toCbor())).toBe('c75b33269ff8d3f65c2b1c84de59926a8bd0c121b296cbd927ac715c5e271d87');

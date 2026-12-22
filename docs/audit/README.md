@@ -87,6 +87,8 @@ accepting a new baseline.
 
 ## 3. Read the result before evaluating the measurement
 
+`report.result.accepted` requires authentication, a satisfied signature policy and successful XSD and Schematron checks. The stored v1 evidence in `report.data.result` stays unchanged.
+
 | Evidence | Decision |
 | --- | --- |
 | `signers[].attempts`, `integrity`, `keyTrust`, `authenticated` | Check each attempt and pin. A valid signature under a supplied embedded key alone establishes no trusted identity. |

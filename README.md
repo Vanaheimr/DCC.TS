@@ -318,9 +318,8 @@ establish the signer's identity. An explicit `trustedKeys` list always takes
 precedence, including an empty list. `fromTrustedCertificate` extracts SPKI
 from an already trusted X.509 certificate and performs no chain checks.
 
-Both verifiers return independent evidence. For an authenticated certificate
-require `result.allValid && result.authenticated` and explicitly request the
-checks needed by your application. For example, pass
+Both verifiers return independent evidence. For strict document acceptance,
+require `result.accepted` and request the full profile. For example, pass
 `{ trustedKeys, policy: 'RequireHybrid', validateSchematron: true }`.
 
 | Field | Interpretation |
@@ -330,6 +329,8 @@ checks needed by your application. For example, pass
 | `authenticated` | All signatures verified with caller-trusted keys. Can be true even if a policy or validation check failed. |
 | `policyStatus` | Result of the selected signature policy after successful signature verification. |
 | `schema`, `schematron` | XSD runs by default for XML and on request for COSE. `validateSchematron: true` requests both in order. A skipped check is `notChecked`. |
+| `domainValidity` | `valid` after both XSD and Schematron succeed, `invalid` on either failure, otherwise `notChecked`. |
+| `accepted` | Strict document verdict requiring `allValid`, `authenticated` and valid domain checks. The instrument decision remains separate. |
 | `signers`, `errorCodes`, `validation` | Evidence in signature order, zero-based trusted key indexes, diagnostic codes and structured validation findings. |
 | `allValid` | Compatibility verdict for signatures, policy and requested validation. With embedded keys alone this can be true even when `authenticated` is false. |
 
@@ -466,6 +467,12 @@ signatures returns `REVIEW_REQUIRED`.
 
 To compare local builds, see the [benchmark guide](https://github.com/Vanaheimr/DCC.TS/blob/master/docs/benchmarks.md).
 Run `npm run bench -- --quick` after building to exercise all twelve workloads.
+
+Use `report.result` for the derived `domainValidity` and `accepted` fields.
+The serialized version 1 evidence in `report.data.result` stays unchanged.
+When using `DCCAuditPolicy`, check `decision.accepted` for the policy verdict.
+For example, a valid, authenticated document can satisfy `report.result.accepted`
+while the policy rejects a conditional pass or requires reviewer signatures.
 
 Use `DCCAuditReport.verifyXml` with the original UTF-8 bytes, including any
 BOM and line endings. A string is hashed as UTF-8. For binary certificates
