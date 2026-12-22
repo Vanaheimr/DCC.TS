@@ -30,7 +30,7 @@ import { dirname, posix, resolve }                from 'node:path';
 import { fileURLToPath }                          from 'node:url';
 import { createContext, runInContext }            from 'node:vm';
 import type { DCCSchema, DCCSchematron, DigitalCalibrationCertificate }                     from '../src/index.js';
-import { preProcessFile }                         from 'typescript';
+import ts, { preProcessFile }                     from 'typescript';
 import { beforeAll, describe, expect, it }        from 'vitest';
 
 const root        = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -243,6 +243,57 @@ describe.runIf(built)('bundle source hygiene', () => {
 
 });
 
+// The package resolves its own name through `exports`, as an installed copy would.
+describe.runIf(built)('published TypeScript declarations', () => {
+
+    const importing = `
+        import { DCCSchema, DigitalCalibrationCertificate, type DCCValidationResult } from '@vanaheimr/dcc';
+        import { DCCKey } from '@vanaheimr/dcc/crypto';
+        export const result: DCCValidationResult = DCCSchema.validate('');
+        export const sign = async (c: DigitalCalibrationCertificate): Promise<string> =>
+            c.signToXmlString({ signingKey: await DCCKey.generateKey('ed25519') });
+        // @ts-expect-error proves that the declarations are not resolved as any
+        export const wrong: number = result.isValid;
+    `;
+    const requiring = `
+        import dcc = require('@vanaheimr/dcc');
+        import crypto = require('@vanaheimr/dcc/crypto');
+        export const text: string = new dcc.DSIReal({ value: '1.0', unit: '\\\\metre' }).unit.text;
+        export const key: Promise<crypto.DCCKey> = crypto.DCCKey.generateKey('ed25519');
+    `;
+
+    it.each([
+        ['Node16',   'consumer.cts', importing],
+        ['Node16',   'required.cts', requiring],
+        ['Node16',   'consumer.mts', importing],
+        ['NodeNext', 'consumer.cts', importing],
+        ['NodeNext', 'consumer.mts', importing],
+        ['ESNext',   'consumer.ts',  importing],
+    ] as const)('type-check with module %s from %s without skipLibCheck', (module, name, source) => {
+        const file = resolve(root, 'tests', name).replace(/\\/g, '/');
+        const options: ts.CompilerOptions = {
+            module: ts.ModuleKind[module], target: ts.ScriptTarget.ES2023, strict: true, noEmit: true, types: [],
+            lib: ['lib.es2023.d.ts', 'lib.dom.d.ts'], skipLibCheck: false,
+            ...(module === 'ESNext' ? { moduleResolution: ts.ModuleResolutionKind.Bundler } : {}),
+        };
+        const disk = ts.createCompilerHost(options);
+        const host: ts.CompilerHost = {
+            ...disk,
+            fileExists:    path => path === file || disk.fileExists(path),
+            readFile:      path => path === file ? source : disk.readFile(path),
+            getSourceFile: (path, languageVersion) => path === file
+                ? ts.createSourceFile(path, source, languageVersion) : disk.getSourceFile(path, languageVersion),
+        };
+        const program = ts.createProgram([file], options, host);
+        expect(ts.getPreEmitDiagnostics(program).map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n'))).toEqual([]);
+
+        const extension = name.endsWith('.cts') ? '.d.cts' : '.d.ts';
+        const used = program.getSourceFiles().map(f => f.fileName).filter(path => /\/dist\/(?:index|crypto)\.d\./.test(path) && !path.includes('node_modules'));
+        expect(used.map(path => path.slice(path.lastIndexOf('/') + 1)).sort()).toEqual(['crypto' + extension, 'index' + extension]);
+    });
+
+});
+
 describe.runIf(built)('npm pack --dry-run publishable tarball contents', () => {
 
     interface PackedFile { readonly path: string }
@@ -321,6 +372,8 @@ describe.runIf(built)('npm pack --dry-run publishable tarball contents', () => {
         }
 
         expect(packagedDts).toStrictEqual(reachable);
+        expect(new Set(paths.filter(path => path.endsWith('.d.cts')))).toStrictEqual(
+            new Set([...reachable].map(path => path.replace(/\.d\.ts$/, '.d.cts'))));
     });
 
     it('keeps source-map line/column mappings while omitting duplicated inline sourcesContent', () => {

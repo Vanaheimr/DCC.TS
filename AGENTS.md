@@ -6,8 +6,8 @@ Guidelines and invariants for AI coding agents working in this repository.
 
 - **Package:** `@vanaheimr/dcc` — pure TypeScript implementation of the **PTB Digital Calibration Certificate (DCC v3.4.0, bundled `schemaVersion="3.4.0-rc.4"`)** and **Digital System of Units (D-SI v2.3.0)** standards, supporting both **DCC-XML (W3C XMLDSig)** and **deterministic binary `mCBOR-DCC (v1)` (RFC 9052 `COSE_Sign` CBOR Tag `98`)**.
 - **Public Entry Points:**
-  - `.` (`src/index.ts` → `dist/index.{js,cjs,d.ts}`) — core DCC/D-SI domain models, hardened XML/XSD/Schematron validators, `DCCXmlSignature` & `DCCMcborSignature` signers/verifiers, `mCBOR-DCC` codec, and GUM/Monte Carlo/calibration/conformity/Eichrecht metrology (`@vanaheimr/metrological-cbor` is the **only** runtime dependency).
-  - `./crypto` (`src/crypto.ts` → `dist/crypto.{js,cjs,d.ts}`) — optional key generation, SPKI/PKCS#8/encrypted PEM import & export, and cryptographic providers (`DCCKey`), combining WebCrypto with bundled, pinned `@noble/curves`, `@noble/hashes`, and `@noble/post-quantum`.
+  - `.` (`src/index.ts` → `dist/index.{js,cjs,d.ts,d.cts}`) — core DCC/D-SI domain models, hardened XML/XSD/Schematron validators, `DCCXmlSignature` & `DCCMcborSignature` signers/verifiers, `mCBOR-DCC` codec, and GUM/Monte Carlo/calibration/conformity/Eichrecht metrology (`@vanaheimr/metrological-cbor` is the **only** runtime dependency).
+  - `./crypto` (`src/crypto.ts` → `dist/crypto.{js,cjs,d.ts,d.cts}`) — optional key generation, SPKI/PKCS#8/encrypted PEM import & export, and cryptographic providers (`DCCKey`), combining WebCrypto with bundled, pinned `@noble/curves`, `@noble/hashes`, and `@noble/post-quantum`.
 - **Related Repositories:**
   - [`Vanaheimr/MetrologicalCBOR.TS`](https://github.com/Vanaheimr/MetrologicalCBOR.TS) (`@vanaheimr/metrological-cbor`, IANA CBOR Tag 44252) — the **only** permitted runtime dependency in `dependencies`.
   - [`Vanaheimr/DCC.NET`](https://github.com/Vanaheimr/DCC.NET) — the .NET sister implementation (maintain byte-for-byte wire compatibility across canonical DCC-XML, XMLDSig profiles, `mCBOR-DCC (v1)`, and `COSE_Sign` Tag `98`).
@@ -68,7 +68,7 @@ This executes, in order:
 2. `npm run check:traceability` — verifies implementation symbols, test references and the generated matrix. Edit `scripts/traceability/requirements.json` and run `npm run generate:traceability` when references change.
 3. `npm run typecheck` — strict TypeScript check for both Node (`tsconfig.json`) and browser with DOM types and no Node globals (`tsconfig.browser.json`).
 4. `npm run lint` — strict `typescript-eslint` (`--max-warnings=0`), including the float ban in `src/dsi/`, `src/metrology/`, and `src/schemas/schematron*.ts` plus the `DCCError`-only throw rule across `src/`.
-5. `npm run build` — builds dual ESM/CJS bundles for `.` and `./crypto`, emits `.d.ts` declarations, deduplicates `sourceMappingURL` comments, strips inline `sourcesContent` from `.map` files, and prunes unreachable internal `.d.ts` files (`scripts/finish-build.ts`).
+5. `npm run build` — builds dual ESM/CJS bundles for `.` and `./crypto`, emits `.d.ts` declarations, deduplicates `sourceMappingURL` comments, strips inline `sourcesContent` from `.map` files, prunes unreachable internal `.d.ts` files and writes a `.d.cts` twin of each remaining one for CommonJS consumers (`scripts/finish-build.ts`).
 6. `npm test` with the traceability reporter — runs all unit, XSD & Schematron conformance, `fast-check` fuzzing (`DCC_PROPERTY_SEED`, `DCC_FUZZ_RUNS`), example, `npm pack --dry-run`, and browser-VM bundle tests.
 7. `npm run docs:api` — builds the TypeDoc API reference (including `README.md`) into `docs/api/`, treating unexported public-surface symbols (`notExported`) and broken links (`invalidLink`) as errors.
 
@@ -83,6 +83,7 @@ This executes, in order:
 - For verification and resource limits, run `npm test -- tests/verification.test.ts tests/resourceLimits.test.ts`. Preserve the distinction between `allValid` and `authenticated`. Test limits on nested inputs and before expensive work.
 - For wire format changes, run `npm test -- tests/mcbor.test.ts tests/signatures.test.ts tests/fuzz`. Check fixed expected bytes as well as round trips. Parsing a signed envelope does not authenticate it. Verify the original signed input separately.
 - For metrology changes, run `npm test -- tests/dsi tests/metrology` and `npm run examples`. Retain boundary cases for decimal scale, prefixes and decision thresholds.
+- `npm run test:coverage` fails below the thresholds in `vitest.config.ts`. The nightly workflow runs it. `npm run verify` does not.
 - Record the seed and failing path for property failures. Use `DCC_PROPERTY_SEED` and `DCC_FUZZ_RUNS` to reproduce the run.
 
 ## 4. Git & Multi-Remote Push Policy

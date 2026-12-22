@@ -21,4 +21,6 @@ import { qname } from '../xml/ast.js';
 export const DCC_NAMESPACE = 'https://ptb.de/dcc';
 export const SI_NAMESPACE = 'https://ptb.de/si';
 export const DCC_VERSION = '3.4.0-rc.4';
+/** Accepted instead of {@link DCC_VERSION} only with `allowFinalReleaseVersion`. */
+export const DCC_FINAL_VERSION = '3.4.0';
 export const DCC_ROOT = qname(DCC_NAMESPACE, 'digitalCalibrationCertificate', 'dcc');

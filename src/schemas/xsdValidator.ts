@@ -34,6 +34,7 @@ import {
 } from '../xml/ast.js';
 import { isValidNcName } from '../xml/parser.js';
 import { isXmlBlank } from '../xml/scope.js';
+import { DCC_FINAL_VERSION, DCC_VERSION } from './profile.js';
 
 export const XS_NAMESPACE_URI  = 'http://www.w3.org/2001/XMLSchema';
 export const XSI_NAMESPACE_URI = 'http://www.w3.org/2001/XMLSchema-instance';
@@ -1412,16 +1413,18 @@ function validateElementWithComplexType(ctx: ValidationContext, element: XmlElem
             continue;
         }
 
-        if (isDccRoot && attr.name.namespaceUri === '' && attr.name.localName === 'schemaVersion' &&
-            ctx.options.allowFinalReleaseVersion === true && attr.value === '3.4.0') {
+        const isSchemaVersion = isDccRoot && attr.name.namespaceUri === '' && attr.name.localName === 'schemaVersion';
+        if (isSchemaVersion && ctx.options.allowFinalReleaseVersion === true && attr.value === DCC_FINAL_VERSION) {
             continue;
         }
 
         const st  = resolveSimpleType(ctx.schemaSet, attrUse.simpleTypeRef);
         const err = validateSimpleValue(attributeContext(ctx, attr.name), st, attr.value, attr.location ?? element.location, true);
         if (err !== undefined) {
+            const hint = !isSchemaVersion ? '' : ` The bundled PTB schema is DCC ${DCC_VERSION}.` + (attr.value === DCC_FINAL_VERSION
+                ? ' Set allowFinalReleaseVersion to validate this version against it.' : '');
             report(attributeContext(ctx, attr.name), 'XSD_INVALID_ATTRIBUTE', attr.location ?? element.location,
-                   `Invalid attribute '${formatClarkName(attr.name)}' on '${formatClarkName(element.name)}': ${err}`,
+                   `Invalid attribute '${formatClarkName(attr.name)}' on '${formatClarkName(element.name)}': ${err}${hint}`,
                    { actual: attr.value, expected: typeLabel(st) });
         }
     }

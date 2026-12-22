@@ -23,6 +23,8 @@
  *  2. Deduplicates trailing `//# sourceMappingURL=` comments emitted by tsup.
  *  3. Prunes internal `.d.ts` (and `.d.ts.map`) files that are not reachable from
  *     the package's public declaration entry points (`dist/index.d.ts`, `dist/crypto.d.ts`).
+ *  4. Writes a `.d.cts` twin of every kept declaration, because TypeScript treats `.d.ts`
+ *     files of a `"type": "module"` package as ESM and rejects them for CommonJS (TS1479).
  */
 
 import { existsSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -115,4 +117,32 @@ function removeEmptyDirs(dir: string): void {
 }
 removeEmptyDirs(dist);
 
-console.log(`declarations: kept ${String(reachable.size)} reachable .d.ts files, pruned ${String(prunedCount)} internal .d.ts files`);
+// `@vanaheimr/metrological-cbor` ships ESM declarations only. A CommonJS declaration file may
+// refer to them if the whole import is type-only and names the resolution mode (TypeScript 5.3+).
+const EXTERNAL_TYPES = /^import (?:type )?\{([^}]*)\} from '(@vanaheimr\/metrological-cbor)';$/gm;
+
+function toCommonJsDeclaration(rel: string): string {
+    let source = readFileSync(resolve(dist, rel), 'utf8');
+    // `pos` is the opening quote and `end` the last character before the closing one.
+    for (const { fileName, pos, end } of [...preProcessFile(source).importedFiles].sort((a, b) => b.pos - a.pos)) {
+        if (fileName.startsWith('.')) {
+            source = source.slice(0, pos) + `'${fileName.replace(/\.js$/, '.cjs')}'` + source.slice(end + 2);
+        }
+    }
+    source = source.replace(EXTERNAL_TYPES, (_, names: string, specifier: string) =>
+        `import type {${names.replace(/\btype /g, '')}} from '${specifier}' with { 'resolution-mode': 'import' };`);
+
+    const { importedFiles } = preProcessFile(source);
+    const external = importedFiles.filter(f => !f.fileName.startsWith('.')).length;
+    if (importedFiles.some(f => f.fileName.startsWith('.') && !f.fileName.endsWith('.cjs')) ||
+        external !== (source.match(/ with \{ 'resolution-mode': 'import' \};$/gm)?.length ?? 0)) {
+        throw new Error(`${rel}: unsupported import in the CommonJS declaration.`);
+    }
+    return source;
+}
+
+for (const rel of reachable) {
+    writeFileSync(resolve(dist, rel.replace(/\.d\.ts$/, '.d.cts')), toCommonJsDeclaration(rel), 'utf8');
+}
+
+console.log(`declarations: kept ${String(reachable.size)} reachable .d.ts files, pruned ${String(prunedCount)} internal .d.ts files, wrote ${String(reachable.size)} .d.cts files`);

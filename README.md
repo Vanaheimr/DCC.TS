@@ -98,7 +98,7 @@ npm install @vanaheimr/dcc @vanaheimr/metrological-cbor
 - **Entry points:**
   - `@vanaheimr/dcc` — core DCC/D-SI domain model, XML/XSD/Schematron validators, `DCCXmlSignature` & `DCCMcborSignature` signers/verifiers, `mCBOR-DCC` codec, and GUM/Monte Carlo/calibration/conformity/Eichrecht metrology (`@vanaheimr/metrological-cbor` `^0.14.0` is the **only** runtime dependency).
   - `@vanaheimr/dcc/crypto` — optional key generation, SPKI/PKCS#8/encrypted PEM import & export, and cryptographic providers (`DCCKey`) backed by standard WebCrypto and bundled `@noble/curves`, `@noble/hashes`, and `@noble/post-quantum`.
-- **Module formats:** Dual ESM (`dist/index.js`, `dist/crypto.js`) + CommonJS (`dist/index.cjs`, `dist/crypto.cjs`) + TypeScript declarations (`dist/index.d.ts`, `dist/crypto.d.ts`).
+- **Module formats:** Dual ESM (`dist/index.js`, `dist/crypto.js`) + CommonJS (`dist/index.cjs`, `dist/crypto.cjs`) + TypeScript declarations for both (`.d.ts` and `.d.cts`).
 - **Environments:** Node.js `>= 24.11.0`, Browsers, Web Workers, Deno, Cloudflare Workers (`platform: "neutral"`).
 
 ---
@@ -136,7 +136,8 @@ separately on the original input.
 `tryParse` and the XML path of `parseAuto(input, { xml: { strict: true } })`.
 Plain `parse` keeps its existing structural behaviour. The XSD option
 `allowFinalReleaseVersion: true` accepts `schemaVersion="3.4.0"` against the
-bundled rc.4 schema. The separate rc.4 profile still requires its exact version.
+bundled rc.4 schema. The separate rc.4 profile and XML signatures still require
+`3.4.0-rc.4`.
 
 For diagnostics without constructing a model, use
 `DCCSchema.validate(xml, { schematron: true })`. Validation stops at the first
@@ -1028,7 +1029,7 @@ npm run typecheck
 # Strict ESLint (float ban in src/dsi/, src/metrology/, src/schemas/schematron* + typed DCCError throws)
 npm run lint
 
-# Build dual ESM + CJS bundles and pruned .d.ts declarations
+# Build dual ESM + CJS bundles with pruned .d.ts and .d.cts declarations
 npm run build
 
 # Run unit, XSD/Schematron conformance, fast-check fuzzing, and sterile browser-VM bundle tests

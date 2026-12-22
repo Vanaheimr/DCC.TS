@@ -106,9 +106,11 @@ describe('DCCSchema and pure-TypeScript offline XSD 1.0 validator', () => {
         const legacyRes = DCCSchema.validate(legacyXml);
         expect(legacyRes.isValid).toBe(false);
         expect(legacyRes.errors.some(e => e.includes('schemaVersion'))).toBe(true);
+        expect(legacyRes.errors[0]).toMatch(/bundled PTB schema is DCC 3\.4\.0-rc\.4\.$/);
 
         const final340Xml = minimalXml.replace('schemaVersion="3.4.0-rc.4"', 'schemaVersion="3.4.0"');
         expect(DCCSchema.validate(final340Xml).isValid).toBe(false);
+        expect(DCCSchema.validate(final340Xml).errors[0]).toContain('DCC 3.4.0-rc.4. Set allowFinalReleaseVersion');
         expect(DCCSchema.validate(final340Xml, { allowFinalReleaseVersion: true }).isValid).toBe(true);
     });
 

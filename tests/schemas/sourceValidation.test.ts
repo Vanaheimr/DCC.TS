@@ -85,6 +85,18 @@ describe('source validation before model construction', () => {
         await expect(DCCXmlSignature.sign(xml, { signingKey })).resolves.toContain('Signature');
     });
 
+    it('names the schema version required for XML signatures', async () => {
+        const signingKey = await DCCKey.generateKey('ed25519');
+        for (const [input, found] of [
+            [xml.replace('"3.4.0-rc.4"', '"3.4.0"'), "'3.4.0'"], [xml.replace('schemaVersion="3.4.0-rc.4"', ''), 'none'],
+        ] as const) {
+            await expect(DCCXmlSignature.sign(input, { signingKey })).rejects.toMatchObject({
+                code: 'ERR_SIGNATURE_INVALID', message: `XML signatures require schemaVersion '3.4.0-rc.4', found ${found}`,
+            });
+        }
+        await expect(DCCXmlSignature.sign('<a/>', { signingKey })).rejects.toThrow('digitalCalibrationCertificate root element');
+    });
+
     it('preserves parser errors and resource limits', () => {
         const dtd = '<!DOCTYPE dcc><dcc/>';
         expect(() => Certificate.parseValidated(dtd)).toThrow(DCCXmlError);

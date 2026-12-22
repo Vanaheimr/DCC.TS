@@ -71,8 +71,8 @@ npm pack
 by git via `*.tgz`) and prints its `shasum` and `integrity`. Note both: they
 identify the exact bytes that will be published.
 
-The file list should be `dist/` (ESM + CJS bundles, source maps and `.d.ts`
-declarations), `schemas/v3.4.0/` (PTB XSDs plus `COPYING.LESSER`), `LICENSE`,
+The file list should be `dist/` (ESM + CJS bundles, source maps, `.d.ts`
+and `.d.cts` declarations), `schemas/v3.4.0/` (PTB XSDs plus `COPYING.LESSER`), `LICENSE`,
 `NOTICE`, `README.md`, `CHANGELOG.md` and `package.json`.
 `tests/bundle.test.ts` asserts that shape and a size budget. For reference,
 0.1.0 was 77 files, 660 kB packed and 4.7 MB unpacked — most of it source maps.

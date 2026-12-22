@@ -71,8 +71,11 @@ function read(xml: string, limits?: XmlParseLimits, maxSignatures?: number): { d
     // The DCC AST discards processing instructions, so exclude them from this profile.
     if (xml.replace(/^\uFEFF?<\?xml\s[^?]*\?>/, '').includes('<?')) throw invalidSig('Unsupported processing instruction');
     const root = doc.root;
-    if (root.name.namespaceUri !== DCCSchema.NAMESPACE_URI || root.name.localName !== 'digitalCalibrationCertificate' ||
-        attributeValue(root,'schemaVersion') !== DCCSchema.SCHEMA_VERSION) throw invalidSig('Expected DCC 3.4.0');
+    if (root.name.namespaceUri !== DCCSchema.NAMESPACE_URI || root.name.localName !== 'digitalCalibrationCertificate')
+        throw invalidSig('Expected a dcc:digitalCalibrationCertificate root element');
+    const version = attributeValue(root, 'schemaVersion');
+    if (version !== DCCSchema.SCHEMA_VERSION)
+        throw invalidSig(`XML signatures require schemaVersion '${DCCSchema.SCHEMA_VERSION}', found ${version === undefined ? 'none' : `'${version}'`}`);
     const blocks = childElements(root, ds, 'Signature');
     signatureLimit(blocks.length, maxSignatures);
     function visit(node: XmlElement): void {
