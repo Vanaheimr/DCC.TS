@@ -106,6 +106,12 @@ export function readEnvelope(node: CborValue, options?: DCCMcborLimits, mode: 'i
     if (inspectOnly && !slots.items.length) throw new DCCMcborError(code, 'COSE_Sign contains zero signatures.');
     if (!body.value.length) throw new DCCMcborError(code, 'COSE_Sign protected header must not be empty.');
     const decoded = decodeBounded(body.value, options);
+    if (inspectOnly) {
+        for (const slot of slots.items) {
+            const header = slot.type === 'array' ? slot.items[0] : undefined;
+            if (header?.type === 'bytes' && header.value.length) decodeBounded(header.value, options);
+        }
+    }
     try {
         const headers = CoseHeaders.parse(decoded);
         const unprotected = CoseHeaders.parse(extra);

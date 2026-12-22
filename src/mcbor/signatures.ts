@@ -83,7 +83,7 @@ async function createSignature(
     const { signingKey: key, kid, externalAad } = options;
     const { protectedEntry, extra: entries } = certificateHeaders(options);
     const header = signerHeader(key.algorithm, kid, protectedEntry);
-    if (protectedEntry && (options.limits || options.maxInputBytes !== undefined)) decodeBounded(header, options);
+    decodeBounded(header, options);
     const extra = new CoseHeaders(entries);
     const input = CoseSign.toBeSigned(body, header, payload, externalAad);
     return new CoseSignature(header, extra, await key.sign(input));
@@ -169,9 +169,11 @@ function prepareSignTarget(
     return target;
 }
 
-function encodeTarget(target: PreparedSignTarget): Uint8Array {
+function encodeTarget(target: PreparedSignTarget, options?: DCCMcborMultiSignOptions): Uint8Array {
     const message = new CoseSign(target.body, target.unprotected, target.payload, target.signatures).toCbor();
-    return encodeDeterministic(target.outerTag ? cbor.tag(SELF_DESCRIBED_CBOR_TAG, message) : message);
+    const bytes = encodeDeterministic(target.outerTag ? cbor.tag(SELF_DESCRIBED_CBOR_TAG, message) : message);
+    decodeBounded(bytes, options);
+    return bytes;
 }
 
 /**
@@ -191,7 +193,7 @@ export const DCCMcborSignature = Object.freeze({
     ): Promise<Uint8Array> {
         const target = prepareSignTarget(input, 1, options);
         target.signatures.push(await createSignature(target.body, target.payload, options));
-        return encodeTarget(target);
+        return encodeTarget(target, options);
     },
 
     /**
@@ -212,10 +214,10 @@ export const DCCMcborSignature = Object.freeze({
         const externalAad = options?.externalAad ? new Uint8Array(options.externalAad) : undefined;
         for (const signingKey of signingKeys) {
             target.signatures.push(await createSignature(target.body, target.payload, {
-                signingKey, externalAad, includeSpki: options?.includeSpki,
+                ...options, signingKey, externalAad,
             }));
         }
-        return encodeTarget(target);
+        return encodeTarget(target, options);
     },
 
     /**

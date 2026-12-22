@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { checkTrials } from './limits.js';
 import {
     absoluteValue, compareDecimal, decimal, divideDecimal, exponentOf, integer, isNegative,
     isZero, mantissaOf, metrologicalValue, negate, sameUnitQuantity, scaleOf, uncertainty,
@@ -179,6 +180,7 @@ export class DCCCalibrationCurve {
     readonly points: readonly DCCCalibrationPoint[];
 
     constructor(readonly unit: UnitRef, readonly prefix: number, points: readonly DCCCalibrationPoint[]) {
+        checkTrials(points.length);
         if (points.length < 2) throw new DSIError('ERR_DSI_LIST_INVALID', 'At least two calibration points required.');
         // Apply the same unit and prefix constraints as an actual reading.
         metrologicalValue({ value: zero, unit, prefix });
@@ -205,6 +207,7 @@ export class DCCCalibrationCurve {
     /** Pair by position before sorting, normalizing to the first reference's prefix. */
     static fromMetrologicalVectors(reference: readonly MetrologicalValue[],
                                    indicated: readonly MetrologicalValue[]): DCCCalibrationCurve {
+        checkTrials(reference.length, undefined, 1, true);
         const first = reference[0];
         if (!first || reference.length !== indicated.length) {
             throw new DSIError('ERR_DSI_LIST_INVALID', 'Expected equally sized nonempty calibration vectors.');
@@ -222,6 +225,8 @@ export class DCCCalibrationCurve {
     /** Read structured or compact D-SI 2.3.0 tables. */
     static fromDSIRealLists(reference: DSIRealList | DSIRealListXmlList,
                             indicated: DSIRealList | DSIRealListXmlList): DCCCalibrationCurve {
+        checkTrials('items' in reference ? reference.items.length : reference.values.length);
+        checkTrials('items' in indicated ? indicated.items.length : indicated.values.length);
         const options = { allowStandardUncertaintyFallback: true };
         const a = tryToMetrologicalValues(reference, options);
         const b = tryToMetrologicalValues(indicated, options);

@@ -437,10 +437,15 @@ async function bridgeXmlAndMcbor(unsignedXml: string) {
 | Operation | Default budget and controls |
 | --- | --- |
 | XML | 16,777,216 UTF-16 code units, depth 128, 250,000 elements, 128 attributes per element. Use `limits` on `parseXml` or `DigitalCalibrationCertificate.parse`, and `xmlLimits` on validation, automatic detection, signing and verification. |
-| Binary input | `maxInputBytes` defaults to 32 MiB. CBOR `limits` apply per decoded object, including protected headers and the inner payload. Embedded XML signatures use `xmlLimits` per fragment. For `certificateToMcborJson`, place `maxInputBytes`, `maxSignatures` and `limits` under `cbor`. |
+| Binary input | `maxInputBytes` defaults to 32 MiB. CBOR `limits` apply per decoded object, including protected headers and the inner payload. Embedded XML signatures use `xmlLimits` per fragment. For `certificateToMcborJson` and `certificateToMcborJsonText`, place `maxInputBytes`, `maxSignatures`, `xmlLimits` and `limits` under `cbor`. |
 | Signatures | `maxSignatures` defaults to 32 per signature list. `maxKeyAttempts` defaults to 256 verification calls across all signers in one verification. |
 | Simulation and sample assessment | `limits.maxTrials` defaults to 1,000,000 and `limits.maxValues` to 2,000,000 scalar values, counting all coordinates and both members of paired samples. |
-| Matrix and exact arithmetic | Matrix computations and joint outputs support up to 64 dimensions. The exact Schematron decimal and year parsers accept tokens up to 4,096 characters. |
+| Matrix and exact arithmetic | Matrix computations and joint outputs support up to 64 dimensions. D-SI decimal and Schematron year tokens may contain up to 4,096 characters each. Calibration tables support 1,000,000 points. |
+
+Structural XML limits apply to prebuilt trees as well as strings. Only
+the original source has a measurable input length. COSE signing checks
+the encoded envelope as well as its payload. The CBOR defaults are depth
+64, 1,000,000 items per object and 16 MiB per text or byte string.
 
 Adaptive simulations reserve the full batch budget before running. For
 vector models the first draw determines the actual width. Raise limits only

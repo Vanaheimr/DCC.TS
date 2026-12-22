@@ -19,7 +19,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import {
     DCCConformity, DCCGum, DCCMcborSignature, DCCMonteCarlo, DCCSchema, DCCSchematron, DCCXmlSignature,
-    DigitalCalibrationCertificate as Certificate, certificateToMcborJson, childElements, parseXml,
+    DigitalCalibrationCertificate as Certificate, certificateToMcborJson, certificateToMcborJsonText, childElements,
+    DSICovarianceMatrix, parseDSIDecimal, parseXml, tryParseDSIDecimalList,
 } from '../src/index.js';
 import { DCCKey } from '../src/crypto.js';
 
@@ -32,6 +33,16 @@ const signatureLimit = { code: 'ERR_SIGNATURE_LIMIT_EXCEEDED' };
 const metrologyLimit = { code: 'ERR_METROLOGY_LIMIT_EXCEEDED' };
 
 describe('document budgets', () => {
+    it('applies structural budgets to materialized trees before validation and model construction', () => {
+        const doc = parseXml(xml);
+        for (const limits of [{ maxDepth: 1 }, { maxAttributesPerElement: 0 }, { maxElements: 2 }]) {
+            expect(() => Certificate.parse(doc, { limits })).toThrow(expect.objectContaining(xmlLimit));
+            expect(() => Certificate.parse(doc.root, { limits })).toThrow(expect.objectContaining(xmlLimit));
+            expect(() => DCCSchematron.validate(doc, limits)).toThrow(expect.objectContaining(xmlLimit));
+            expect(DCCSchema.validate(doc, { xmlLimits: limits }).findings).toContainEqual(expect.objectContaining(xmlLimit));
+        }
+    });
+
     it('applies XML limits to both input types, signing and verification', async () => {
         expect(() => parseXml(xml, { limits: { maxDepth: NaN } })).toThrow(expect.objectContaining(xmlLimit));
         const signingKey = await DCCKey.generateKey('ed25519');
@@ -77,7 +88,16 @@ describe('document budgets', () => {
         const bytes = doc.toMcborBytes();
         expect(() => Certificate.fromMcborBytes(bytes, { xmlLimits: { maxDepth: 1 } })).toThrow(expect.objectContaining(xmlLimit));
         expect(() => Certificate.fromMcborBytes(bytes, { maxSignatures: 0 })).toThrow(expect.objectContaining(signatureLimit));
+        for (const project of [certificateToMcborJson, certificateToMcborJsonText]) {
+            expect(() => project(bytes, { cbor: { maxSignatures: 0 } })).toThrow(expect.objectContaining(signatureLimit));
+            expect(() => project(bytes, { cbor: { xmlLimits: { maxDepth: 1 } } })).toThrow(expect.objectContaining(xmlLimit));
+        }
         const signed = await doc.signToMcborBytes({ signingKey });
+        await expect(doc.signToMcborBytes({ signingKey, maxInputBytes: bytes.length })).rejects.toMatchObject(binaryLimit);
+        await expect(DCCMcborSignature.signMulti(doc, [signingKey], { maxInputBytes: bytes.length }))
+            .rejects.toMatchObject(binaryLimit);
+        expect(() => certificateToMcborJsonText(signed, { cbor: { maxSignatures: 0 } }))
+            .toThrow(expect.objectContaining(signatureLimit));
         expect((await DCCMcborSignature.verify(signed, { xmlLimits: { maxDepth: 1 } })).errorCodes).toEqual([xmlLimit.code]);
     });
 });
@@ -122,6 +142,15 @@ describe('processing cost within the default XML limits', () => {
 });
 
 describe('metrology budgets', () => {
+    it('checks decimal tokens and matrix dimensions before allocation', () => {
+        expect(tryParseDSIDecimalList('1 '.repeat(4097))).toHaveLength(4097);
+        expect(() => tryParseDSIDecimalList('1 ' + '0'.repeat(4097))).toThrow(expect.objectContaining(metrologyLimit));
+        expect(() => parseDSIDecimal('0'.repeat(4095) + '1')).not.toThrow();
+        expect(() => parseDSIDecimal('0'.repeat(4096) + '1')).toThrow(expect.objectContaining(metrologyLimit));
+        expect(() => new DSICovarianceMatrix(Array.from({ length: 65 }, () => [])))
+            .toThrow(expect.objectContaining(metrologyLimit));
+    });
+
     it('reserves fixed and adaptive trials before model execution', () => {
         const model = vi.fn(() => 1);
         const seed = 42n;

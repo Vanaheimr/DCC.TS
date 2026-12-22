@@ -178,12 +178,16 @@ export class DCCJointConformity {
 
     /** Simulate a Gaussian posterior with a D-SI covariance, including singular matrices. */
     assessNormal(measured: DCCJointPoint, means: DCCJointPoint, covariance: DSICovarianceMatrix, options: DCCJointSimulation): DCCJointAssessment {
+        checkTrials(options.trials, options.limits, this.units.length);
         return this.assessMonteCarlo(measured, this.normal(means, covariance), options);
     }
 
     /** Simulate a Gaussian posterior with standard uncertainties and a validated correlation matrix. */
     assessCorrelatedNormal(measured: DCCJointPoint, means: DCCJointPoint, uncertainties: DCCJointPoint,
                            correlations: DCCGumCorrelations, options: DCCJointSimulation): DCCJointAssessment {
+        checkTrials(options.trials, options.limits, this.units.length);
+        checkDimension(uncertainties.length);
+        checkDimension(means.length);
         const u = vector(uncertainties);
         const mu = vector(means);
         const r = validateCorrelations(u, correlations);

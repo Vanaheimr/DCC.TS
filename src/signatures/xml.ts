@@ -145,7 +145,7 @@ export const DCCXmlSignature = {
         try {
             const {doc, blocks, payload} = read(xml, options.xmlLimits, options.maxSignatures);
             report.begin(blocks.length, options.maxSignatures);
-            if (profile || (options.validateSchema ?? true)) report.validation = DCCSchema.validate(doc, { schematron: profile });
+            if (profile || (options.validateSchema ?? true)) report.validation = DCCSchema.validate(doc, { schematron: profile, xmlLimits: options.xmlLimits });
             if (report.audit) report.audit.payload = await report.audit.bytes(new TextEncoder().encode(payload));
             if (!blocks.length) throw invalidSig('Unsigned DCC');
             for (const block of blocks) await report.signer(async check => {

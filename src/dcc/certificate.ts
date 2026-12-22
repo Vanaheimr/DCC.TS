@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { checkXmlTree } from '../xml/parser.js';
 import type { JsonValue, ToJsonOptions } from '@vanaheimr/metrological-cbor';
 import { DCCMcborError, DCCModelError, DCCSignatureError } from '../errors.js';
 import {
@@ -537,11 +538,14 @@ export class DigitalCalibrationCertificate {
             ? parseXml(input, parseOptions).root
             : ('root' in input ? input.root : input);
 
+        if (typeof input !== 'string') checkXmlTree(root, parseOptions?.limits);
         const sigEls = childElements(root, DS, 'Signature');
         signatureLimit(sigEls.length, parseOptions?.maxSignatures);
 
         if (strict) {
-            const result = DCCSchema.validate(createXmlDocument(root), validation);
+            const result = DCCSchema.validate(createXmlDocument(root), {
+                ...validation, xmlLimits: parseOptions.limits,
+            });
             if (!result.isValid) throw new DCCValidationError(result);
         }
 

@@ -168,6 +168,38 @@ interface OpenElementFrame {
     readonly location:              XmlLocation;
 }
 
+function resolveLimits(limits?: XmlParseLimits): ResolvedXmlParseLimits {
+    const maxInputLength          = limits?.maxInputLength          ?? DEFAULT_XML_LIMITS.maxInputLength;
+    const maxDepth                = limits?.maxDepth                ?? DEFAULT_XML_LIMITS.maxDepth;
+    const maxElements             = limits?.maxElements             ?? DEFAULT_XML_LIMITS.maxElements;
+    const maxAttributesPerElement = limits?.maxAttributesPerElement ?? DEFAULT_XML_LIMITS.maxAttributesPerElement;
+
+    if (![maxInputLength, maxDepth, maxElements, maxAttributesPerElement].every(n => Number.isSafeInteger(n) && n >= 0)) {
+        throw new DCCXmlError('ERR_XML_LIMIT_EXCEEDED', 'XML limits must be non-negative safe integers.');
+    }
+    return { maxInputLength, maxDepth, maxElements, maxAttributesPerElement };
+}
+
+/** @internal Check an existing tree without serializing it or recursing on its depth. */
+export function checkXmlTree(root: XmlElement, limits?: XmlParseLimits): void {
+    const { maxDepth, maxElements, maxAttributesPerElement } = resolveLimits(limits);
+    const stack: { node: XmlElement; next: number }[] = [];
+    let count = 0;
+    function enter(node: XmlElement): void {
+        if (++count > maxElements || stack.length >= maxDepth ||
+            node.attributes.length + node.namespaceDeclarations.length > maxAttributesPerElement) {
+            throw new DCCXmlError('ERR_XML_LIMIT_EXCEEDED', 'XML tree exceeds structural limits.', node.location);
+        }
+        stack.push({ node, next: 0 });
+    }
+    enter(root);
+    for (let frame = stack.at(-1); frame; frame = stack.at(-1)) {
+        const child = frame.node.children[frame.next++];
+        if (!child) stack.pop();
+        else if (child.kind === 'element') enter(child);
+    }
+}
+
 /**
  * Parses an XML string into an immutable, namespace-resolved {@link XmlDocument}.
  *
@@ -176,15 +208,8 @@ interface OpenElementFrame {
  * in `DCC.NET`.
  */
 export function parseXml(xmlSource: string, options?: XmlParseOptions): XmlDocument {
-    const maxInputLength          = options?.limits?.maxInputLength          ?? DEFAULT_XML_LIMITS.maxInputLength;
-    const maxDepth                = options?.limits?.maxDepth                ?? DEFAULT_XML_LIMITS.maxDepth;
-    const maxElements             = options?.limits?.maxElements             ?? DEFAULT_XML_LIMITS.maxElements;
-    const maxAttributesPerElement = options?.limits?.maxAttributesPerElement ?? DEFAULT_XML_LIMITS.maxAttributesPerElement;
-    const preserveWhitespace      = options?.preserveWhitespace              ?? false;
-
-    if (![maxInputLength, maxDepth, maxElements, maxAttributesPerElement].every(n => Number.isSafeInteger(n) && n >= 0)) {
-        throw new DCCXmlError('ERR_XML_LIMIT_EXCEEDED', 'XML limits must be non-negative safe integers.');
-    }
+    const { maxInputLength, maxDepth, maxElements, maxAttributesPerElement } = resolveLimits(options?.limits);
+    const preserveWhitespace = options?.preserveWhitespace ?? false;
     if (xmlSource.length > maxInputLength) {
         throw new DCCXmlError(
             'ERR_XML_LIMIT_EXCEEDED',

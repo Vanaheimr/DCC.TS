@@ -19,7 +19,7 @@ import { DCCMetrologyError, DCCXmlError } from '../errors.js';
 import type { XmlDocument } from '../xml/ast.js';
 import { DCC_NAMESPACE, SI_NAMESPACE, DCC_ROOT, DCC_VERSION } from './profile.js';
 import { DCCSchematron } from './schematron.js';
-import { parseXml, type XmlParseLimits } from '../xml/parser.js';
+import { checkXmlTree, parseXml, type XmlParseLimits } from '../xml/parser.js';
 import { EMBEDDED_DCC_XSD, EMBEDDED_SI_FORMAT_XSD, EMBEDDED_XMLDSIG_XSD } from './v3.4.0.generated.js';
 import { DCCValidationResult } from './validationResult.js';
 import {
@@ -138,20 +138,21 @@ export const DCCSchema = Object.freeze({
      */
     validate(xmlOrDocument: string | XmlDocument, options?: DCCValidateOptions): DCCValidationResult {
         let doc: XmlDocument;
-        if (typeof xmlOrDocument === 'string') {
-            try {
+        try {
+            if (typeof xmlOrDocument === 'string') {
                 doc = parseXml(xmlOrDocument, { limits: options?.xmlLimits });
-            } catch (err) {
-                if (err instanceof DCCXmlError) {
-                    return new DCCValidationResult({ findings: [{
-                        source: 'XML', severity: 'error', code: err.code, message: err.message,
-                        line: err.line, column: err.column, path: err.path,
-                    }] });
-                }
-                throw err;
+            } else {
+                checkXmlTree(xmlOrDocument.root, options?.xmlLimits);
+                doc = xmlOrDocument;
             }
-        } else {
-            doc = xmlOrDocument;
+        } catch (err) {
+            if (err instanceof DCCXmlError) {
+                return new DCCValidationResult({ findings: [{
+                    source: 'XML', severity: 'error', code: err.code, message: err.message,
+                    line: err.line, column: err.column, path: err.path,
+                }] });
+            }
+            throw err;
         }
 
         const outcome = validateDocumentWithXsd(
@@ -163,7 +164,7 @@ export const DCCSchema = Object.freeze({
         if (!options?.schematron || !outcome.isValid) return outcome;
         let semantic;
         try {
-            semantic = DCCSchematron.validate(doc);
+            semantic = DCCSchematron.validate(doc, options.xmlLimits);
         } catch (error) {
             if (!(error instanceof DCCMetrologyError) || error.code !== 'ERR_METROLOGY_LIMIT_EXCEEDED') throw error;
             return new DCCValidationResult({ findings: [

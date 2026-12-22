@@ -881,6 +881,7 @@ export class DSICovarianceMatrix {
     readonly columns: readonly (readonly DSICovarianceComponent[])[];
 
     constructor(columns: readonly (readonly { readonly value: DecimalInput; readonly unit: DSIUnitInput }[])[]) {
+        checkDimension(columns.length);
         if (columns.length === 0 || columns.some(col => col.length !== columns.length)) {
             throw new DSIError(
                 'ERR_DSI_UNCERTAINTY_INVALID',
@@ -956,6 +957,7 @@ export class DSICovarianceMatrix {
     static tryParse(element: XmlElement): DSICovarianceMatrix | undefined {
         const si          = DCCSchema.SI_NAMESPACE_URI;
         const colElements = childElements(element, si, 'column');
+        checkDimension(colElements.length);
         if (colElements.length === 0) {
             return undefined;
         }
@@ -988,6 +990,7 @@ export class DSICovarianceMatrix {
     static tryParseXmlList(element: XmlElement): DSICovarianceMatrix | undefined {
         const si          = DCCSchema.SI_NAMESPACE_URI;
         const colElements = childElements(element, si, 'columnXMLList');
+        checkDimension(colElements.length);
         if (colElements.length === 0) {
             return undefined;
         }
@@ -997,6 +1000,7 @@ export class DSICovarianceMatrix {
             const rowList: DSICovarianceComponent[] = [];
             for (const covXmlList of childElements(colEl, si, 'covarianceXMLList')) {
                 const vals  = tryParseDSIDecimalList(childText(covXmlList, si, 'valueXMLList'));
+                if (vals) checkDimension(rowList.length + vals.length);
                 const units = splitXmlList(childText(covXmlList, si, 'unitXMLList'));
                 if (vals === undefined || (units.length !== vals.length && units.length !== 1)) {
                     return undefined;

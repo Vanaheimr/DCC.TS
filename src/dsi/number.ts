@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { checkNumericToken } from '../metrology/limits.js';
 import { validCalendar } from '../schemas/calendar.js';
 import {
     compareDecimal,
@@ -28,7 +29,7 @@ import {
     parseDecimal,
     type DecimalNumber,
 } from '@vanaheimr/metrological-cbor';
-import { DSIError } from '../errors.js';
+import { DCCMetrologyError, DSIError } from '../errors.js';
 
 /**
  * Flexible, exact decimal input accepted by D-SI constructors.
@@ -106,6 +107,7 @@ export function toDecimalNumber(input: DecimalInput): DecimalNumber {
  */
 export function parseDSIDecimal(text: string): DecimalNumber {
     const trimmed = text.trim();
+    checkNumericToken(trimmed);
     if (trimmed.length === 0 || trimmed.toLowerCase() === 'nan' || trimmed.toLowerCase().endsWith('inf')) {
         throw new DSIError('ERR_DSI_NUMBER_SYNTAX', `'${text}' is not a finite D-SI decimal number.`);
     }
@@ -136,7 +138,8 @@ export function tryParseDSIDecimal(text: string | undefined): DecimalNumber | un
     }
     try {
         return parseDSIDecimal(text);
-    } catch {
+    } catch (error) {
+        if (error instanceof DCCMetrologyError) throw error;
         return undefined;
     }
 }

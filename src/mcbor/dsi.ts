@@ -16,6 +16,7 @@
  */
 
 
+import { checkDimension } from '../metrology/limits.js';
 import {
     METROLOGICAL_VALUE_TAG,
     cbor,
@@ -336,7 +337,10 @@ function decodeRegionMUFromMap(map: ReadonlyMap<string, CborValue>): DSIRegionMU
     if (rk !== 'ellipsoidal' && rk !== 'rectangular') {
         throw invalidMcbor(`Invalid regionMU.regionKind '${rk}'.`);
     }
-    const cols: DSICovarianceComponent[][] = reqArray(map, 'covarianceMatrix', 'regionMU', colVal =>
+    const matrix = expectArray(reqField(map, 'covarianceMatrix', 'regionMU'), 'regionMU.covarianceMatrix');
+    checkDimension(matrix.length);
+    for (const column of matrix) if (column.type === 'array') checkDimension(column.items.length);
+    const cols: DSICovarianceComponent[][] = matrix.map(colVal =>
         expectArray(colVal, 'regionMU.covarianceMatrix[]').map(compVal => {
             const compMap = expectMap(compVal, 'covarianceComponent');
             return covarianceComponent(

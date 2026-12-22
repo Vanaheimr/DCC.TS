@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { checkXmlTree } from '../xml/parser.js';
 import { checkNumericToken } from '../metrology/limits.js';
 import { attributeValue as attr, childElement, childElements, descendantElements, elementText,
          equalsQName, parseXml, type XmlDocument, type XmlElement, type XmlParseLimits } from '../xml/index.js';
@@ -330,6 +331,7 @@ export const DCCSchematron = Object.freeze({
      * separately for XSD conformance. Malformed XML, DTDs and foreign roots throw.
      */
     validate(input: string | XmlDocument, limits?: XmlParseLimits): DCCSchematronResult {
+        if (typeof input !== 'string') checkXmlTree(input.root, limits);
         return evaluate(typeof input === 'string' ? parseXml(input, { limits, preserveWhitespace: true }).root : input.root);
     },
 });

@@ -107,7 +107,7 @@ export interface DecodeMcborOptions extends DCCMcborLimits {
 
 /** Projection options. Set binary input and envelope limits alongside the CBOR decoder limits. */
 export type DCCMcborJsonOptions = ToJsonOptions & EncodeMcborOptions & {
-    readonly cbor?: (ToJsonOptions['cbor'] & Pick<DCCMcborLimits, 'maxInputBytes' | 'maxSignatures'>) | undefined;
+    readonly cbor?: (ToJsonOptions['cbor'] & DCCMcborLimits) | undefined;
 };
 
 /**
@@ -131,6 +131,7 @@ export function certificateToMcborAst(
 ): CborValue {
     const registry = options?.registry;
     let xmlSignaturesToEmit = certificate.xmlSignatures;
+    signatureLimit(xmlSignaturesToEmit?.length ?? 0);
 
     if (xmlSignaturesToEmit !== undefined && xmlSignaturesToEmit.length > 0 && !certificate.isSignedXmlCanonical()) {
         if (options?.stripNonCanonicalXmlSignatures === true) {
@@ -173,7 +174,9 @@ export function encodeCertificateToMcbor(
     options?: EncodeMcborOptions,
 ): Uint8Array {
     const ast = certificateToMcborAst(certificate, options);
-    return encode(ast, { floats: 'shortest', mapKeys: 'sorted' });
+    const bytes = encode(ast, { floats: 'shortest', mapKeys: 'sorted' });
+    checkInput(bytes);
+    return bytes;
 }
 
 function decodeDccRootMap(rootMapVal: CborValue, options?: DecodeMcborOptions): DigitalCalibrationCertificate {
@@ -326,6 +329,28 @@ function normalizeNonFiniteFloatsForJson(ast: CborValue): CborValue {
     });
 }
 
+// Apply the same nested budgets even when a caller supplies a custom JSON tag handler.
+function projectionInput(input: DigitalCalibrationCertificate | Uint8Array, options?: DCCMcborJsonOptions): CborValue {
+    if (!(input instanceof Uint8Array)) return certificateToMcborAst(input, options);
+    const limits = options?.cbor;
+    const top = decodeBounded(input, limits, limits?.strict);
+    let node = cbor.isTagged(top, SELF_DESCRIBED_CBOR_TAG) ? top.value : top;
+    if (cbor.isTagged(node, COSE_SIGN_TAG)) {
+        const payload = readEnvelope(node, limits, 'inspect').payload;
+        const inner = decodeBounded(payload, limits);
+        if (!cbor.isTagged(inner, SELF_DESCRIBED_CBOR_TAG) || inner.value.type !== 'map')
+            throw invalidMcbor('Expected a single unsigned mCBOR-DCC payload.');
+        node = inner.value;
+    }
+    if (node.type === 'map') {
+        const signatures = optArray(expectMap(node, 'DccRootMap'), 'xmlSignatures', 'DccRootMap',
+            i => expectText(i, 'xmlSignatures[]'));
+        signatureLimit(signatures?.length ?? 0, limits?.maxSignatures);
+        for (const xml of signatures ?? []) parseStandaloneSignatureBlock(xml, limits?.xmlLimits);
+    }
+    return top;
+}
+
 /**
  * Converts a {@link DigitalCalibrationCertificate} or deterministic mCBOR-DCC `Uint8Array` into a human-readable
  * `mJSON-DCC` value tree via `@vanaheimr/metrological-cbor`'s `mcborToJson`, formatting CBOR Tag `44252` readings
@@ -336,9 +361,7 @@ export function certificateToMcborJson(
     input: DigitalCalibrationCertificate | Uint8Array,
     options?: DCCMcborJsonOptions,
 ): JsonValue {
-    const rawAst: CborValue = input instanceof Uint8Array
-        ? decodeBounded(input, options?.cbor, options?.cbor?.strict)
-        : certificateToMcborAst(input, options);
+    const rawAst = projectionInput(input, options);
 
     const safeAst = normalizeNonFiniteFloatsForJson(rawAst);
 
@@ -377,9 +400,7 @@ export function certificateToMcborJsonText(
     input: DigitalCalibrationCertificate | Uint8Array,
     options?: DCCMcborJsonOptions,
 ): string {
-    const rawAst: CborValue = input instanceof Uint8Array
-        ? decodeBounded(input, options?.cbor, options?.cbor?.strict)
-        : certificateToMcborAst(input, options);
+    const rawAst = projectionInput(input, options);
     const safeAst = normalizeNonFiniteFloatsForJson(rawAst);
     return mcborToJsonText(safeAst, options);
 }

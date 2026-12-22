@@ -17,6 +17,13 @@ Until 1.0.0 the public API may change in minor releases.
   policy as well as valid domain checks. Audit reports derive both fields
   from existing evidence, preserving the version 1 encoding.
 
+### Changed
+
+- Apply structural limits to existing XML trees. Check nested COSE headers
+  during inspection, both mJSON projection paths and the final signed envelope.
+- Bound calibration tables, covariance dimensions and individual D-SI decimal
+  tokens before expensive calculations.
+
 ## [0.5.0] - 2026-12-22
 
 Only COSE signatures with an X.509 certificate change. XML signatures, unsigned
