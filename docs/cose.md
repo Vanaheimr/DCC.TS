@@ -93,16 +93,20 @@ material retain their original encoding.
 
 ### Interoperability with DCC.NET
 
-DCC.NET builds with `DCCMcborSignature.SignWithCertificateChain` write
-protected `x5chain` and verify both bindings above. Both implementations
-can verify the embedded leaf without a separate `spki` hint. The
+DCC.NET writes and checks the same two bindings (`DCCMcborSignature.SignWithCertificateChain`).
+For the same certificate, key and payload both implementations produce identical
+headers and can verify the embedded leaf without a separate `spki` hint. The
 [interop suite](https://github.com/Vanaheimr/DCCConformanceTests/blob/master/mcbor_suite.py)
 checks the exact order of certificates and tests trusted and embedded keys separately.
 
-Older DCC.NET builds write unprotected chains and ignore protected `x5chain`
-when reading. Apply the migration guidance above to existing signatures.
-For these older readers a successful signature check alone provides no
-evidence that the reader checked a certificate binding.
+Earlier DCC.NET builds, up to commit `5c8d702` of 22 December 2026, wrote
+unprotected `x5chain` headers without a thumbprint and ignore protected `x5chain`
+when reading. Without the `spki` header they need a trusted key or
+`certificateBinding: 'x5t'`. Apply the migration guidance above
+(`allowLegacyUnprotectedCertificate: true`, without attributing the subject to
+the signer) to existing signatures; for those older readers a successful
+signature check alone provides no evidence that the reader checked a certificate
+binding. Signatures without a certificate are unaffected.
 
 ### Path validation
 
