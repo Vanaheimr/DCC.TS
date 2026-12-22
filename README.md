@@ -434,6 +434,12 @@ typed errors.
 
 ### 6. Reproduce a Verification Report Offline
 
+For a complete worked example, see the offline audit guides
+([English](https://github.com/Vanaheimr/DCC.TS/blob/master/docs/audit/README.md)
+and [Deutsch](https://github.com/Vanaheimr/DCC.TS/blob/master/docs/audit/README.de.md))
+and the [machine-readable requirements matrix](https://github.com/Vanaheimr/DCC.TS/blob/master/docs/audit/traceability.json).
+Run `npm run build` and `npm run audit:offline` in a provisioned checkout.
+
 Use `DCCAuditReport.verifyXml` with the original UTF-8 bytes, including any
 BOM and line endings. A string is hashed as UTF-8. For binary certificates
 use `DCCAuditReport.verifyMcbor` with the original COSE envelope and any

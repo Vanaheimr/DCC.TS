@@ -65,6 +65,9 @@
     "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\"",
     "generate:schemas": "tsx scripts/embed-schemas.ts",
     "check:schemas": "tsx scripts/embed-schemas.ts --check",
+    "generate:traceability": "tsx scripts/traceability/generate.ts",
+    "check:traceability": "tsx scripts/traceability/generate.ts --check",
+    "audit:offline": "node scripts/audit-offline.mjs",
     "check:audit": "npm audit --audit-level=moderate",
     "build": "npm run clean && npm run build:js && npm run build:types && npm run build:finish",
     "build:js": "tsup",
@@ -80,7 +83,7 @@
     "test:fuzz": "vitest run tests/fuzz",
     "examples": "tsx examples/dc-charger-calibration.ts",
     "docs:api": "typedoc",
-    "verify": "npm run check:schemas && npm run typecheck && npm run lint && npm run build && npm test && npm run docs:api",
+    "verify": "npm run check:schemas && npm run check:traceability && npm run typecheck && npm run lint && npm run build && npm test -- --reporter=default --reporter=./scripts/traceability/reporter.ts && npm run docs:api",
     "prepublishOnly": "npm run verify"
   },
   "dependencies": {

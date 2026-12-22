@@ -1,0 +1,2343 @@
+{
+  "version": 1,
+  "scope": "Selected DCC.TS requirements and the bundled Schematron profile. Full applies only to the stated behavior. For profile rules it means agreement with the reference corpus, not general XPath support.",
+  "schemas": {
+    "dcc.xsd": "ad2b407bff8226348c208207c85c58fe8923ab44e76bd02c1bd5c76ec0b04737",
+    "SI_Format.xsd": "1cfb62be21d6bfdd67f0735f20b9c17e2a1e8c428ab2d86d2544f745f4243522",
+    "xmldsig-core-schema.xsd": "b44ee18f3cbf818c09b07f9e1fecd2009d1a580b9fc62776dc5ad6ce7eccedcf",
+    "schemas/v3.4.0/dcc-3.4.0-rc.4.sch": "7a7c35fb2ba080a8ffd680514f2a27d23bb41eac6e119469fee2d37ee51ed3ce"
+  },
+  "reference": {
+    "file": "tests/assets/schematron-reference.json.gz",
+    "sha256": "b325836e4d406394112973ff98ab0bd6c541d78d7cedecb249ec6bf5c54616b0",
+    "vectors": 603
+  },
+  "requirements": [
+    {
+      "id": "XML-01",
+      "source": "XML 1.0 / DCC input profile",
+      "requirement": "Reject DTDs, entity declarations and unknown entity references.",
+      "support": "full",
+      "implementation": [
+        "src/xml/parser.ts#parseXml"
+      ],
+      "tests": [
+        "tests/xml/xml.test.ts#rejects DTDs, ENTITY declarations, and unknown entity references (XXE & Billion-Laughs defense)"
+      ]
+    },
+    {
+      "id": "XML-02",
+      "source": "DCC resource limits",
+      "requirement": "Bound XML input during parsing and verification.",
+      "support": "full",
+      "implementation": [
+        "src/xml/parser.ts#parseXml"
+      ],
+      "tests": [
+        "tests/xml/xml.test.ts#enforces resource limits and strict XML 1.0 syntax checks",
+        "tests/resourceLimits.test.ts#applies XML limits to both input types, signing and verification"
+      ]
+    },
+    {
+      "id": "DCC-01",
+      "source": "PTB DCC 3.4.0-rc.4 / digitalCalibrationCertificate",
+      "requirement": "Validate the root, version and document structure against the bundled schemas.",
+      "support": "full",
+      "implementation": [
+        "src/schemas/dccSchema.ts#DCCSchema"
+      ],
+      "tests": [
+        "tests/schemas/dccSchema.test.ts#defines root digitalCalibrationCertificate element and the five DCC v3.4.0 sections",
+        "tests/schemas/dccSchema.test.ts#validates the official minimal_v3.4.0.xml document without errors or warnings",
+        "tests/schemas/dccSchema.test.ts#rejects legacy schemaVersion=\"3.2.1\" and supports optional allowFinalReleaseVersion for \"3.4.0\"",
+        "tests/schemas/dccSchema.test.ts#rejects non-DCC root elements and DTD/XXE payloads safely"
+      ]
+    },
+    {
+      "id": "DCC-02",
+      "source": "PTB DCC 3.4.0-rc.4 / administrativeData and measurementResults",
+      "requirement": "Round-trip the typed sections and enforce model invariants.",
+      "support": "full",
+      "implementation": [
+        "src/dcc/certificate.ts#DigitalCalibrationCertificate"
+      ],
+      "tests": [
+        "tests/dcc/dccModel.test.ts#parses minimal_v3.4.0.xml, round-trips deterministically, and validates against XSD",
+        "tests/dcc/dccModel.test.ts#parses <dcc:administrativeData> regardless of xs:all child order and emits canonical order",
+        "tests/dcc/dccModel.test.ts#builds, validates, and round-trips a comprehensive DCC v3.4.0 certificate with all 5 sections and XMLDSig",
+        "tests/dcc/dccModel.test.ts#enforces domain invariants and supports allowFinalReleaseVersion for schemaVersion=\"3.4.0\""
+      ]
+    },
+    {
+      "id": "DCC-03",
+      "source": "DCC source validation",
+      "requirement": "Validate the incoming tree before mapping singleton fields into the model.",
+      "support": "full",
+      "implementation": [
+        "src/dcc/certificate.ts#DigitalCalibrationCertificate"
+      ],
+      "tests": [
+        "tests/schemas/sourceValidation.test.ts#distinguishes a normalized valid model from an invalid original measurement",
+        "tests/schemas/sourceValidation.test.ts#preserves parser errors and resource limits",
+        "tests/schemas/sourceValidation.test.ts#retains the original signature block and canonical bytes"
+      ]
+    },
+    {
+      "id": "XSD-01",
+      "source": "XSD 1.0 / DCC, D-SI and XMLDSig",
+      "requirement": "Compile and validate XML Schema constructs offline.",
+      "support": "partial",
+      "limitation": "Only the subset needed by the bundled schemas. No general XSD processor.",
+      "implementation": [
+        "src/schemas/dccSchema.ts#DCCSchema"
+      ],
+      "tests": [
+        "tests/schemas/dccSchema.test.ts#exposes all three bundled PTB XSD sources and expected namespaces/versions",
+        "tests/schemas/dccSchema.test.ts#compiles all three namespaces offline into CompiledXsdSchemaSet",
+        "tests/schemas/dccSchema.test.ts#enforces xs:all, xs:sequence, xs:pattern, whiteSpace facets, substitutionGroups, XMLDSig, and xs:ID/IDREFS",
+        "tests/schemas/sourceValidation.test.ts#tracks paths for deferred references and retains the legacy constructor"
+      ]
+    },
+    {
+      "id": "SCH-01",
+      "source": "Vanaheimr DCC 3.4.0-rc.4 profile",
+      "requirement": "Keep structural validation separate from the optional semantic checks.",
+      "support": "full",
+      "implementation": [
+        "src/schemas/schematron.ts#DCCSchematron"
+      ],
+      "tests": [
+        "tests/schematron.test.ts#keeps XSD and semantic validation separate for XML, document and model",
+        "tests/schematron.test.ts#rejects malformed, oversized, foreign and DTD-bearing XML",
+        "tests/schemas/sourceValidation.test.ts#runs the rc.4 profile only when requested and after XSD success"
+      ]
+    },
+    {
+      "id": "SCH-02",
+      "source": "Vanaheimr metrology checks",
+      "requirement": "Compare ratios, bounds and covariance products without binary rounding and enforce resource limits.",
+      "support": "full",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate",
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schematron.test.ts#compares exact legacy ratios beyond binary and fixed decimal precision",
+        "tests/schematron.test.ts#compares tiny bounds, covariance products and SI prefixes exactly",
+        "tests/resourceLimits.test.ts#stops expensive Schematron calculations with a typed diagnostic"
+      ]
+    },
+    {
+      "id": "DSI-01",
+      "source": "D-SI 2.3.0 / quantities",
+      "requirement": "Preserve typed quantities and lists including uncertainty metadata.",
+      "support": "full",
+      "implementation": [
+        "src/dsi/real.ts#DSIReal",
+        "src/dsi/lists.ts#DSIRealListXmlList"
+      ],
+      "tests": [
+        "tests/dsi/dsiModel.test.ts#round-trips every D-SI v2.3.0 quantity & list type via XML and passes full offline DCC v3.4.0 XSD validation",
+        "tests/dsi/dsiExtendedCoverage.test.ts#round-trips DSIConstant with full GUM metadata and MetrologicalValue conversion",
+        "tests/dsi/dsiExtendedCoverage.test.ts#round-trips polar DSIComplex, Cartesian DSIComplexListXmlList, and bivariate/multivariate dependencies",
+        "tests/dsi/dsiExtendedCoverage.test.ts#round-trips DSIRealListXmlList, DSIRealIntervalXmlList, DSIRealList, DSIComplexList, and nested DSIList"
+      ]
+    },
+    {
+      "id": "DSI-02",
+      "source": "D-SI 2.3.0 / unit scaling",
+      "requirement": "Scale non-foldable prefixes before mapping powered units to mCBOR.",
+      "support": "full",
+      "implementation": [
+        "src/dsi/unit.ts#canFoldDSIPrefix"
+      ],
+      "tests": [
+        "tests/dsi/dsiModel.test.ts#normalizes multi-prefix compound units to MetrologicalValue while preserving verbatim XML",
+        "tests/dsi/dsiModel.test.ts#safely scales non-foldable prefixed units (such as 5×10³ m²) instead of emitting wrong \\kilo\\metre\\tothe{2}"
+      ]
+    },
+    {
+      "id": "DSI-03",
+      "source": "D-SI 2.3.0 / covarianceMatrix",
+      "requirement": "Check the full matrix and coordinate unit compatibility.",
+      "support": "full",
+      "implementation": [
+        "src/dsi/uncertainty.ts#DSICovarianceMatrix"
+      ],
+      "tests": [
+        "tests/dsi/dsiModel.test.ts#checks the full covariance matrix exactly without changing its entries",
+        "tests/dsi/dsiModel.test.ts#requires comparable units for a covariance verdict"
+      ]
+    },
+    {
+      "id": "DSI-04",
+      "source": "D-SI 2.3.0 / hybrid",
+      "requirement": "Check physical consistency across alternative unit representations.",
+      "support": "full",
+      "implementation": [
+        "src/dsi/hybrid.ts#DSIHybrid"
+      ],
+      "tests": [
+        "tests/dsi/dsiModel.test.ts#verifies physical consistency of DSIHybrid (MJ ⇄ kWh) and detects tampered representations",
+        "tests/metrology/metrology.test.ts#creates coherent-SI + legal-unit <si:hybrid> pairs for Eichrecht kWh, Wh, MWh, Ah, mAh, t, l, and h"
+      ]
+    },
+    {
+      "id": "XMLDSIG-01",
+      "source": "XMLDSig / DCC signed input",
+      "requirement": "Verify the original bytes, reference digest and canonical SignedInfo with explicit trust.",
+      "support": "full",
+      "implementation": [
+        "src/signatures/xml.ts#DCCXmlSignature"
+      ],
+      "tests": [
+        "tests/signatures.test.ts#authenticates the original XML only with explicit trust",
+        "tests/audit.test.ts#matches exact input bytes, canonical XML reference and SignedInfo against independent Node crypto",
+        "tests/audit.test.ts#records a digest mismatch before attempting a key, and omits raw data by default"
+      ]
+    },
+    {
+      "id": "XMLDSIG-02",
+      "source": "XMLDSig / DCC co-signing",
+      "requirement": "Require the approved transform and both signatures under the hybrid policy.",
+      "support": "full",
+      "implementation": [
+        "src/signatures/xml.ts#DCCXmlSignature"
+      ],
+      "tests": [
+        "tests/signatures.test.ts#requires both signatures and the exact co-signing transform for hybrid protection"
+      ]
+    },
+    {
+      "id": "XMLDSIG-03",
+      "source": "XMLDSig / Reference URI",
+      "requirement": "Resolve external signature references.",
+      "support": "unsupported",
+      "limitation": "External URIs are rejected. The test checks the rejection boundary.",
+      "implementation": [
+        "src/signatures/xml.ts#DCCXmlSignature"
+      ],
+      "tests": [
+        "tests/signatures.test.ts#authenticates the original XML only with explicit trust"
+      ]
+    },
+    {
+      "id": "MCBOR-01",
+      "source": "mCBOR-DCC v1 / RFC 8949",
+      "requirement": "Round-trip the deterministic encoding and reject non-deterministic signed input.",
+      "support": "full",
+      "implementation": [
+        "src/mcbor/codec.ts#decodeCertificateFromMcbor",
+        "src/mcbor/signatures.ts#DCCMcborSignature"
+      ],
+      "tests": [
+        "tests/mcbor.test.ts#preserves @xsi:schemaLocation on minimal_v3.4.0.xml, round-trips byte-identically, and supports parseAuto",
+        "tests/mcbor.test.ts#round-trips all DCC sections, LaTeX & MathML formulas, attributed lists, repeated location fields, custom XML, comment, and compact binary byteData",
+        "tests/mcbor.test.ts#detects wrong keys, tampered Tag 44252 readings, tampered decimal scale, stripped hybrid signatures, unprotected alg, and non-deterministic CBOR"
+      ]
+    },
+    {
+      "id": "MCBOR-02",
+      "source": "mCBOR-DCC v1 / Tag 44252",
+      "requirement": "Preserve decimal scale, large values and complex D-SI structures.",
+      "support": "full",
+      "implementation": [
+        "src/mcbor/codec.ts#encodeCertificateToMcbor"
+      ],
+      "tests": [
+        "tests/mcbor.test.ts#emits naked CBOR Tag 44252 directly for standard <si:real> readings and yields readable mJSON-DCC",
+        "tests/mcbor.test.ts#preserves exact decimal scales (800.00 vs 800.0 vs 800), > MAX_SAFE_INTEGER, 1e-28, and 5e2",
+        "tests/mcbor.test.ts#round-trips all complex D-SI v2.3.0 quantity, list, and uncertainty variants losslessly"
+      ]
+    },
+    {
+      "id": "MCBOR-03",
+      "source": "mCBOR-DCC v1 / embedded XMLDSig",
+      "requirement": "Preserve canonical signatures and reject ambiguous lossy transport by default.",
+      "support": "full",
+      "implementation": [
+        "src/mcbor/codec.ts#encodeCertificateToMcbor"
+      ],
+      "tests": [
+        "tests/mcbor.test.ts#transports single, dual-hybrid, and composite XMLDSig signatures across mCBOR with 0 bytes of duplicated XML payload",
+        "tests/mcbor.test.ts#rejects non-canonical pretty-printed signed XML unless stripNonCanonicalXmlSignatures is true",
+        "tests/resourceLimits.test.ts#bounds embedded XML signature blocks inside CBOR"
+      ]
+    },
+    {
+      "id": "MCBOR-04",
+      "source": "DCC resource limits",
+      "requirement": "Bound the encoded envelope and nested payload.",
+      "support": "full",
+      "implementation": [
+        "src/mcbor/limits.ts#decodeBounded"
+      ],
+      "tests": [
+        "tests/resourceLimits.test.ts#limits the raw byte buffer and nested payload during parsing, signing and verification"
+      ]
+    },
+    {
+      "id": "COSE-01",
+      "source": "RFC 9052 / COSE_Sign Tag 98",
+      "requirement": "Verify Sig_structure, co-signatures and authenticated headers, rejecting altered readings and stripped signatures.",
+      "support": "full",
+      "implementation": [
+        "src/mcbor/signatures.ts#DCCMcborSignature"
+      ],
+      "tests": [
+        "tests/mcbor.test.ts#signs and verifies single, dual-hybrid, and incremental co-signed mCBOR-DCC documents",
+        "tests/mcbor.test.ts#disambiguates Ed25519 and Ed448 co-signatures sharing COSE alg -8, accepts provisional -58 for mldsa44-ed25519-sha512, and supports x5chain (33) + outer Tag 55799",
+        "tests/mcbor.test.ts#detects wrong keys, tampered Tag 44252 readings, tampered decimal scale, stripped hybrid signatures, unprotected alg, and non-deterministic CBOR",
+        "tests/audit.test.ts#reconstructs COSE Sig_structure with original protected headers and AAD, including mutable caller buffers"
+      ]
+    },
+    {
+      "id": "TRUST-01",
+      "source": "DCC verification policy",
+      "requirement": "Distinguish integrity, authentication, signer attempts and schema outcome.",
+      "support": "full",
+      "implementation": [
+        "src/signatures/verification.ts#Verification"
+      ],
+      "tests": [
+        "tests/verification.test.ts#XML verification evidence :: distinguishes unsigned, missing keys, embedded integrity and explicit trust",
+        "tests/verification.test.ts#COSE verification evidence :: distinguishes unsigned, missing keys, embedded integrity and explicit trust",
+        "tests/verification.test.ts#XML verification evidence :: records each signer and shares one key budget across a dual signature",
+        "tests/verification.test.ts#COSE verification evidence :: records each signer and shares one key budget across a dual signature",
+        "tests/verification.test.ts#retains cryptographic evidence for an XSD-invalid signed mCBOR payload",
+        "tests/verification.test.ts#continues past an unavailable key provider within the attempt budget",
+        "tests/audit.test.ts#preserves independent policy, validation and signer outcomes on failure"
+      ]
+    },
+    {
+      "id": "TRUST-02",
+      "source": "DCC trust profile v1",
+      "requirement": "Bind unique key identities to independent SPKI pins and detect key rotation.",
+      "support": "full",
+      "implementation": [
+        "src/audit/trust.ts#DCCTrustProfile"
+      ],
+      "tests": [
+        "tests/audit.test.ts#pins sorted key identities, rebinds independently and records every attempt in order",
+        "tests/audit.test.ts#detects an in-place key rotation even during an asynchronous verification",
+        "tests/audit.test.ts#rejects ambiguous key sets and conflicting sources of trust"
+      ]
+    },
+    {
+      "id": "REPORT-01",
+      "source": "DCC audit report v1",
+      "requirement": "Reproduce JSON and CBOR evidence for fixed inputs and bound evidence size.",
+      "support": "full",
+      "implementation": [
+        "src/audit/report.ts#DCCAuditReport"
+      ],
+      "tests": [
+        "tests/audit.test.ts#pins the exact v1 encodings for a fixed Ed25519 COSE fixture and bundled schema set",
+        "tests/audit.test.ts#matches exact input bytes, canonical XML reference and SignedInfo against independent Node crypto",
+        "tests/audit.test.ts#reconstructs COSE Sig_structure with original protected headers and AAD, including mutable caller buffers",
+        "tests/audit.test.ts#rejects invalid UTF-8 and bounds raw and cumulative full evidence",
+        "tests/offlineAudit.test.ts#replays both signed readings and rejects modified reports without overwriting evidence"
+      ]
+    },
+    {
+      "id": "GUM-01",
+      "source": "GUM / Type A",
+      "requirement": "Use exact sample statistics and record the Bessel denominator and rounding.",
+      "support": "full",
+      "implementation": [
+        "src/metrology/quantities.ts#computeSampleStatisticsWithTrace"
+      ],
+      "tests": [
+        "tests/metrology/metrology.test.ts#computes exact BigInt GUM Type A sample statistics and metrological compatibility without binary floats",
+        "tests/metrology/audit.test.ts#preserves significant zeros, signed ties and the exact Bessel denominator"
+      ]
+    },
+    {
+      "id": "GUM-02",
+      "source": "GUM / correlated inputs",
+      "requirement": "Propagate covariance with signed sensitivities and reject invalid models.",
+      "support": "full",
+      "implementation": [
+        "src/metrology/gum.ts#DCCGum"
+      ],
+      "tests": [
+        "tests/metrology/gum.test.ts#agrees for correlation and covariance and retains the signed cross-covariance",
+        "tests/metrology/gum.test.ts#does not lose tiny residuals after large cancellation",
+        "tests/metrology/gum.test.ts#rejects invalid models even for a zero uncertainty",
+        "tests/metrology/audit.test.ts#records the correlated covariance, signed sensitivities and the two square roots"
+      ]
+    },
+    {
+      "id": "GUM-03",
+      "source": "GUM Supplement 1 / interval validation",
+      "requirement": "Compare endpoints including equality and require convergence.",
+      "support": "full",
+      "implementation": [
+        "src/metrology/gumValidation.ts#compareIntervals",
+        "src/metrology/gumValidation.ts#validateWithMonteCarlo"
+      ],
+      "tests": [
+        "tests/metrology/gumValidation.test.ts#replays table 2 and includes equality at both endpoints",
+        "tests/metrology/gumValidation.test.ts#requires ordered bounds, the same coordinate unit and the same probability",
+        "tests/metrology/gumValidation.test.ts#requires stricter convergence despite endpoint agreement",
+        "tests/metrology/gumValidation.test.ts#distinguishes stable agreement from disagreement"
+      ]
+    },
+    {
+      "id": "MC-01",
+      "source": "GUM Supplement 1 / Monte Carlo",
+      "requirement": "Replay a seeded model, interval selection and bounded adaptive trials.",
+      "support": "full",
+      "implementation": [
+        "src/metrology/monteCarlo.ts#DCCMonteCarlo"
+      ],
+      "tests": [
+        "tests/metrology/monteCarlo.test.ts#uses the one-based symmetric ranks and shortest sliding window from 7.7.2",
+        "tests/metrology/monteCarlo.test.ts#replays the uniform and polar pair in the same order as .NET",
+        "tests/metrology/monteCarlo.test.ts#reports an exhausted budget and pools all batches",
+        "tests/metrology/monteCarlo.test.ts#requires stable interval limits even when batch means and variances agree",
+        "tests/metrology/audit.test.ts#retains the uint64 seed, grid moments and interval without drawing a model twice",
+        "tests/resourceLimits.test.ts#reserves fixed and adaptive trials before model execution"
+      ]
+    },
+    {
+      "id": "MC-02",
+      "source": "GUM Supplement 2 / joint outputs",
+      "requirement": "Preserve cross terms and vector dependence and limit sample dimensions.",
+      "support": "full",
+      "implementation": [
+        "src/metrology/monteCarloJoint.ts#propagateMany"
+      ],
+      "tests": [
+        "tests/metrology/monteCarloJoint.test.ts#snapshots one vector per trial and retains the signed cross terms",
+        "tests/metrology/monteCarloJoint.test.ts#keeps constant axes and perfect negative correlation distinct",
+        "tests/metrology/monteCarloJoint.test.ts#selects dense cells and rejects dimension changes",
+        "tests/resourceLimits.test.ts#bounds vector width, total scalar count and streaming conformity samples"
+      ]
+    },
+    {
+      "id": "CAL-01",
+      "source": "DCC calibration / MPE",
+      "requirement": "Evaluate the indicated axis, retain the live prefix and include equality at the MPE limit.",
+      "support": "full",
+      "implementation": [
+        "src/metrology/calibration.ts#DCCCalibrationCurve"
+      ],
+      "tests": [
+        "tests/metrology/calibration.test.ts#uses the indicated axis, returns the live prefix and preserves raw precision",
+        "tests/metrology/calibration.test.ts#requires explicit extrapolation and clamps negative extrapolated uncertainty",
+        "tests/metrology/calibration.test.ts#includes equality at the MPE limit and rejects an exhausted guard band",
+        "tests/metrology/audit.test.ts#uses the evaluated calibration segment and the guarded MPE in the live prefix"
+      ]
+    },
+    {
+      "id": "JCGM-01",
+      "source": "JCGM 106 / conformity",
+      "requirement": "Separate conformance probability, decision and population risks.",
+      "support": "full",
+      "implementation": [
+        "src/metrology/conformity.ts#DCCConformity"
+      ],
+      "tests": [
+        "tests/metrology/conformity.test.ts#reproduces the diode and oil examples",
+        "tests/metrology/conformity.test.ts#changes the decision while preserving the conformance probability",
+        "tests/metrology/conformity.test.ts#uses the entire population as the denominator of both global risks",
+        "tests/metrology/conformity.test.ts#resolves Gaussian process risks including narrow measurement transitions",
+        "tests/metrology/conformity.test.ts#rejects invalid limits, uncertainties and missing samples"
+      ]
+    },
+    {
+      "id": "JCGM-02",
+      "source": "DCC joint conformity extension",
+      "requirement": "Evaluate complete vectors and preserve dependence in joint decisions.",
+      "support": "full",
+      "implementation": [
+        "src/metrology/jointConformity.ts#DCCJointConformity"
+      ],
+      "tests": [
+        "tests/metrology/jointConformity.test.ts#uses complete vectors and checks empirical thresholds without rounding",
+        "tests/metrology/jointConformity.test.ts#preserves dependence in vector Monte Carlo models",
+        "tests/metrology/jointConformity.test.ts#verifies ordered references, units and aggregate status"
+      ]
+    },
+    {
+      "id": "ILAC-01",
+      "source": "ILAC-G8 / decision rules",
+      "requirement": "Distinguish binary and non-binary decisions at guard-band boundaries and record the rule.",
+      "support": "full",
+      "implementation": [
+        "src/metrology/decisionRule.ts#DCCDecisionRule",
+        "src/metrology/audit.ts#DCCMetrologyAudit"
+      ],
+      "tests": [
+        "tests/metrology/decisionRule.test.ts#assigns both edges of each conditional region",
+        "tests/metrology/decisionRule.test.ts#computes one guard per reading and checks the ordered references",
+        "tests/metrology/audit.test.ts#separates decision rules at an inclusive boundary and binds the trace to the report comparison"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "METHOD-GLOBAL",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#METHOD-GLOBAL",
+      "requirement": "Declared usedMethods for the result group.",
+      "support": "full",
+      "kind": "report",
+      "role": "information",
+      "context": "dcc:measurementResults | dcc:measurementResult",
+      "predicate": "dcc:usedMethods",
+      "implementation": [
+        "src/schemas/schematron.ts#measurementContext"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#global",
+        "tests/schemas/schematronReference.test.ts#local"
+      ],
+      "withFinding": "global",
+      "withoutFinding": "local"
+    },
+    {
+      "id": "SOFTWARE-GLOBAL",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SOFTWARE-GLOBAL",
+      "requirement": "Declared usedSoftware for the result group.",
+      "support": "full",
+      "kind": "report",
+      "role": "information",
+      "context": "dcc:measurementResults | dcc:measurementResult",
+      "predicate": "dcc:usedSoftware",
+      "implementation": [
+        "src/schemas/schematron.ts#measurementContext"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#scope-shared-shared-shared",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "scope-shared-shared-shared",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "CONDITION-GLOBAL",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#CONDITION-GLOBAL",
+      "requirement": "Declared influenceConditions for the result group.",
+      "support": "full",
+      "kind": "report",
+      "role": "information",
+      "context": "dcc:measurementResults | dcc:measurementResult",
+      "predicate": "dcc:influenceConditions",
+      "implementation": [
+        "src/schemas/schematron.ts#measurementContext"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#global",
+        "tests/schemas/schematronReference.test.ts#local"
+      ],
+      "withFinding": "global",
+      "withoutFinding": "local"
+    },
+    {
+      "id": "METHOD-LIST",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#METHOD-LIST",
+      "requirement": "Declared usedMethods for the list.",
+      "support": "full",
+      "kind": "report",
+      "role": "information",
+      "context": "dcc:measurementResults//dcc:list[not(ancestor::dcc:metaData)]",
+      "predicate": "dcc:usedMethods",
+      "implementation": [
+        "src/schemas/schematron.ts#measurementContext"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#list-method-list",
+        "tests/schemas/schematronReference.test.ts#list-method-items"
+      ],
+      "withFinding": "list-method-list",
+      "withoutFinding": "list-method-items"
+    },
+    {
+      "id": "METHOD-LIST-MISSING",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#METHOD-LIST-MISSING",
+      "requirement": "At least one list quantity lacks usedMethods.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:measurementResults//dcc:list[not(ancestor::dcc:metaData)]",
+      "predicate": "ancestor-or-self::*[self::dcc:measurementResults or self::dcc:measurementResult or self::dcc:list]/dcc:usedMethods or not(dcc:quantity[not(dcc:usedMethods)])",
+      "implementation": [
+        "src/schemas/schematron.ts#measurementContext"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#list-method-partial",
+        "tests/schemas/schematronReference.test.ts#list-method-list"
+      ],
+      "withFinding": "list-method-partial",
+      "withoutFinding": "list-method-list"
+    },
+    {
+      "id": "SOFTWARE-LIST",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SOFTWARE-LIST",
+      "requirement": "Declared usedSoftware for the list.",
+      "support": "full",
+      "kind": "report",
+      "role": "information",
+      "context": "dcc:measurementResults//dcc:list[not(ancestor::dcc:metaData)]",
+      "predicate": "dcc:usedSoftware",
+      "implementation": [
+        "src/schemas/schematron.ts#measurementContext"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#list-software-list",
+        "tests/schemas/schematronReference.test.ts#list-method-list"
+      ],
+      "withFinding": "list-software-list",
+      "withoutFinding": "list-method-list"
+    },
+    {
+      "id": "SOFTWARE-LIST-MISSING",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SOFTWARE-LIST-MISSING",
+      "requirement": "At least one list quantity lacks usedSoftware.",
+      "support": "full",
+      "kind": "assert",
+      "role": "warning",
+      "context": "dcc:measurementResults//dcc:list[not(ancestor::dcc:metaData)]",
+      "predicate": "ancestor-or-self::*[self::dcc:measurementResults or self::dcc:measurementResult or self::dcc:list]/dcc:usedSoftware or not(dcc:quantity[not(dcc:usedSoftware)])",
+      "implementation": [
+        "src/schemas/schematron.ts#measurementContext"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#list-software-partial",
+        "tests/schemas/schematronReference.test.ts#list-method-list"
+      ],
+      "withFinding": "list-software-partial",
+      "withoutFinding": "list-method-list"
+    },
+    {
+      "id": "CONDITION-LIST",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#CONDITION-LIST",
+      "requirement": "Declared influenceConditions for the list.",
+      "support": "full",
+      "kind": "report",
+      "role": "information",
+      "context": "dcc:measurementResults//dcc:list[not(ancestor::dcc:metaData)]",
+      "predicate": "dcc:influenceConditions",
+      "implementation": [
+        "src/schemas/schematron.ts#measurementContext"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#list-condition-list",
+        "tests/schemas/schematronReference.test.ts#list-method-list"
+      ],
+      "withFinding": "list-condition-list",
+      "withoutFinding": "list-method-list"
+    },
+    {
+      "id": "CONDITION-LIST-MISSING",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#CONDITION-LIST-MISSING",
+      "requirement": "At least one list quantity lacks influenceConditions.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:measurementResults//dcc:list[not(ancestor::dcc:metaData)]",
+      "predicate": "ancestor-or-self::*[self::dcc:measurementResults or self::dcc:measurementResult or self::dcc:list]/dcc:influenceConditions or not(dcc:quantity[not(dcc:influenceConditions)])",
+      "implementation": [
+        "src/schemas/schematron.ts#measurementContext"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#list-condition-partial",
+        "tests/schemas/schematronReference.test.ts#list-method-list"
+      ],
+      "withFinding": "list-condition-partial",
+      "withoutFinding": "list-method-list"
+    },
+    {
+      "id": "METHOD-LOCAL",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#METHOD-LOCAL",
+      "requirement": "Declared usedMethods for this quantity.",
+      "support": "full",
+      "kind": "report",
+      "role": "information",
+      "context": "dcc:result/dcc:data/dcc:quantity",
+      "predicate": "dcc:usedMethods",
+      "implementation": [
+        "src/schemas/schematron.ts#measurementContext"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#local",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "local",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "METHOD-MISSING",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#METHOD-MISSING",
+      "requirement": "Quantity lacks usedMethods.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:result/dcc:data/dcc:quantity",
+      "predicate": "dcc:usedMethods or ancestor::dcc:measurementResult/dcc:usedMethods or ancestor::dcc:measurementResults/dcc:usedMethods",
+      "implementation": [
+        "src/schemas/schematron.ts#measurementContext"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#missing-method",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "missing-method",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "SOFTWARE-LOCAL",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SOFTWARE-LOCAL",
+      "requirement": "Declared usedSoftware for this quantity.",
+      "support": "full",
+      "kind": "report",
+      "role": "information",
+      "context": "dcc:result/dcc:data/dcc:quantity",
+      "predicate": "dcc:usedSoftware",
+      "implementation": [
+        "src/schemas/schematron.ts#measurementContext"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#scope-shared-local-shared",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "scope-shared-local-shared",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "SOFTWARE-MISSING",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SOFTWARE-MISSING",
+      "requirement": "Quantity lacks usedSoftware.",
+      "support": "full",
+      "kind": "assert",
+      "role": "warning",
+      "context": "dcc:result/dcc:data/dcc:quantity",
+      "predicate": "dcc:usedSoftware or ancestor::dcc:measurementResult/dcc:usedSoftware or ancestor::dcc:measurementResults/dcc:usedSoftware",
+      "implementation": [
+        "src/schemas/schematron.ts#measurementContext"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#global",
+        "tests/schemas/schematronReference.test.ts#scope-shared-shared-shared"
+      ],
+      "withFinding": "global",
+      "withoutFinding": "scope-shared-shared-shared"
+    },
+    {
+      "id": "CONDITION-LOCAL",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#CONDITION-LOCAL",
+      "requirement": "Declared influenceConditions for this quantity.",
+      "support": "full",
+      "kind": "report",
+      "role": "information",
+      "context": "dcc:result/dcc:data/dcc:quantity",
+      "predicate": "dcc:influenceConditions",
+      "implementation": [
+        "src/schemas/schematron.ts#measurementContext"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#local",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "local",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "CONDITION-MISSING",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#CONDITION-MISSING",
+      "requirement": "Quantity lacks influenceConditions.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:result/dcc:data/dcc:quantity",
+      "predicate": "dcc:influenceConditions or ancestor::dcc:measurementResult/dcc:influenceConditions or ancestor::dcc:measurementResults/dcc:influenceConditions",
+      "implementation": [
+        "src/schemas/schematron.ts#measurementContext"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#missing-condition",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "missing-condition",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "METHOD-ITEM",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#METHOD-ITEM",
+      "requirement": "Declared usedMethods on a list item.",
+      "support": "full",
+      "kind": "report",
+      "role": "information",
+      "context": "dcc:measurementResults//dcc:list[not(ancestor::dcc:metaData)]/dcc:quantity",
+      "predicate": "dcc:usedMethods",
+      "implementation": [
+        "src/schemas/schematron.ts#measurementContext"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#list-method-items",
+        "tests/schemas/schematronReference.test.ts#list-method-list"
+      ],
+      "withFinding": "list-method-items",
+      "withoutFinding": "list-method-list"
+    },
+    {
+      "id": "SOFTWARE-ITEM",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SOFTWARE-ITEM",
+      "requirement": "Declared usedSoftware on a list item.",
+      "support": "full",
+      "kind": "report",
+      "role": "information",
+      "context": "dcc:measurementResults//dcc:list[not(ancestor::dcc:metaData)]/dcc:quantity",
+      "predicate": "dcc:usedSoftware",
+      "implementation": [
+        "src/schemas/schematron.ts#measurementContext"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#list-software-items",
+        "tests/schemas/schematronReference.test.ts#list-method-list"
+      ],
+      "withFinding": "list-software-items",
+      "withoutFinding": "list-method-list"
+    },
+    {
+      "id": "CONDITION-ITEM",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#CONDITION-ITEM",
+      "requirement": "Declared influenceConditions on a list item.",
+      "support": "full",
+      "kind": "report",
+      "role": "information",
+      "context": "dcc:measurementResults//dcc:list[not(ancestor::dcc:metaData)]/dcc:quantity",
+      "predicate": "dcc:influenceConditions",
+      "implementation": [
+        "src/schemas/schematron.ts#measurementContext"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#list-condition-items",
+        "tests/schemas/schematronReference.test.ts#list-method-list"
+      ],
+      "withFinding": "list-condition-items",
+      "withoutFinding": "list-method-list"
+    },
+    {
+      "id": "VERSION",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#VERSION",
+      "requirement": "This profile expects DCC 3.4.0-rc.4.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "/dcc:digitalCalibrationCertificate",
+      "predicate": "@schemaVersion = '3.4.0-rc.4'",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#missing-version",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "missing-version",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "ID-UNUSED",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#ID-UNUSED",
+      "requirement": "No DCC reference targets this ID.",
+      "support": "full",
+      "kind": "assert",
+      "role": "warning",
+      "context": "dcc:*/@id",
+      "predicate": "some $refs in //dcc:*/@refId satisfies tokenize(normalize-space($refs), '\\s+') = normalize-space(.)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#ref-unused",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "ref-unused",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "REF-UNKNOWN",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#REF-UNKNOWN",
+      "requirement": "Every reference must resolve to an ID.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:*/@refId",
+      "predicate": "every $ref in tokenize(normalize-space(.), '\\s+') satisfies $ref = $ids",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#ref-unknown",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "ref-unknown",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "LANG-USED",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#LANG-USED",
+      "requirement": "Unknown language code.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:usedLangCodeISO639_1",
+      "predicate": ". = $languages",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#language-used-zz",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "language-used-zz",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "LANG-DUPLICATE",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#LANG-DUPLICATE",
+      "requirement": "Language already declared.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:usedLangCodeISO639_1",
+      "predicate": "not(. = preceding-sibling::dcc:usedLangCodeISO639_1)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#language-duplicate",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "language-duplicate",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "LANG-MANDATORY",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#LANG-MANDATORY",
+      "requirement": "Unknown mandatory language code.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:mandatoryLangCodeISO639_1",
+      "predicate": ". = $languages",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#language-mandatory-zz",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "language-mandatory-zz",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "COUNTRY",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#COUNTRY",
+      "requirement": "Unknown country code.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:countryCodeISO3166_1",
+      "predicate": ". = $countries",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#country-ZZ",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "country-ZZ",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "LANG-UNKNOWN",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#LANG-UNKNOWN",
+      "requirement": "Content language is undeclared.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:content",
+      "predicate": "not(@lang) or @lang = $declared",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#translation-undeclared",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "translation-undeclared",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "LANG-ABSENT",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#LANG-ABSENT",
+      "requirement": "Consider declaring a language for this content.",
+      "support": "full",
+      "kind": "report",
+      "role": "warning",
+      "context": "dcc:content",
+      "predicate": "not(@lang) and not(../../dcc:name | ../../dcc:further | ../../dcc:referral)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#translation-implicit",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "translation-implicit",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "LANG-INCOMPLETE",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#LANG-INCOMPLETE",
+      "requirement": "Missing a declared translation.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:*[dcc:content/@lang]",
+      "predicate": "every $lang in $declared satisfies $lang = $present",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#translation-missing",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "translation-missing",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "LANG-REPEATED",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#LANG-REPEATED",
+      "requirement": "Repeated translation language.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:*[dcc:content/@lang]",
+      "predicate": "count($present) = count(distinct-values($present))",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#translation-duplicate",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "translation-duplicate",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "DATE-ORDER",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#DATE-ORDER",
+      "requirement": "Performance ends before it starts.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:coreData/dcc:endPerformanceDate",
+      "predicate": "xs:date(.) ge xs:date(../dcc:beginPerformanceDate)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#date-reverse",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "date-reverse",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "RELEASE",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#RELEASE",
+      "requirement": "Expected a letter and one to four numeric version parts.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:release",
+      "predicate": "matches(., '^[A-Za-z] ?[0-9]{1,3}(\\.[0-9]{1,3}){0,3}$')",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#bad-release",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "bad-release",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "REL-LIST-BASE",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#REL-LIST-BASE",
+      "requirement": "Deprecated relative list requires expanded uncertainties.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:quantity/dcc:relativeUncertainty | dcc:quantity/dcc:uncertainties/dcc:uncertainty/dcc:relativeUncertainty",
+      "predicate": "not(dcc:relativeUncertaintyXmlList) or $q/si:realListXMLList/(si:expandedUncXMLList | si:measurementUncertaintyUnivariateXMLList/si:expandedMUXMLList)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#legacy-list-missing",
+        "tests/schemas/schematronReference.test.ts#relative-one-0"
+      ],
+      "withFinding": "legacy-list-missing",
+      "withoutFinding": "relative-one-0"
+    },
+    {
+      "id": "REL-BASE",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#REL-BASE",
+      "requirement": "Deprecated relative scalar requires expanded uncertainty.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:quantity/dcc:relativeUncertainty | dcc:quantity/dcc:uncertainties/dcc:uncertainty/dcc:relativeUncertainty",
+      "predicate": "not($relative) or $absolute",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#relative-missing-legacy",
+        "tests/schemas/schematronReference.test.ts#relative-one-0"
+      ],
+      "withFinding": "relative-missing-legacy",
+      "withoutFinding": "relative-one-0"
+    },
+    {
+      "id": "REL-SCALAR",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#REL-SCALAR",
+      "requirement": "Scalar relative uncertainty requires a real scalar.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:quantity/dcc:relativeUncertainty | dcc:quantity/dcc:uncertainties/dcc:uncertainty/dcc:relativeUncertainty",
+      "predicate": "not($single) or $q/si:real",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#relative-scalar-on-list",
+        "tests/schemas/schematronReference.test.ts#relative-one-0"
+      ],
+      "withFinding": "relative-scalar-on-list",
+      "withoutFinding": "relative-one-0"
+    },
+    {
+      "id": "REL-LIST",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#REL-LIST",
+      "requirement": "Relative vector requires a compact real list.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:quantity/dcc:relativeUncertainty | dcc:quantity/dcc:uncertainties/dcc:uncertainty/dcc:relativeUncertainty",
+      "predicate": "not($series) or $q/si:realListXMLList",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#relative-list-on-scalar",
+        "tests/schemas/schematronReference.test.ts#relative-one-0"
+      ],
+      "withFinding": "relative-list-on-scalar",
+      "withoutFinding": "relative-one-0"
+    },
+    {
+      "id": "REL-RATIO",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#REL-RATIO",
+      "requirement": "Check the deprecated relative value against the magnitude of the reading, including rounding and zero.",
+      "support": "full",
+      "kind": "assert",
+      "role": "warning",
+      "context": "dcc:quantity/dcc:relativeUncertainty | dcc:quantity/dcc:uncertainties/dcc:uncertainty/dcc:relativeUncertainty",
+      "predicate": "if (exists($rn) and exists($an) and exists($xn) and $unit = ('\\one', '\\percent', '\\ppm'))                 then $xn[1] ne 0 and $rn[1] eq $an[1] and m:compare(m:product($rn, $xn), $an) eq 0                 else true()",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#relative-legacy-wrong",
+        "tests/schemas/schematronReference.test.ts#relative-one-0"
+      ],
+      "withFinding": "relative-legacy-wrong",
+      "withoutFinding": "relative-one-0"
+    },
+    {
+      "id": "REL-COUNT",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#REL-COUNT",
+      "requirement": "Provide one relative uncertainty or one per reading.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:quantity/dcc:relativeUncertainty | dcc:quantity/dcc:uncertainties/dcc:uncertainty/dcc:relativeUncertainty",
+      "predicate": "not($series) or $size = 0 or count(tokenize(normalize-space($series), '\\s+')) = (1, $size)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#relative-two-values",
+        "tests/schemas/schematronReference.test.ts#relative-one-0"
+      ],
+      "withFinding": "relative-two-values",
+      "withoutFinding": "relative-one-0"
+    },
+    {
+      "id": "REL-PARAMETERS",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#REL-PARAMETERS",
+      "requirement": "Relative parameters must be shared or match the readings.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:quantity/dcc:relativeUncertainty | dcc:quantity/dcc:uncertainties/dcc:uncertainty/dcc:relativeUncertainty",
+      "predicate": "every $v in (si:unitRelativeUncertaintyXMLList, si:coverageFactorXMLList, si:coverageProbabilityXMLList, si:distributionXMLList)                 satisfies count(tokenize(normalize-space($v), '\\s+')) = (1, $size)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#relative-two-units",
+        "tests/schemas/schematronReference.test.ts#relative-one-0"
+      ],
+      "withFinding": "relative-two-units",
+      "withoutFinding": "relative-one-0"
+    },
+    {
+      "id": "REL-SIGN",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#REL-SIGN",
+      "requirement": "Uncertainty magnitudes cannot be negative.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:quantity/dcc:relativeUncertainty | dcc:quantity/dcc:uncertainties/dcc:uncertainty/dcc:relativeUncertainty",
+      "predicate": "every $v in (dcc:relativeUncertaintyValue, $relative, tokenize(normalize-space($series), '\\s+'))                 satisfies not(matches(normalize-space($v), '^-[0.]*[1-9]'))",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#relative-negative",
+        "tests/schemas/schematronReference.test.ts#relative-one-0"
+      ],
+      "withFinding": "relative-negative",
+      "withoutFinding": "relative-one-0"
+    },
+    {
+      "id": "MU-COUNT",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#MU-COUNT",
+      "requirement": "Uncertainty count must be one or match the readings.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:realListXMLList",
+      "predicate": "every $v in $mu/(si:uncertaintyXMLList | si:standardUncXMLList | si:valueExpandedMUXMLList | si:valueStandardMUXMLList)                 satisfies count(tokenize(normalize-space($v), '\\s+')) = (1, $size)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#mu-legacy-2",
+        "tests/schemas/schematronReference.test.ts#mu-legacy-1"
+      ],
+      "withFinding": "mu-legacy-2",
+      "withoutFinding": "mu-legacy-1"
+    },
+    {
+      "id": "MU-PARAMETERS",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#MU-PARAMETERS",
+      "requirement": "Uncertainty parameters must be shared or match the readings.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:realListXMLList",
+      "predicate": "every $v in $mu/(si:coverageFactorXMLList | si:coverageProbabilityXMLList | si:distributionXMLList | si:distrParameter1XMLList | si:distrParameter2XMLList | si:degreesOfFreedomXMLList | si:intervalMinXMLList | si:intervalMaxXMLList)                 satisfies count(tokenize(normalize-space($v), '\\s+')) = (1, $size)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#mu-length-coverageFactor",
+        "tests/schemas/schematronReference.test.ts#mu-legacy-1"
+      ],
+      "withFinding": "mu-length-coverageFactor",
+      "withoutFinding": "mu-legacy-1"
+    },
+    {
+      "id": "UNIT-SCALAR",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#UNIT-SCALAR",
+      "requirement": "Expected one nonempty unit token.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:real/si:unit",
+      "predicate": "matches(., '^\\S+$')",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#unit-split",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "unit-split",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "UNIT-COUNT",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#UNIT-COUNT",
+      "requirement": "Unit count must be one or match the readings.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:unitXMLList[../si:valueXMLList]",
+      "predicate": "count($units) = (1, count(tokenize(normalize-space(../si:valueXMLList), '\\s+')))",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#units-short",
+        "tests/schemas/schematronReference.test.ts#mu-legacy-1"
+      ],
+      "withFinding": "units-short",
+      "withoutFinding": "mu-legacy-1"
+    },
+    {
+      "id": "UNIT-REPEATED",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#UNIT-REPEATED",
+      "requirement": "One shared unit would suffice.",
+      "support": "full",
+      "kind": "report",
+      "role": "warning",
+      "context": "si:unitXMLList[../si:valueXMLList]",
+      "predicate": "count($units) gt 1 and count(distinct-values($units)) = 1",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#units-uniform",
+        "tests/schemas/schematronReference.test.ts#mu-legacy-1"
+      ],
+      "withFinding": "units-uniform",
+      "withoutFinding": "mu-legacy-1"
+    },
+    {
+      "id": "UNIT-UNDECLARED",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#UNIT-UNDECLARED",
+      "requirement": "Declare this non-SI unit in a statement.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:hybrid/si:real/si:unit",
+      "predicate": "not(starts-with(., '|')) or . = //dcc:statement/dcc:nonSIUnit",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#hybrid-unknown",
+        "tests/schemas/schematronReference.test.ts#hybrid-si"
+      ],
+      "withFinding": "hybrid-unknown",
+      "withoutFinding": "hybrid-si"
+    },
+    {
+      "id": "UNIT-DEFINITION",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#UNIT-DEFINITION",
+      "requirement": "Missing non-SI definition.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:nonSIUnit",
+      "predicate": "../dcc:nonSIDefinition",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#hybrid-no-definition",
+        "tests/schemas/schematronReference.test.ts#hybrid-declared"
+      ],
+      "withFinding": "hybrid-no-definition",
+      "withoutFinding": "hybrid-declared"
+    },
+    {
+      "id": "UNIT-NAME",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#UNIT-NAME",
+      "requirement": "Missing non-SI unit.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:nonSIDefinition",
+      "predicate": "../dcc:nonSIUnit",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#hybrid-no-name",
+        "tests/schemas/schematronReference.test.ts#hybrid-declared"
+      ],
+      "withFinding": "hybrid-no-name",
+      "withoutFinding": "hybrid-declared"
+    },
+    {
+      "id": "SPACE-VALUES",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SPACE-VALUES",
+      "requirement": "Use one space between tokens and no outer whitespace.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:valueXMLList",
+      "predicate": "string-length(.) gt 0 and string(.) = normalize-space(.)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#space-valueXMLList-outer",
+        "tests/schemas/schematronReference.test.ts#mu-legacy-1"
+      ],
+      "withFinding": "space-valueXMLList-outer",
+      "withoutFinding": "mu-legacy-1"
+    },
+    {
+      "id": "SPACE-UNITS",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SPACE-UNITS",
+      "requirement": "Use one space between tokens and no outer whitespace.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:unitXMLList",
+      "predicate": "string-length(.) gt 0 and string(.) = normalize-space(.)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#units-double",
+        "tests/schemas/schematronReference.test.ts#mu-legacy-1"
+      ],
+      "withFinding": "units-double",
+      "withoutFinding": "mu-legacy-1"
+    },
+    {
+      "id": "SPACE-LABELS",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SPACE-LABELS",
+      "requirement": "Use one space between tokens and no outer whitespace.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:labelXMLList",
+      "predicate": "string-length(.) gt 0 and string(.) = normalize-space(.)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#space-labelXMLList-outer",
+        "tests/schemas/schematronReference.test.ts#space-labelXMLList-canonical"
+      ],
+      "withFinding": "space-labelXMLList-outer",
+      "withoutFinding": "space-labelXMLList-canonical"
+    },
+    {
+      "id": "SPACE-DATES",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SPACE-DATES",
+      "requirement": "Use one space between tokens and no outer whitespace.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:dateTimeXMLList",
+      "predicate": "string-length(.) gt 0 and string(.) = normalize-space(.)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#space-dateTimeXMLList-outer",
+        "tests/schemas/schematronReference.test.ts#space-dateTimeXMLList-canonical"
+      ],
+      "withFinding": "space-dateTimeXMLList-outer",
+      "withoutFinding": "space-dateTimeXMLList-canonical"
+    },
+    {
+      "id": "SPACE-EXPANDED",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SPACE-EXPANDED",
+      "requirement": "Use one space between tokens and no outer whitespace.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:uncertaintyXMLList | si:valueExpandedMUXMLList",
+      "predicate": "string-length(.) gt 0 and string(.) = normalize-space(.)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#space-uncertaintyXMLList-outer",
+        "tests/schemas/schematronReference.test.ts#mu-legacy-1"
+      ],
+      "withFinding": "space-uncertaintyXMLList-outer",
+      "withoutFinding": "mu-legacy-1"
+    },
+    {
+      "id": "SPACE-FACTOR",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SPACE-FACTOR",
+      "requirement": "Use one space between tokens and no outer whitespace.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:coverageFactorXMLList",
+      "predicate": "string-length(.) gt 0 and string(.) = normalize-space(.)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#space-coverageFactorXMLList-outer",
+        "tests/schemas/schematronReference.test.ts#mu-legacy-1"
+      ],
+      "withFinding": "space-coverageFactorXMLList-outer",
+      "withoutFinding": "mu-legacy-1"
+    },
+    {
+      "id": "SPACE-PROBABILITY",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SPACE-PROBABILITY",
+      "requirement": "Use one space between tokens and no outer whitespace.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:coverageProbabilityXMLList",
+      "predicate": "string-length(.) gt 0 and string(.) = normalize-space(.)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#space-coverageProbabilityXMLList-outer",
+        "tests/schemas/schematronReference.test.ts#mu-legacy-1"
+      ],
+      "withFinding": "space-coverageProbabilityXMLList-outer",
+      "withoutFinding": "mu-legacy-1"
+    },
+    {
+      "id": "SPACE-DISTRIBUTION",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SPACE-DISTRIBUTION",
+      "requirement": "Use one space between tokens and no outer whitespace.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:distributionXMLList",
+      "predicate": "string-length(.) gt 0 and string(.) = normalize-space(.)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#space-distributionXMLList-outer",
+        "tests/schemas/schematronReference.test.ts#mu-legacy-1"
+      ],
+      "withFinding": "space-distributionXMLList-outer",
+      "withoutFinding": "mu-legacy-1"
+    },
+    {
+      "id": "SPACE-STANDARD",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SPACE-STANDARD",
+      "requirement": "Use one space between tokens and no outer whitespace.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:standardUncXMLList | si:valueStandardMUXMLList",
+      "predicate": "string-length(.) gt 0 and string(.) = normalize-space(.)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#space-standardUncXMLList-outer",
+        "tests/schemas/schematronReference.test.ts#mu-standard-1"
+      ],
+      "withFinding": "space-standardUncXMLList-outer",
+      "withoutFinding": "mu-standard-1"
+    },
+    {
+      "id": "SPACE-MIN",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SPACE-MIN",
+      "requirement": "Use one space between tokens and no outer whitespace.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:intervalMinXMLList",
+      "predicate": "string-length(.) gt 0 and string(.) = normalize-space(.)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#space-intervalMinXMLList-outer",
+        "tests/schemas/schematronReference.test.ts#mu-interval-1"
+      ],
+      "withFinding": "space-intervalMinXMLList-outer",
+      "withoutFinding": "mu-interval-1"
+    },
+    {
+      "id": "SPACE-MAX",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SPACE-MAX",
+      "requirement": "Use one space between tokens and no outer whitespace.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:intervalMaxXMLList",
+      "predicate": "string-length(.) gt 0 and string(.) = normalize-space(.)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#space-intervalMaxXMLList-outer",
+        "tests/schemas/schematronReference.test.ts#mu-interval-1"
+      ],
+      "withFinding": "space-intervalMaxXMLList-outer",
+      "withoutFinding": "mu-interval-1"
+    },
+    {
+      "id": "SPACE-DCC-DATES",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SPACE-DCC-DATES",
+      "requirement": "Use one space between tokens and no outer whitespace.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:dateTimeXMLList",
+      "predicate": "string-length(.) gt 0 and string(.) = normalize-space(.)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#space-dcc-date-1",
+        "tests/schemas/schematronReference.test.ts#space-dcc-date-0"
+      ],
+      "withFinding": "space-dcc-date-1",
+      "withoutFinding": "space-dcc-date-0"
+    },
+    {
+      "id": "SPACE-STATUS",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SPACE-STATUS",
+      "requirement": "Use one space between tokens and no outer whitespace.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:conformityXMLList",
+      "predicate": "string-length(.) gt 0 and string(.) = normalize-space(.)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#space-status-1",
+        "tests/schemas/schematronReference.test.ts#space-status-0"
+      ],
+      "withFinding": "space-status-1",
+      "withoutFinding": "space-status-0"
+    },
+    {
+      "id": "SPACE-REFTYPE",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SPACE-REFTYPE",
+      "requirement": "Use one space between tokens and no outer whitespace.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:*/@refType",
+      "predicate": "string-length(.) gt 0 and string(.) = normalize-space(.)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#ref-type-2",
+        "tests/schemas/schematronReference.test.ts#ref-type-0"
+      ],
+      "withFinding": "ref-type-2",
+      "withoutFinding": "ref-type-0"
+    },
+    {
+      "id": "SPACE-REFID",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SPACE-REFID",
+      "requirement": "Use one space between tokens and no outer whitespace.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:*/@refId",
+      "predicate": "string-length(.) gt 0 and string(.) = normalize-space(.)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#ref-spaces",
+        "tests/schemas/schematronReference.test.ts#global"
+      ],
+      "withFinding": "ref-spaces",
+      "withoutFinding": "global"
+    },
+    {
+      "id": "SPACE-RELATIVE",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SPACE-RELATIVE",
+      "requirement": "Use one space between tokens and no outer whitespace.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "dcc:relativeUncertaintyValueXMLList | si:unitRelativeUncertaintyXMLList",
+      "predicate": "string-length(.) gt 0 and string(.) = normalize-space(.)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#relative-spacing",
+        "tests/schemas/schematronReference.test.ts#relative-one-1"
+      ],
+      "withFinding": "relative-spacing",
+      "withoutFinding": "relative-one-1"
+    },
+    {
+      "id": "RANGE-COUNT",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#RANGE-COUNT",
+      "requirement": "Provide one lower and upper bound per interval.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:realInterval | si:realIntervalXMLList",
+      "predicate": "exists($lo) and count($lo) = count($hi)",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-ranges-short",
+        "tests/schemas/schematronReference.test.ts#met-range-Included-Included-ordered"
+      ],
+      "withFinding": "met-ranges-short",
+      "withoutFinding": "met-range-Included-Included-ordered"
+    },
+    {
+      "id": "RANGE-ORDER",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#RANGE-ORDER",
+      "requirement": "An interval starts above its upper bound.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:realInterval | si:realIntervalXMLList",
+      "predicate": "not($cmp = 1)",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-range-Included-Included-reversed",
+        "tests/schemas/schematronReference.test.ts#met-range-Included-Included-ordered"
+      ],
+      "withFinding": "met-range-Included-Included-reversed",
+      "withoutFinding": "met-range-Included-Included-ordered"
+    },
+    {
+      "id": "RANGE-EMPTY",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#RANGE-EMPTY",
+      "requirement": "Equal bounds require two inclusive endpoints.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:realInterval | si:realIntervalXMLList",
+      "predicate": "not($open and $cmp = 0)",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-range-Included-Excluded-equal",
+        "tests/schemas/schematronReference.test.ts#met-range-Included-Included-ordered"
+      ],
+      "withFinding": "met-range-Included-Excluded-equal",
+      "withoutFinding": "met-range-Included-Included-ordered"
+    },
+    {
+      "id": "RANGE-UNITS",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#RANGE-UNITS",
+      "requirement": "Provide one shared unit or one per interval.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:realInterval | si:realIntervalXMLList",
+      "predicate": "not(si:unitXMLList) or count(m:tokens(si:unitXMLList)) = (1,count($lo))",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-ranges-units",
+        "tests/schemas/schematronReference.test.ts#met-range-Included-Included-ordered"
+      ],
+      "withFinding": "met-ranges-units",
+      "withoutFinding": "met-range-Included-Included-ordered"
+    },
+    {
+      "id": "MU-ORDER",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#MU-ORDER",
+      "requirement": "Coverage interval bounds are reversed.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:coverageIntervalMU | si:coverageInterval | si:coverageIntervalMUXMLList | si:coverageIntervalXMLList",
+      "predicate": "not(some $i in $rows satisfies m:cmp(m:at($lo,$i),m:at($hi,$i)) = 1)",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-coverage-0-reversed",
+        "tests/schemas/schematronReference.test.ts#mu-interval-1"
+      ],
+      "withFinding": "met-coverage-0-reversed",
+      "withoutFinding": "mu-interval-1"
+    },
+    {
+      "id": "MU-OUTSIDE",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#MU-OUTSIDE",
+      "requirement": "Check the estimate outside its coverage interval.",
+      "support": "full",
+      "kind": "report",
+      "role": "warning",
+      "context": "si:coverageIntervalMU | si:coverageInterval | si:coverageIntervalMUXMLList | si:coverageIntervalXMLList",
+      "predicate": "some $i in $rows satisfies m:cmp(m:at($lo,$i),m:at($hi,$i)) le 0 and                 (m:cmp($x[$i],m:at($lo,$i)) = -1 or m:cmp($x[$i],m:at($hi,$i)) = 1)",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-coverage-0-above",
+        "tests/schemas/schematronReference.test.ts#mu-interval-1"
+      ],
+      "withFinding": "met-coverage-0-above",
+      "withoutFinding": "mu-interval-1"
+    },
+    {
+      "id": "REL-COVERAGE",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#REL-COVERAGE",
+      "requirement": "For expanded relative uncertainty supply factor, probability and distribution together.",
+      "support": "full",
+      "kind": "assert",
+      "role": "warning",
+      "context": "dcc:uncertainty/dcc:relativeUncertainty",
+      "predicate": "count(si:coverageFactor | si:coverageProbability | si:distribution | si:coverageFactorXMLList | si:coverageProbabilityXMLList | si:distributionXMLList) = (0,3)",
+      "implementation": [
+        "src/schemas/schematron.ts#evaluate"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-relative-0-1",
+        "tests/schemas/schematronReference.test.ts#relative-one-0"
+      ],
+      "withFinding": "met-relative-0-1",
+      "withoutFinding": "relative-one-0"
+    },
+    {
+      "id": "LIST-UNIT",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#LIST-UNIT",
+      "requirement": "Provide the unit either on the list or on this member.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:realList/si:real | si:complexList/si:complex",
+      "predicate": "count(si:unit | ../si:listUnit) = 1",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-list-0-0-0",
+        "tests/schemas/schematronReference.test.ts#met-list-0-0-1"
+      ],
+      "withFinding": "met-list-0-0-0",
+      "withoutFinding": "met-list-0-0-1"
+    },
+    {
+      "id": "LIST-PHASE",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#LIST-PHASE",
+      "requirement": "Provide exactly one phase unit for a polar list member.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:realList/si:real | si:complexList/si:complex",
+      "predicate": "not(si:valuePhase) or count(si:unitPhase | ../si:listUnitPhase) = 1",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-list-1-0-0",
+        "tests/schemas/schematronReference.test.ts#met-list-0-0-0"
+      ],
+      "withFinding": "met-list-1-0-0",
+      "withoutFinding": "met-list-0-0-0"
+    },
+    {
+      "id": "SERIES-METADATA",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SERIES-METADATA",
+      "requirement": "Metadata must be shared or aligned with all readings.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:realListXMLList | si:complexListXMLList",
+      "predicate": "every $v in (si:labelXMLList,si:significantDigitXMLList,si:dateTimeXMLList,si:quantityTypeSIDFXMLList,si:quantityTypeQUDTXMLList,si:unitPidSIDFXMLList,si:unitPidQUDTXMLList)                 satisfies count(m:tokens($v)) = (1,$n)",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-metadata-significantDigit-2",
+        "tests/schemas/schematronReference.test.ts#mu-legacy-1"
+      ],
+      "withFinding": "met-metadata-significantDigit-2",
+      "withoutFinding": "mu-legacy-1"
+    },
+    {
+      "id": "SERIES-IDS",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#SERIES-IDS",
+      "requirement": "Each reading needs a distinct identifier when IDs are supplied.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:realListXMLList | si:complexListXMLList",
+      "predicate": "not(si:uniqueIDXMLList) or (count($ids) = $n and count(distinct-values($ids)) = $n)",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-ids-reused",
+        "tests/schemas/schematronReference.test.ts#mu-legacy-1"
+      ],
+      "withFinding": "met-ids-reused",
+      "withoutFinding": "mu-legacy-1"
+    },
+    {
+      "id": "COMPLEX-COUNT",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#COMPLEX-COUNT",
+      "requirement": "Both complex coordinates must have the same nonzero count.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:realListXMLList | si:complexListXMLList",
+      "predicate": "not(self::si:complexListXMLList) or ($n gt 0 and count(m:tokens(si:valueImagXMLList | si:valuePhaseXMLList)) = $n)",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-complex-0-short",
+        "tests/schemas/schematronReference.test.ts#mu-legacy-1"
+      ],
+      "withFinding": "met-complex-0-short",
+      "withoutFinding": "mu-legacy-1"
+    },
+    {
+      "id": "COMPLEX-UNITS",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#COMPLEX-UNITS",
+      "requirement": "Complex unit lists must be shared or aligned with all readings.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:realListXMLList | si:complexListXMLList",
+      "predicate": "not(self::si:complexListXMLList) or (every $u in (si:unitXMLList,si:unitPhaseXMLList) satisfies count(m:tokens($u)) = (1,$n))",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-complex-0-units",
+        "tests/schemas/schematronReference.test.ts#mu-legacy-1"
+      ],
+      "withFinding": "met-complex-0-units",
+      "withoutFinding": "mu-legacy-1"
+    },
+    {
+      "id": "COMPLEX-IDS",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#COMPLEX-IDS",
+      "requirement": "A complex quantity needs two distinct coordinate IDs when supplied.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:complex/si:uniqueIDXMLList",
+      "predicate": "count($ids) = 2 and count(distinct-values($ids)) = 2",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-complex-ids-one",
+        "tests/schemas/schematronReference.test.ts#met-complex-ids-two"
+      ],
+      "withFinding": "met-complex-ids-one",
+      "withoutFinding": "met-complex-ids-two"
+    },
+    {
+      "id": "POLAR-SIGN",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#POLAR-SIGN",
+      "requirement": "Polar magnitudes cannot be negative.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:valueMagnitude | si:valueMagnitudeXMLList",
+      "predicate": "not(some $v in m:tokens(.) satisfies m:cmp($v,'0') = -1)",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-magnitude-negative",
+        "tests/schemas/schematronReference.test.ts#met-magnitude-positive"
+      ],
+      "withFinding": "met-magnitude-negative",
+      "withoutFinding": "met-magnitude-positive"
+    },
+    {
+      "id": "DEP-COUNT",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#DEP-COUNT",
+      "requirement": "Provide one signed contribution per input ID.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:dependenciesMU",
+      "predicate": "exists($inputs) and count($inputs) = count(m:tokens(si:valueContributionMU))",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-dep-short",
+        "tests/schemas/schematronReference.test.ts#met-dep-pair"
+      ],
+      "withFinding": "met-dep-short",
+      "withoutFinding": "met-dep-pair"
+    },
+    {
+      "id": "DEP-DUPLICATE",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#DEP-DUPLICATE",
+      "requirement": "Dependency inputs must be distinct.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:dependenciesMU",
+      "predicate": "count(distinct-values($inputs)) = count($inputs)",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-dep-duplicate",
+        "tests/schemas/schematronReference.test.ts#met-dep-pair"
+      ],
+      "withFinding": "met-dep-duplicate",
+      "withoutFinding": "met-dep-pair"
+    },
+    {
+      "id": "DEP-SELF",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#DEP-SELF",
+      "requirement": "A result cannot depend directly on its own ID.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:dependenciesMU",
+      "predicate": "not(ancestor::si:real[1]/si:uniqueID = $inputs)",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-dep-self",
+        "tests/schemas/schematronReference.test.ts#met-dep-pair"
+      ],
+      "withFinding": "met-dep-self",
+      "withoutFinding": "met-dep-pair"
+    },
+    {
+      "id": "DEP-EXTERNAL",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#DEP-EXTERNAL",
+      "requirement": "An input quantity ID cannot be resolved in this document.",
+      "support": "full",
+      "kind": "report",
+      "role": "warning",
+      "context": "si:dependenciesMU",
+      "predicate": "some $v in $inputs satisfies not($v = $declaredIDs)",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-dep-external",
+        "tests/schemas/schematronReference.test.ts#met-dep-pair"
+      ],
+      "withFinding": "met-dep-external",
+      "withoutFinding": "met-dep-pair"
+    },
+    {
+      "id": "CORR-COUNT",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#CORR-COUNT",
+      "requirement": "Provide one correlation coefficient per target ID.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:correlations",
+      "predicate": "exists($targets) and count($targets) = count($coeff)",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-corr-short",
+        "tests/schemas/schematronReference.test.ts#met-corr-pair"
+      ],
+      "withFinding": "met-corr-short",
+      "withoutFinding": "met-corr-pair"
+    },
+    {
+      "id": "CORR-DUPLICATE",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#CORR-DUPLICATE",
+      "requirement": "Correlation targets must be distinct.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:correlations",
+      "predicate": "count(distinct-values($targets)) = count($targets)",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-corr-duplicate",
+        "tests/schemas/schematronReference.test.ts#met-corr-pair"
+      ],
+      "withFinding": "met-corr-duplicate",
+      "withoutFinding": "met-corr-pair"
+    },
+    {
+      "id": "CORR-EXTERNAL",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#CORR-EXTERNAL",
+      "requirement": "A correlation target cannot be resolved in this document.",
+      "support": "full",
+      "kind": "report",
+      "role": "warning",
+      "context": "si:correlations",
+      "predicate": "some $v in $targets satisfies not($v = $declaredIDs)",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-corr-external",
+        "tests/schemas/schematronReference.test.ts#met-corr-pair"
+      ],
+      "withFinding": "met-corr-external",
+      "withoutFinding": "met-corr-pair"
+    },
+    {
+      "id": "COV-SQUARE",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#COV-SQUARE",
+      "requirement": "Each column needs as many entries as the matrix has columns.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:covarianceMatrix | si:covarianceMatrixXMLList",
+      "predicate": "$square",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-cov-0-ragged",
+        "tests/schemas/schematronReference.test.ts#met-cov-0-identity"
+      ],
+      "withFinding": "met-cov-0-ragged",
+      "withoutFinding": "met-cov-0-identity"
+    },
+    {
+      "id": "COV-DIMENSION",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#COV-DIMENSION",
+      "requirement": "Covariance dimension disagrees with the coordinate count.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:covarianceMatrix | si:covarianceMatrixXMLList",
+      "predicate": "$n = $dimension",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-cov-0-dimension",
+        "tests/schemas/schematronReference.test.ts#met-cov-0-identity"
+      ],
+      "withFinding": "met-cov-0-dimension",
+      "withoutFinding": "met-cov-0-identity"
+    },
+    {
+      "id": "COV-DIAGONAL",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#COV-DIAGONAL",
+      "requirement": "A variance cannot be negative.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:covarianceMatrix | si:covarianceMatrixXMLList",
+      "predicate": "not($negative)",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-cov-0-negative",
+        "tests/schemas/schematronReference.test.ts#met-cov-0-identity"
+      ],
+      "withFinding": "met-cov-0-negative",
+      "withoutFinding": "met-cov-0-identity"
+    },
+    {
+      "id": "COV-SYMMETRY",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#COV-SYMMETRY",
+      "requirement": "Mirrored covariance entries with equal units must agree.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:covarianceMatrix | si:covarianceMatrixXMLList",
+      "predicate": "not($asymmetric)",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-cov-0-asymmetric",
+        "tests/schemas/schematronReference.test.ts#met-cov-0-identity"
+      ],
+      "withFinding": "met-cov-0-asymmetric",
+      "withoutFinding": "met-cov-0-identity"
+    },
+    {
+      "id": "COV-BOUND",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#COV-BOUND",
+      "requirement": "Squared covariance exceeds the product of its variances.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:covarianceMatrix | si:covarianceMatrixXMLList",
+      "predicate": "$bounded",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-cov-0-bound",
+        "tests/schemas/schematronReference.test.ts#met-cov-0-identity"
+      ],
+      "withFinding": "met-cov-0-bound",
+      "withoutFinding": "met-cov-0-identity"
+    },
+    {
+      "id": "COV-PSD",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#COV-PSD",
+      "requirement": "The covariance matrix must be positive semidefinite.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:covarianceMatrix | si:covarianceMatrixXMLList",
+      "predicate": "$psd ne 'invalid'",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-psd-0-frustrated",
+        "tests/schemas/schematronReference.test.ts#met-cov-0-identity"
+      ],
+      "withFinding": "met-psd-0-frustrated",
+      "withoutFinding": "met-cov-0-identity"
+    },
+    {
+      "id": "COV-PSD-UNKNOWN",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#COV-PSD-UNKNOWN",
+      "requirement": "Cannot establish positive semidefiniteness with missing values, incompatible units or excessive decimal scaling.",
+      "support": "full",
+      "kind": "report",
+      "role": "warning",
+      "context": "si:covarianceMatrix | si:covarianceMatrixXMLList",
+      "predicate": "$psd = 'unknown'",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-cov-0-unknown",
+        "tests/schemas/schematronReference.test.ts#met-cov-0-identity"
+      ],
+      "withFinding": "met-cov-0-unknown",
+      "withoutFinding": "met-cov-0-identity"
+    },
+    {
+      "id": "REGION-PARAMETERS",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#REGION-PARAMETERS",
+      "requirement": "Provide each coverage parameter once for the joint region.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:measurementUncertaintyMultivariateXMLList/si:ellipsoidalRegionMUXMLList | si:measurementUncertaintyMultivariateXMLList/si:rectangularRegionMUXMLList",
+      "predicate": "every $p in (si:coverageFactorXMLList,si:coverageProbabilityXMLList,si:distributionXMLList,si:degreesOfFreedomXMLList) satisfies count(m:tokens($p)) = 1",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-region-coverageFactor",
+        "tests/schemas/schematronReference.test.ts#met-cov-1-identity"
+      ],
+      "withFinding": "met-region-coverageFactor",
+      "withoutFinding": "met-cov-1-identity"
+    },
+    {
+      "id": "HYBRID-SI",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#HYBRID-SI",
+      "requirement": "Include a machine-readable SI representation.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:hybrid[si:real or si:constant]",
+      "predicate": "exists($items/si:unit[starts-with(.,'\\')])",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-hybrid-custom",
+        "tests/schemas/schematronReference.test.ts#hybrid-si"
+      ],
+      "withFinding": "met-hybrid-custom",
+      "withoutFinding": "hybrid-si"
+    },
+    {
+      "id": "HYBRID-UNITS",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#HYBRID-UNITS",
+      "requirement": "Use distinct units for alternative representations.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:hybrid[si:real or si:constant]",
+      "predicate": "count(distinct-values($items/si:unit)) = count($items)",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-hybrid-duplicate",
+        "tests/schemas/schematronReference.test.ts#hybrid-si"
+      ],
+      "withFinding": "met-hybrid-duplicate",
+      "withoutFinding": "hybrid-si"
+    },
+    {
+      "id": "HYBRID-DIMENSION",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#HYBRID-DIMENSION",
+      "requirement": "Recognized scalar units have incompatible dimensions.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:hybrid[si:real or si:constant]",
+      "predicate": "count($bases) le 1",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-hybrid-different",
+        "tests/schemas/schematronReference.test.ts#hybrid-si"
+      ],
+      "withFinding": "met-hybrid-different",
+      "withoutFinding": "hybrid-si"
+    },
+    {
+      "id": "HYBRID-VALUE",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#HYBRID-VALUE",
+      "requirement": "SI prefix conversion gives different values. Check rounding.",
+      "support": "full",
+      "kind": "report",
+      "role": "warning",
+      "context": "si:hybrid[si:real or si:constant]",
+      "predicate": "count($bases) = 1 and (some $item in $finite[position() gt 1] satisfies             m:compare(m:scaled($finite[1]),m:scaled($item)) ne 0)",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#hybrid-si",
+        "tests/schemas/schematronReference.test.ts#hybrid-declared"
+      ],
+      "withFinding": "hybrid-si",
+      "withoutFinding": "hybrid-declared"
+    },
+    {
+      "id": "HYBRID-COUNT",
+      "source": "schemas/v3.4.0/dcc-3.4.0-rc.4.sch#HYBRID-COUNT",
+      "requirement": "Alternative real lists need the same reading count.",
+      "support": "full",
+      "kind": "assert",
+      "role": "error",
+      "context": "si:hybrid[si:realListXMLList or si:realList]",
+      "predicate": "count(distinct-values(for $list in (si:realList | si:realListXMLList) return count($list/si:real) + count(m:tokens($list/si:valueXMLList)))) = 1",
+      "implementation": [
+        "src/schemas/schematronMetrology.ts#metrology"
+      ],
+      "tests": [
+        "tests/schemas/schematronReference.test.ts#met-hybrid-series-1",
+        "tests/schemas/schematronReference.test.ts#met-psd-0-zero"
+      ],
+      "withFinding": "met-hybrid-series-1",
+      "withoutFinding": "met-psd-0-zero"
+    }
+  ]
+}

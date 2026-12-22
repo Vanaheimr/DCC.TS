@@ -11,6 +11,10 @@ Until 1.0.0 the public API may change in minor releases.
 
 ### Added
 
+- Machine-readable requirements matrix with implementation and executed test
+  references, including both active outcomes for all 98 Schematron checks.
+- English and German offline audit guides with signed XML and COSE fixtures,
+  a pinned demo key, a guard-band decision and byte-exact JSON and CBOR replay.
 - Versioned `DCCAuditReport` with deterministic JSON and CBOR, source and
   schema hashes, optional full XMLDSig and COSE evidence, and exact replay comparison.
 - Versioned `DCCTrustProfile` configurations with stable key IDs, SHA-256

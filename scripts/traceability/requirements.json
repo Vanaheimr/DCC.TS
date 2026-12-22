@@ -1,0 +1,464 @@
+[
+  {
+    "id": "XML-01",
+    "source": "XML 1.0 / DCC input profile",
+    "requirement": "Reject DTDs, entity declarations and unknown entity references.",
+    "support": "full",
+    "implementation": [
+      "src/xml/parser.ts#parseXml"
+    ],
+    "tests": [
+      "tests/xml/xml.test.ts#rejects DTDs, ENTITY declarations, and unknown entity references (XXE & Billion-Laughs defense)"
+    ]
+  },
+  {
+    "id": "XML-02",
+    "source": "DCC resource limits",
+    "requirement": "Bound XML input during parsing and verification.",
+    "support": "full",
+    "implementation": [
+      "src/xml/parser.ts#parseXml"
+    ],
+    "tests": [
+      "tests/xml/xml.test.ts#enforces resource limits and strict XML 1.0 syntax checks",
+      "tests/resourceLimits.test.ts#applies XML limits to both input types, signing and verification"
+    ]
+  },
+  {
+    "id": "DCC-01",
+    "source": "PTB DCC 3.4.0-rc.4 / digitalCalibrationCertificate",
+    "requirement": "Validate the root, version and document structure against the bundled schemas.",
+    "support": "full",
+    "implementation": [
+      "src/schemas/dccSchema.ts#DCCSchema"
+    ],
+    "tests": [
+      "tests/schemas/dccSchema.test.ts#defines root digitalCalibrationCertificate element and the five DCC v3.4.0 sections",
+      "tests/schemas/dccSchema.test.ts#validates the official minimal_v3.4.0.xml document without errors or warnings",
+      "tests/schemas/dccSchema.test.ts#rejects legacy schemaVersion=\"3.2.1\" and supports optional allowFinalReleaseVersion for \"3.4.0\"",
+      "tests/schemas/dccSchema.test.ts#rejects non-DCC root elements and DTD/XXE payloads safely"
+    ]
+  },
+  {
+    "id": "DCC-02",
+    "source": "PTB DCC 3.4.0-rc.4 / administrativeData and measurementResults",
+    "requirement": "Round-trip the typed sections and enforce model invariants.",
+    "support": "full",
+    "implementation": [
+      "src/dcc/certificate.ts#DigitalCalibrationCertificate"
+    ],
+    "tests": [
+      "tests/dcc/dccModel.test.ts#parses minimal_v3.4.0.xml, round-trips deterministically, and validates against XSD",
+      "tests/dcc/dccModel.test.ts#parses <dcc:administrativeData> regardless of xs:all child order and emits canonical order",
+      "tests/dcc/dccModel.test.ts#builds, validates, and round-trips a comprehensive DCC v3.4.0 certificate with all 5 sections and XMLDSig",
+      "tests/dcc/dccModel.test.ts#enforces domain invariants and supports allowFinalReleaseVersion for schemaVersion=\"3.4.0\""
+    ]
+  },
+  {
+    "id": "DCC-03",
+    "source": "DCC source validation",
+    "requirement": "Validate the incoming tree before mapping singleton fields into the model.",
+    "support": "full",
+    "implementation": [
+      "src/dcc/certificate.ts#DigitalCalibrationCertificate"
+    ],
+    "tests": [
+      "tests/schemas/sourceValidation.test.ts#distinguishes a normalized valid model from an invalid original measurement",
+      "tests/schemas/sourceValidation.test.ts#preserves parser errors and resource limits",
+      "tests/schemas/sourceValidation.test.ts#retains the original signature block and canonical bytes"
+    ]
+  },
+  {
+    "id": "XSD-01",
+    "source": "XSD 1.0 / DCC, D-SI and XMLDSig",
+    "requirement": "Compile and validate XML Schema constructs offline.",
+    "support": "partial",
+    "limitation": "Only the subset needed by the bundled schemas. No general XSD processor.",
+    "implementation": [
+      "src/schemas/dccSchema.ts#DCCSchema"
+    ],
+    "tests": [
+      "tests/schemas/dccSchema.test.ts#exposes all three bundled PTB XSD sources and expected namespaces/versions",
+      "tests/schemas/dccSchema.test.ts#compiles all three namespaces offline into CompiledXsdSchemaSet",
+      "tests/schemas/dccSchema.test.ts#enforces xs:all, xs:sequence, xs:pattern, whiteSpace facets, substitutionGroups, XMLDSig, and xs:ID/IDREFS",
+      "tests/schemas/sourceValidation.test.ts#tracks paths for deferred references and retains the legacy constructor"
+    ]
+  },
+  {
+    "id": "SCH-01",
+    "source": "Vanaheimr DCC 3.4.0-rc.4 profile",
+    "requirement": "Keep structural validation separate from the optional semantic checks.",
+    "support": "full",
+    "implementation": [
+      "src/schemas/schematron.ts#DCCSchematron"
+    ],
+    "tests": [
+      "tests/schematron.test.ts#keeps XSD and semantic validation separate for XML, document and model",
+      "tests/schematron.test.ts#rejects malformed, oversized, foreign and DTD-bearing XML",
+      "tests/schemas/sourceValidation.test.ts#runs the rc.4 profile only when requested and after XSD success"
+    ]
+  },
+  {
+    "id": "SCH-02",
+    "source": "Vanaheimr metrology checks",
+    "requirement": "Compare ratios, bounds and covariance products without binary rounding and enforce resource limits.",
+    "support": "full",
+    "implementation": [
+      "src/schemas/schematron.ts#evaluate",
+      "src/schemas/schematronMetrology.ts#metrology"
+    ],
+    "tests": [
+      "tests/schematron.test.ts#compares exact legacy ratios beyond binary and fixed decimal precision",
+      "tests/schematron.test.ts#compares tiny bounds, covariance products and SI prefixes exactly",
+      "tests/resourceLimits.test.ts#stops expensive Schematron calculations with a typed diagnostic"
+    ]
+  },
+  {
+    "id": "DSI-01",
+    "source": "D-SI 2.3.0 / quantities",
+    "requirement": "Preserve typed quantities and lists including uncertainty metadata.",
+    "support": "full",
+    "implementation": [
+      "src/dsi/real.ts#DSIReal",
+      "src/dsi/lists.ts#DSIRealListXmlList"
+    ],
+    "tests": [
+      "tests/dsi/dsiModel.test.ts#round-trips every D-SI v2.3.0 quantity & list type via XML and passes full offline DCC v3.4.0 XSD validation",
+      "tests/dsi/dsiExtendedCoverage.test.ts#round-trips DSIConstant with full GUM metadata and MetrologicalValue conversion",
+      "tests/dsi/dsiExtendedCoverage.test.ts#round-trips polar DSIComplex, Cartesian DSIComplexListXmlList, and bivariate/multivariate dependencies",
+      "tests/dsi/dsiExtendedCoverage.test.ts#round-trips DSIRealListXmlList, DSIRealIntervalXmlList, DSIRealList, DSIComplexList, and nested DSIList"
+    ]
+  },
+  {
+    "id": "DSI-02",
+    "source": "D-SI 2.3.0 / unit scaling",
+    "requirement": "Scale non-foldable prefixes before mapping powered units to mCBOR.",
+    "support": "full",
+    "implementation": [
+      "src/dsi/unit.ts#canFoldDSIPrefix"
+    ],
+    "tests": [
+      "tests/dsi/dsiModel.test.ts#normalizes multi-prefix compound units to MetrologicalValue while preserving verbatim XML",
+      "tests/dsi/dsiModel.test.ts#safely scales non-foldable prefixed units (such as 5×10³ m²) instead of emitting wrong \\kilo\\metre\\tothe{2}"
+    ]
+  },
+  {
+    "id": "DSI-03",
+    "source": "D-SI 2.3.0 / covarianceMatrix",
+    "requirement": "Check the full matrix and coordinate unit compatibility.",
+    "support": "full",
+    "implementation": [
+      "src/dsi/uncertainty.ts#DSICovarianceMatrix"
+    ],
+    "tests": [
+      "tests/dsi/dsiModel.test.ts#checks the full covariance matrix exactly without changing its entries",
+      "tests/dsi/dsiModel.test.ts#requires comparable units for a covariance verdict"
+    ]
+  },
+  {
+    "id": "DSI-04",
+    "source": "D-SI 2.3.0 / hybrid",
+    "requirement": "Check physical consistency across alternative unit representations.",
+    "support": "full",
+    "implementation": [
+      "src/dsi/hybrid.ts#DSIHybrid"
+    ],
+    "tests": [
+      "tests/dsi/dsiModel.test.ts#verifies physical consistency of DSIHybrid (MJ ⇄ kWh) and detects tampered representations",
+      "tests/metrology/metrology.test.ts#creates coherent-SI + legal-unit <si:hybrid> pairs for Eichrecht kWh, Wh, MWh, Ah, mAh, t, l, and h"
+    ]
+  },
+  {
+    "id": "XMLDSIG-01",
+    "source": "XMLDSig / DCC signed input",
+    "requirement": "Verify the original bytes, reference digest and canonical SignedInfo with explicit trust.",
+    "support": "full",
+    "implementation": [
+      "src/signatures/xml.ts#DCCXmlSignature"
+    ],
+    "tests": [
+      "tests/signatures.test.ts#authenticates the original XML only with explicit trust",
+      "tests/audit.test.ts#matches exact input bytes, canonical XML reference and SignedInfo against independent Node crypto",
+      "tests/audit.test.ts#records a digest mismatch before attempting a key, and omits raw data by default"
+    ]
+  },
+  {
+    "id": "XMLDSIG-02",
+    "source": "XMLDSig / DCC co-signing",
+    "requirement": "Require the approved transform and both signatures under the hybrid policy.",
+    "support": "full",
+    "implementation": [
+      "src/signatures/xml.ts#DCCXmlSignature"
+    ],
+    "tests": [
+      "tests/signatures.test.ts#requires both signatures and the exact co-signing transform for hybrid protection"
+    ]
+  },
+  {
+    "id": "XMLDSIG-03",
+    "source": "XMLDSig / Reference URI",
+    "requirement": "Resolve external signature references.",
+    "support": "unsupported",
+    "limitation": "External URIs are rejected. The test checks the rejection boundary.",
+    "implementation": [
+      "src/signatures/xml.ts#DCCXmlSignature"
+    ],
+    "tests": [
+      "tests/signatures.test.ts#authenticates the original XML only with explicit trust"
+    ]
+  },
+  {
+    "id": "MCBOR-01",
+    "source": "mCBOR-DCC v1 / RFC 8949",
+    "requirement": "Round-trip the deterministic encoding and reject non-deterministic signed input.",
+    "support": "full",
+    "implementation": [
+      "src/mcbor/codec.ts#decodeCertificateFromMcbor",
+      "src/mcbor/signatures.ts#DCCMcborSignature"
+    ],
+    "tests": [
+      "tests/mcbor.test.ts#preserves @xsi:schemaLocation on minimal_v3.4.0.xml, round-trips byte-identically, and supports parseAuto",
+      "tests/mcbor.test.ts#round-trips all DCC sections, LaTeX & MathML formulas, attributed lists, repeated location fields, custom XML, comment, and compact binary byteData",
+      "tests/mcbor.test.ts#detects wrong keys, tampered Tag 44252 readings, tampered decimal scale, stripped hybrid signatures, unprotected alg, and non-deterministic CBOR"
+    ]
+  },
+  {
+    "id": "MCBOR-02",
+    "source": "mCBOR-DCC v1 / Tag 44252",
+    "requirement": "Preserve decimal scale, large values and complex D-SI structures.",
+    "support": "full",
+    "implementation": [
+      "src/mcbor/codec.ts#encodeCertificateToMcbor"
+    ],
+    "tests": [
+      "tests/mcbor.test.ts#emits naked CBOR Tag 44252 directly for standard <si:real> readings and yields readable mJSON-DCC",
+      "tests/mcbor.test.ts#preserves exact decimal scales (800.00 vs 800.0 vs 800), > MAX_SAFE_INTEGER, 1e-28, and 5e2",
+      "tests/mcbor.test.ts#round-trips all complex D-SI v2.3.0 quantity, list, and uncertainty variants losslessly"
+    ]
+  },
+  {
+    "id": "MCBOR-03",
+    "source": "mCBOR-DCC v1 / embedded XMLDSig",
+    "requirement": "Preserve canonical signatures and reject ambiguous lossy transport by default.",
+    "support": "full",
+    "implementation": [
+      "src/mcbor/codec.ts#encodeCertificateToMcbor"
+    ],
+    "tests": [
+      "tests/mcbor.test.ts#transports single, dual-hybrid, and composite XMLDSig signatures across mCBOR with 0 bytes of duplicated XML payload",
+      "tests/mcbor.test.ts#rejects non-canonical pretty-printed signed XML unless stripNonCanonicalXmlSignatures is true",
+      "tests/resourceLimits.test.ts#bounds embedded XML signature blocks inside CBOR"
+    ]
+  },
+  {
+    "id": "MCBOR-04",
+    "source": "DCC resource limits",
+    "requirement": "Bound the encoded envelope and nested payload.",
+    "support": "full",
+    "implementation": [
+      "src/mcbor/limits.ts#decodeBounded"
+    ],
+    "tests": [
+      "tests/resourceLimits.test.ts#limits the raw byte buffer and nested payload during parsing, signing and verification"
+    ]
+  },
+  {
+    "id": "COSE-01",
+    "source": "RFC 9052 / COSE_Sign Tag 98",
+    "requirement": "Verify Sig_structure, co-signatures and authenticated headers, rejecting altered readings and stripped signatures.",
+    "support": "full",
+    "implementation": [
+      "src/mcbor/signatures.ts#DCCMcborSignature"
+    ],
+    "tests": [
+      "tests/mcbor.test.ts#signs and verifies single, dual-hybrid, and incremental co-signed mCBOR-DCC documents",
+      "tests/mcbor.test.ts#disambiguates Ed25519 and Ed448 co-signatures sharing COSE alg -8, accepts provisional -58 for mldsa44-ed25519-sha512, and supports x5chain (33) + outer Tag 55799",
+      "tests/mcbor.test.ts#detects wrong keys, tampered Tag 44252 readings, tampered decimal scale, stripped hybrid signatures, unprotected alg, and non-deterministic CBOR",
+      "tests/audit.test.ts#reconstructs COSE Sig_structure with original protected headers and AAD, including mutable caller buffers"
+    ]
+  },
+  {
+    "id": "TRUST-01",
+    "source": "DCC verification policy",
+    "requirement": "Distinguish integrity, authentication, signer attempts and schema outcome.",
+    "support": "full",
+    "implementation": [
+      "src/signatures/verification.ts#Verification"
+    ],
+    "tests": [
+      "tests/verification.test.ts#XML verification evidence :: distinguishes unsigned, missing keys, embedded integrity and explicit trust",
+      "tests/verification.test.ts#COSE verification evidence :: distinguishes unsigned, missing keys, embedded integrity and explicit trust",
+      "tests/verification.test.ts#XML verification evidence :: records each signer and shares one key budget across a dual signature",
+      "tests/verification.test.ts#COSE verification evidence :: records each signer and shares one key budget across a dual signature",
+      "tests/verification.test.ts#retains cryptographic evidence for an XSD-invalid signed mCBOR payload",
+      "tests/verification.test.ts#continues past an unavailable key provider within the attempt budget",
+      "tests/audit.test.ts#preserves independent policy, validation and signer outcomes on failure"
+    ]
+  },
+  {
+    "id": "TRUST-02",
+    "source": "DCC trust profile v1",
+    "requirement": "Bind unique key identities to independent SPKI pins and detect key rotation.",
+    "support": "full",
+    "implementation": [
+      "src/audit/trust.ts#DCCTrustProfile"
+    ],
+    "tests": [
+      "tests/audit.test.ts#pins sorted key identities, rebinds independently and records every attempt in order",
+      "tests/audit.test.ts#detects an in-place key rotation even during an asynchronous verification",
+      "tests/audit.test.ts#rejects ambiguous key sets and conflicting sources of trust"
+    ]
+  },
+  {
+    "id": "REPORT-01",
+    "source": "DCC audit report v1",
+    "requirement": "Reproduce JSON and CBOR evidence for fixed inputs and bound evidence size.",
+    "support": "full",
+    "implementation": [
+      "src/audit/report.ts#DCCAuditReport"
+    ],
+    "tests": [
+      "tests/audit.test.ts#pins the exact v1 encodings for a fixed Ed25519 COSE fixture and bundled schema set",
+      "tests/audit.test.ts#matches exact input bytes, canonical XML reference and SignedInfo against independent Node crypto",
+      "tests/audit.test.ts#reconstructs COSE Sig_structure with original protected headers and AAD, including mutable caller buffers",
+      "tests/audit.test.ts#rejects invalid UTF-8 and bounds raw and cumulative full evidence",
+      "tests/offlineAudit.test.ts#replays both signed readings and rejects modified reports without overwriting evidence"
+    ]
+  },
+  {
+    "id": "GUM-01",
+    "source": "GUM / Type A",
+    "requirement": "Use exact sample statistics and record the Bessel denominator and rounding.",
+    "support": "full",
+    "implementation": [
+      "src/metrology/quantities.ts#computeSampleStatisticsWithTrace"
+    ],
+    "tests": [
+      "tests/metrology/metrology.test.ts#computes exact BigInt GUM Type A sample statistics and metrological compatibility without binary floats",
+      "tests/metrology/audit.test.ts#preserves significant zeros, signed ties and the exact Bessel denominator"
+    ]
+  },
+  {
+    "id": "GUM-02",
+    "source": "GUM / correlated inputs",
+    "requirement": "Propagate covariance with signed sensitivities and reject invalid models.",
+    "support": "full",
+    "implementation": [
+      "src/metrology/gum.ts#DCCGum"
+    ],
+    "tests": [
+      "tests/metrology/gum.test.ts#agrees for correlation and covariance and retains the signed cross-covariance",
+      "tests/metrology/gum.test.ts#does not lose tiny residuals after large cancellation",
+      "tests/metrology/gum.test.ts#rejects invalid models even for a zero uncertainty",
+      "tests/metrology/audit.test.ts#records the correlated covariance, signed sensitivities and the two square roots"
+    ]
+  },
+  {
+    "id": "GUM-03",
+    "source": "GUM Supplement 1 / interval validation",
+    "requirement": "Compare endpoints including equality and require convergence.",
+    "support": "full",
+    "implementation": [
+      "src/metrology/gumValidation.ts#compareIntervals",
+      "src/metrology/gumValidation.ts#validateWithMonteCarlo"
+    ],
+    "tests": [
+      "tests/metrology/gumValidation.test.ts#replays table 2 and includes equality at both endpoints",
+      "tests/metrology/gumValidation.test.ts#requires ordered bounds, the same coordinate unit and the same probability",
+      "tests/metrology/gumValidation.test.ts#requires stricter convergence despite endpoint agreement",
+      "tests/metrology/gumValidation.test.ts#distinguishes stable agreement from disagreement"
+    ]
+  },
+  {
+    "id": "MC-01",
+    "source": "GUM Supplement 1 / Monte Carlo",
+    "requirement": "Replay a seeded model, interval selection and bounded adaptive trials.",
+    "support": "full",
+    "implementation": [
+      "src/metrology/monteCarlo.ts#DCCMonteCarlo"
+    ],
+    "tests": [
+      "tests/metrology/monteCarlo.test.ts#uses the one-based symmetric ranks and shortest sliding window from 7.7.2",
+      "tests/metrology/monteCarlo.test.ts#replays the uniform and polar pair in the same order as .NET",
+      "tests/metrology/monteCarlo.test.ts#reports an exhausted budget and pools all batches",
+      "tests/metrology/monteCarlo.test.ts#requires stable interval limits even when batch means and variances agree",
+      "tests/metrology/audit.test.ts#retains the uint64 seed, grid moments and interval without drawing a model twice",
+      "tests/resourceLimits.test.ts#reserves fixed and adaptive trials before model execution"
+    ]
+  },
+  {
+    "id": "MC-02",
+    "source": "GUM Supplement 2 / joint outputs",
+    "requirement": "Preserve cross terms and vector dependence and limit sample dimensions.",
+    "support": "full",
+    "implementation": [
+      "src/metrology/monteCarloJoint.ts#propagateMany"
+    ],
+    "tests": [
+      "tests/metrology/monteCarloJoint.test.ts#snapshots one vector per trial and retains the signed cross terms",
+      "tests/metrology/monteCarloJoint.test.ts#keeps constant axes and perfect negative correlation distinct",
+      "tests/metrology/monteCarloJoint.test.ts#selects dense cells and rejects dimension changes",
+      "tests/resourceLimits.test.ts#bounds vector width, total scalar count and streaming conformity samples"
+    ]
+  },
+  {
+    "id": "CAL-01",
+    "source": "DCC calibration / MPE",
+    "requirement": "Evaluate the indicated axis, retain the live prefix and include equality at the MPE limit.",
+    "support": "full",
+    "implementation": [
+      "src/metrology/calibration.ts#DCCCalibrationCurve"
+    ],
+    "tests": [
+      "tests/metrology/calibration.test.ts#uses the indicated axis, returns the live prefix and preserves raw precision",
+      "tests/metrology/calibration.test.ts#requires explicit extrapolation and clamps negative extrapolated uncertainty",
+      "tests/metrology/calibration.test.ts#includes equality at the MPE limit and rejects an exhausted guard band",
+      "tests/metrology/audit.test.ts#uses the evaluated calibration segment and the guarded MPE in the live prefix"
+    ]
+  },
+  {
+    "id": "JCGM-01",
+    "source": "JCGM 106 / conformity",
+    "requirement": "Separate conformance probability, decision and population risks.",
+    "support": "full",
+    "implementation": [
+      "src/metrology/conformity.ts#DCCConformity"
+    ],
+    "tests": [
+      "tests/metrology/conformity.test.ts#reproduces the diode and oil examples",
+      "tests/metrology/conformity.test.ts#changes the decision while preserving the conformance probability",
+      "tests/metrology/conformity.test.ts#uses the entire population as the denominator of both global risks",
+      "tests/metrology/conformity.test.ts#resolves Gaussian process risks including narrow measurement transitions",
+      "tests/metrology/conformity.test.ts#rejects invalid limits, uncertainties and missing samples"
+    ]
+  },
+  {
+    "id": "JCGM-02",
+    "source": "DCC joint conformity extension",
+    "requirement": "Evaluate complete vectors and preserve dependence in joint decisions.",
+    "support": "full",
+    "implementation": [
+      "src/metrology/jointConformity.ts#DCCJointConformity"
+    ],
+    "tests": [
+      "tests/metrology/jointConformity.test.ts#uses complete vectors and checks empirical thresholds without rounding",
+      "tests/metrology/jointConformity.test.ts#preserves dependence in vector Monte Carlo models",
+      "tests/metrology/jointConformity.test.ts#verifies ordered references, units and aggregate status"
+    ]
+  },
+  {
+    "id": "ILAC-01",
+    "source": "ILAC-G8 / decision rules",
+    "requirement": "Distinguish binary and non-binary decisions at guard-band boundaries and record the rule.",
+    "support": "full",
+    "implementation": [
+      "src/metrology/decisionRule.ts#DCCDecisionRule",
+      "src/metrology/audit.ts#DCCMetrologyAudit"
+    ],
+    "tests": [
+      "tests/metrology/decisionRule.test.ts#assigns both edges of each conditional region",
+      "tests/metrology/decisionRule.test.ts#computes one guard per reading and checks the ordered references",
+      "tests/metrology/audit.test.ts#separates decision rules at an inclusive boundary and binds the trace to the report comparison"
+    ]
+  }
+]

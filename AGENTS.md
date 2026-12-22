@@ -64,13 +64,16 @@ npm run verify
 
 This executes, in order:
 1. `npm run check:schemas` — verifies `src/schemas/v3.4.0.generated.ts` matches `schemas/v3.4.0/*.xsd` and `schemas/v3.4.0/dcc-3.4.0-rc.4.sch`.
-2. `npm run typecheck` — strict TypeScript check for both Node (`tsconfig.json`) and browser with DOM types and no Node globals (`tsconfig.browser.json`).
-3. `npm run lint` — strict `typescript-eslint` (`--max-warnings=0`), including the float ban in `src/dsi/`, `src/metrology/`, and `src/schemas/schematron*.ts` plus the `DCCError`-only throw rule across `src/`.
-4. `npm run build` — builds dual ESM/CJS bundles for `.` and `./crypto`, emits `.d.ts` declarations, deduplicates `sourceMappingURL` comments, strips inline `sourcesContent` from `.map` files, and prunes unreachable internal `.d.ts` files (`scripts/finish-build.ts`).
-5. `npm test` — runs all unit, XSD & Schematron conformance, `fast-check` fuzzing (`DCC_PROPERTY_SEED`, `DCC_FUZZ_RUNS`), example, `npm pack --dry-run`, and browser-VM bundle tests.
-6. `npm run docs:api` — builds the TypeDoc API reference (including `README.md`) into `docs/api/`, treating unexported public-surface symbols (`notExported`) and broken links (`invalidLink`) as errors.
+2. `npm run check:traceability` — verifies implementation symbols, test references and the generated matrix. Edit `scripts/traceability/requirements.json` and run `npm run generate:traceability` when references change.
+3. `npm run typecheck` — strict TypeScript check for both Node (`tsconfig.json`) and browser with DOM types and no Node globals (`tsconfig.browser.json`).
+4. `npm run lint` — strict `typescript-eslint` (`--max-warnings=0`), including the float ban in `src/dsi/`, `src/metrology/`, and `src/schemas/schematron*.ts` plus the `DCCError`-only throw rule across `src/`.
+5. `npm run build` — builds dual ESM/CJS bundles for `.` and `./crypto`, emits `.d.ts` declarations, deduplicates `sourceMappingURL` comments, strips inline `sourcesContent` from `.map` files, and prunes unreachable internal `.d.ts` files (`scripts/finish-build.ts`).
+6. `npm test` with the traceability reporter — runs all unit, XSD & Schematron conformance, `fast-check` fuzzing (`DCC_PROPERTY_SEED`, `DCC_FUZZ_RUNS`), example, `npm pack --dry-run`, and browser-VM bundle tests.
+7. `npm run docs:api` — builds the TypeDoc API reference (including `README.md`) into `docs/api/`, treating unexported public-surface symbols (`notExported`) and broken links (`invalidLink`) as errors.
 
 ### Focused checks
+
+- After building, `npm run audit:offline` verifies both signed fixtures and replays the metrology decision. Keep both audit guides in `docs/audit/` aligned.
 
 - Rebuild with `npm run build` before running `npm test -- tests/bundle.test.ts` separately. The bundle suites skip missing artifacts and can otherwise read stale files.
 - For XML or schema changes, run `npm test -- tests/xml tests/schemas tests/schematron.test.ts`. Preserve the distinction between the PTB XSD and the Vanaheimr Schematron profile. Edit the schema sources and regenerate the embedded module. For Schematron changes, regenerate the independent Saxon/C corpus as described in `CONTRIBUTING.md` and review any changed findings.

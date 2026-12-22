@@ -61,7 +61,8 @@ describe('offline Schematron comparison against Saxon-C', () => {
         }
     });
 
-    it.each(reference.vectors)('$key', ({ key, xml, findings }) => {
+    // Keep exact corpus keys. Vitest truncates long interpolated it.each titles.
+    for (const { key, xml, findings } of reference.vectors) it(key, () => {
         const actual = DCCSchematron.validate(xml);
         expect(sorted(actual.findings)).toEqual(sorted(findings));
         expect(actual.isValid).toBe(!findings.some(f => f.role === 'error'));

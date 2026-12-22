@@ -20,10 +20,24 @@ npm run verify
 npm run examples
 ```
 
-`npm run verify` runs the embedded XSD schema check, both TypeScript checks
+`npm run verify` runs the embedded schema and traceability checks, both TypeScript checks
 (Node and browser with DOM types and no Node globals), ESLint, the dual ESM/CJS build, all
 unit, XSD conformance, fuzzing and browser-VM bundle tests, and the TypeDoc API
 reference build — the same sequence as CI. Run it before opening a pull request.
+
+## Maintaining the audit matrix
+
+Edit `scripts/traceability/requirements.json` for curated requirements. Keep stable IDs,
+state the exact behavior and explain any partial or unsupported feature. Reference
+top-level declarations as `src/file.ts#symbol` and named Vitest cases as
+`tests/file.test.ts#title`. Use `suite :: title` for a title shared across suites.
+The Schematron rows come from the embedded profile and independent Saxon/C corpus.
+After changing a mapped behavior or reference, run `npm run generate:traceability`
+and inspect the diff in [the matrix](docs/audit/traceability.json). Never edit generated rows.
+`npm run check:traceability` checks source references and freshness. The full
+`npm run verify` also requires passing executions, including all reference vectors.
+Keep the [English](docs/audit/README.md) and [German](docs/audit/README.de.md)
+audit guides in sync. Review any change to expected report digests independently.
 
 ## Project language
 
