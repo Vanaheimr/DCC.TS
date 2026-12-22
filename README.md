@@ -8,7 +8,7 @@
 
 Pure TypeScript implementation of the **PTB Digital Calibration Certificate (DCC v3.4.0)** and **Digital System of Units (D-SI v2.3.0)** standards — supporting both standard **DCC-XML (W3C XMLDSig)** and **100% lossless deterministic binary `mCBOR-DCC (v1)` (RFC 9052 `COSE_Sign` CBOR Tag `98`)** tightly integrated with [`@vanaheimr/metrological-cbor`](https://github.com/Vanaheimr/MetrologicalCBOR.TS) (**IANA CBOR Tag 44252**).
 
-This package is the TypeScript counterpart of [`Vanaheimr/DCC.NET`](https://github.com/Vanaheimr/DCC.NET) (.NET), running identically in **Node.js `>= 22.18`** and **modern Browsers / Web Workers / Edge runtimes** without any Node built-in dependencies or third-party XML/XSD parsers.
+This package is the TypeScript counterpart of [`Vanaheimr/DCC.NET`](https://github.com/Vanaheimr/DCC.NET) (.NET), running identically in **Node.js `>= 24.11.0`** and **modern Browsers / Web Workers / Edge runtimes** without any Node built-in dependencies or third-party XML/XSD parsers.
 
 Cross-implementation interoperability is checked continuously by [`Vanaheimr/DCCConformanceTests`](https://github.com/Vanaheimr/DCCConformanceTests): `@vanaheimr/dcc`, [`DCC.NET`](https://github.com/Vanaheimr/DCC.NET), PTB [`dcclib`](https://gitlab1.ptb.de/d-ptb/dcc/dcclib) (lxml XSD validation), and PTB [`dcc-js`](https://gitlab1.ptb.de/d-ptb/dcc/development/dcc-js) validate shared positive and negative DCC 3.4.0-rc.4 test vectors, and every writer's serialized certificates are read back by the other implementations and re-validated against the PTB XSD.
 
@@ -21,6 +21,8 @@ Cross-implementation interoperability is checked continuously by [`Vanaheimr/DCC
   2. [Build an Eichrecht DC Fast-Charger Calibration Certificate with `MetrologicalCBOR`](#2-build-an-eichrecht-dc-fast-charger-calibration-certificate-with-metrologicalcbor)
   3. [Sign and Verify a DCC in Node or Browsers](#3-sign-and-verify-a-dcc-in-node-or-browsers)
   4. [Lossless `mCBOR-DCC (v1)`, `COSE_Sign` (Tag `98`), and XMLDSig Preservation](#4-lossless-mcbor-dcc-v1-cose_sign-tag-98-and-xmldsig-preservation)
+  5. [Bound Work on Incoming Documents and Simulations](#5-bound-work-on-incoming-documents-and-simulations)
+  6. [Reproduce a Verification Report Offline](#6-reproduce-a-verification-report-offline)
 - [Metrology, Uncertainty Propagation, and Conformity Assessment](#metrology-uncertainty-propagation-and-conformity-assessment)
   1. [Check a Covariance Matrix for Positive Semidefiniteness](#1-check-a-covariance-matrix-for-positive-semidefiniteness)
   2. [Evaluate a Piecewise-Linear Calibration Curve and Maximum Permissible Error](#2-evaluate-a-piecewise-linear-calibration-curve-and-maximum-permissible-error)
@@ -84,10 +86,10 @@ npm install @vanaheimr/dcc @vanaheimr/metrological-cbor
 ```
 
 - **Entry points:**
-  - `@vanaheimr/dcc` — core DCC/D-SI domain model, XML/XSD/Schematron validators, `DCCXmlSignature` & `DCCMcborSignature` signers/verifiers, `mCBOR-DCC` codec, and GUM/Monte Carlo/calibration/conformity/Eichrecht metrology (`@vanaheimr/metrological-cbor` `^0.13.0` is the **only** runtime dependency).
+  - `@vanaheimr/dcc` — core DCC/D-SI domain model, XML/XSD/Schematron validators, `DCCXmlSignature` & `DCCMcborSignature` signers/verifiers, `mCBOR-DCC` codec, and GUM/Monte Carlo/calibration/conformity/Eichrecht metrology (`@vanaheimr/metrological-cbor` `^0.14.0` is the **only** runtime dependency).
   - `@vanaheimr/dcc/crypto` — optional key generation, SPKI/PKCS#8/encrypted PEM import & export, and cryptographic providers (`DCCKey`) backed by standard WebCrypto and bundled `@noble/curves`, `@noble/hashes`, and `@noble/post-quantum`.
 - **Module formats:** Dual ESM (`dist/index.js`, `dist/crypto.js`) + CommonJS (`dist/index.cjs`, `dist/crypto.cjs`) + TypeScript declarations (`dist/index.d.ts`, `dist/crypto.d.ts`).
-- **Environments:** Node.js `>= 22.18`, Browsers, Web Workers, Deno, Cloudflare Workers (`platform: "neutral"`).
+- **Environments:** Node.js `>= 24.11.0`, Browsers, Web Workers, Deno, Cloudflare Workers (`platform: "neutral"`).
 
 ---
 
@@ -97,21 +99,42 @@ npm install @vanaheimr/dcc @vanaheimr/metrological-cbor
 
 #### Structural XSD 1.0 Validation and Domain Parsing
 
+Validate the source before model conversion. An invalid input can contain two
+`si:value` children in one `si:real`. The unvalidated parser can retain only the
+first, and `certificate.validate()` then checks the reconstructed model.
+
 ```ts
-import { DCCSchema, DigitalCalibrationCertificate } from '@vanaheimr/dcc';
+import { DigitalCalibrationCertificate, DCCValidationError } from '@vanaheimr/dcc';
 
-const result = DCCSchema.validate(dccXmlString);
-if (!result.isValid) {
-    console.error('XSD validation errors:', result.errors);
+try {
+    const cert = DigitalCalibrationCertificate.parseValidated(dccXmlString);
+    console.log(cert.administrativeData.coreData.uniqueIdentifier);
+} catch (error) {
+    if (error instanceof DCCValidationError) {
+        console.error(error.result.findings);
+    }
+    throw error;
 }
-
-// Accept final "3.4.0" @schemaVersion in addition to bundled "3.4.0-rc.4":
-const releaseResult = DCCSchema.validate(dccXmlString, { allowFinalReleaseVersion: true });
-
-// Parse into the strongly-typed immutable DCC v3.4.0 domain model:
-const cert = DigitalCalibrationCertificate.parse(dccXmlString);
-console.log(cert.administrativeData.coreData.uniqueIdentifier);
 ```
+
+`parseValidated` requires XSD success. Set `schematron: true` to also require the
+Vanaheimr rc.4 profile. XML syntax and limit failures throw `DCCXmlError`.
+Domain constraints can still reject an XSD-valid document. Check signatures
+separately on the original input.
+
+`parse(xml, { strict: true })` enables the same XSD check. This also applies to
+`tryParse` and the XML path of `parseAuto(input, { xml: { strict: true } })`.
+Plain `parse` keeps its existing structural behaviour. The XSD option
+`allowFinalReleaseVersion: true` accepts `schemaVersion="3.4.0"` against the
+bundled rc.4 schema. The separate rc.4 profile still requires its exact version.
+
+For diagnostics without constructing a model, use
+`DCCSchema.validate(xml, { schematron: true })`. Validation stops at the first
+failed stage (XML, XSD, Schematron). Each immutable finding includes `source`,
+`code`, `severity` and `message`. Paths use expanded names and one-based indexes.
+Source coordinates and expected or actual values are included when available.
+The `errors` and `warnings` arrays retain their string format. Informational
+reports appear only in `findings`.
 
 #### Semantic and Metrological Schematron Profile (`dcc-3.4.0-rc.4.sch`)
 
@@ -266,7 +289,7 @@ async function signAndCheck(xml: string) {
         const result = await DCCXmlSignature.verify(signed, {
             trustedKeys: [trustedKey], policy: 'RequireHybrid'
         });
-        if (!result.allValid) throw Error(result.errors.join(', '));
+        if (!result.allValid || !result.authenticated) throw Error(result.errors.join(', '));
         return signed;
     } finally {
         signingKey.destroy();
@@ -280,6 +303,27 @@ explicitly enables an integrity check using the embedded SPKI. It cannot
 establish the signer's identity. An explicit `trustedKeys` list always takes
 precedence, including an empty list. `fromTrustedCertificate` extracts SPKI
 from an already trusted X.509 certificate and performs no chain checks.
+
+Both verifiers return independent evidence. For an authenticated certificate
+require `result.allValid && result.authenticated` and explicitly request the
+checks needed by your application. For example, pass
+`{ trustedKeys, policy: 'RequireHybrid', validateSchematron: true }`.
+
+| Field | Interpretation |
+| --- | --- |
+| `integrity` | `valid` if every signature verified, `invalid` on a failed check, `unsigned` for a recognized unsigned document, otherwise `notChecked`. |
+| `keyTrust` | `trusted` after verification with the supplied keys, `untrusted` for embedded-only verification, otherwise `notEstablished`. |
+| `authenticated` | All signatures verified with caller-trusted keys. Can be true even if a policy or validation check failed. |
+| `policyStatus` | Result of the selected signature policy after successful signature verification. |
+| `schema`, `schematron` | XSD runs by default for XML and on request for COSE. `validateSchematron: true` requests both in order. A skipped check is `notChecked`. |
+| `signers`, `errorCodes`, `validation` | Evidence in signature order, zero-based trusted key indexes, diagnostic codes and structured validation findings. |
+| `allValid` | Compatibility verdict for signatures, policy and requested validation. With embedded keys alone this can be true even when `authenticated` is false. |
+
+The semantic profile checks document rules. Applications still decide whether
+the calibration, uncertainty and decision rule are appropriate for the intended use.
+A COSE result may expose a decoded certificate even if verification failed.
+Check the verdict before using it. To authenticate XML signatures carried inside
+a verified COSE payload, verify the restored signed XML separately.
 
 Verify the **original XML string** before parsing or reformatting it. The
 supported profile uses one whole-document reference, exclusive canonicalization
@@ -351,7 +395,7 @@ async function bridgeXmlAndMcbor(unsignedXml: string) {
         // 3. Verify outer COSE_Sign binary envelope
         const gatewayPub = await DCCKey.importSubjectPublicKeyInfo('p256', gatewayKey.exportSubjectPublicKeyInfo());
         const coseCheck  = await DCCMcborSignature.verify(coseBytes, { trustedKeys: [gatewayPub] });
-        if (!coseCheck.allValid || !coseCheck.certificate) throw Error(coseCheck.errors.join(', '));
+        if (!coseCheck.allValid || !coseCheck.authenticated || !coseCheck.certificate) throw Error(coseCheck.errors.join(', '));
 
         // 4. Reconstruct Standard XML and verify the original laboratory XMLDSig signature!
         const reconstructedXml = coseCheck.certificate.toCanonicalXmlString();
@@ -360,7 +404,7 @@ async function bridgeXmlAndMcbor(unsignedXml: string) {
             trustedKeys: [labPub],
             policy:      'RequireHybrid',
         });
-        if (!xmlCheck.allValid) throw Error(xmlCheck.errors.join(', '));
+        if (!xmlCheck.allValid || !xmlCheck.authenticated) throw Error(xmlCheck.errors.join(', '));
         return coseBytes;
     } finally {
         labKey.destroy();
@@ -368,6 +412,100 @@ async function bridgeXmlAndMcbor(unsignedXml: string) {
     }
 }
 ```
+
+### 5. Bound Work on Incoming Documents and Simulations
+
+| Operation | Default budget and controls |
+| --- | --- |
+| XML | 16,777,216 UTF-16 code units, depth 128, 250,000 elements, 128 attributes per element. Use `limits` on `parseXml` or `DigitalCalibrationCertificate.parse`, and `xmlLimits` on validation, automatic detection, signing and verification. |
+| Binary input | `maxInputBytes` defaults to 32 MiB. CBOR `limits` apply per decoded object, including protected headers and the inner payload. Embedded XML signatures use `xmlLimits` per fragment. For `certificateToMcborJson`, place `maxInputBytes`, `maxSignatures` and `limits` under `cbor`. |
+| Signatures | `maxSignatures` defaults to 32 per signature list. `maxKeyAttempts` defaults to 256 verification calls across all signers in one verification. |
+| Simulation and sample assessment | `limits.maxTrials` defaults to 1,000,000 and `limits.maxValues` to 2,000,000 scalar values, counting all coordinates and both members of paired samples. |
+| Matrix and exact arithmetic | Matrix computations and joint outputs support up to 64 dimensions. The exact Schematron decimal and year parsers accept tokens up to 4,096 characters. |
+
+Adaptive simulations reserve the full batch budget before running. For
+vector models the first draw determines the actual width. Raise limits only
+for workloads you can accommodate. These are operation counts and size
+bounds, not timeouts for application-supplied callbacks.
+Limit errors use `ERR_XML_LIMIT_EXCEEDED`, `ERR_MCBOR_LIMIT_EXCEEDED`,
+`ERR_SIGNATURE_LIMIT_EXCEEDED` or `ERR_METROLOGY_LIMIT_EXCEEDED`.
+Verification returns diagnostics in `errorCodes`. Parsing and simulation throw
+typed errors.
+
+### 6. Reproduce a Verification Report Offline
+
+Use `DCCAuditReport.verifyXml` with the original UTF-8 bytes, including any
+BOM and line endings. A string is hashed as UTF-8. For binary certificates
+use `DCCAuditReport.verifyMcbor` with the original COSE envelope and any
+external AAD. Keep the originals and the independently trusted configuration.
+
+```ts
+import {
+    DCCAuditReport, DCCMetrologyAudit, DCCTrustProfile,
+    type DCCVerificationKey
+} from '@vanaheimr/dcc';
+
+async function audit(original: Uint8Array, labKey: DCCVerificationKey) {
+    const keys = [{ id: 'lab-signing-7', key: labKey }];
+    const trust = await DCCTrustProfile.create({
+        id: 'calibration-lab', revision: '7', policy: 'RequireAllPresentValid', keys
+    });
+    const calculations = [
+        DCCMetrologyAudit.typeA('voltage-1', '\\volt', ['800.00', '800.02'], 3)
+    ];
+    const options = { trust, calculations, validateSchematron: true };
+    const report = await DCCAuditReport.verifyXml(original, options);
+    const json = report.toJsonText();
+    const cbor = report.toCbor();
+
+    // On replay, load the approved configuration from an independent source.
+    const rebound = await DCCTrustProfile.bind(trust.configuration, keys);
+    const replay = await DCCAuditReport.verifyXml(original, { ...options, trust: rebound });
+    const { allValid, authenticated } = replay.data.result;
+    return { json, cbor, accepted: allValid && authenticated && replay.matches(cbor) };
+}
+```
+
+**Report v1.** `data` is a frozen snapshot. Both encodings carry the same
+fields. JSON uses compact text with object keys sorted by UTF-16 code unit.
+CBOR uses deterministic map ordering and integer counters. Decimal readings
+and arbitrary-size integers are strings. SHA-256 values use lowercase hex.
+No clock, random report ID or provider exception text enters the report.
+`matches` compares exact JSON text or CBOR bytes. A match can reproduce a
+failed verification. Always inspect the verdict separately.
+
+- `source` identifies the original bytes. `schemas` identifies the embedded
+  XSD and Schematron texts. `checks` records policy, validation and budgets.
+- `payload` identifies canonical XML after signature removal or the COSE
+  payload. `signers` records the input to each signature check, the signature,
+  XML reference digests or COSE protected headers, and attempted keys. For
+  XML the signing input is canonical SignedInfo. For COSE it is Sig_structure.
+- The default `evidence: 'digests'` records lengths and hashes. Use
+  `evidence: 'full'` only when disclosure of canonical data, signature
+  inputs and external AAD is appropriate. Full evidence uses Base64 and
+  defaults to a cumulative 16 MiB raw budget (`maxEvidenceBytes`). Repeated
+  payloads inside COSE signing inputs count separately.
+- Trust configuration v1 binds a profile ID, revision, policy and the
+  ordered list of key IDs, algorithms and SHA-256 fingerprints of DER SPKIs.
+  Keys are sorted by ID. Store `trust.configuration` and its fingerprint
+  `trust.sha256` separately from the evidence. Binding rejects a changed key
+  set. Approve a new revision for rotation. Embedded verification keys alone
+  establish no trust. The profile performs no X.509 chain or revocation checks.
+
+**Application calculations.** The example uses illustrative samples.
+For a real audit derive the inputs from the verified certificate or the
+retained measurement data and use unique trace IDs linked to those inputs.
+Regenerate the calculations on replay. A certificate signature does not
+cover the report or the supplied calculations. Their values remain visible
+even in digest mode and never change the signature verdict.
+
+| DCCMetrologyAudit method | Evidence |
+| --- | --- |
+| `typeA` | Samples, integer grid, Bessel variance fractions and half-up rounding |
+| `gum` | Standard uncertainties, correlations, sensitivities, covariance, variance, coverage factor and root scales |
+| `monteCarlo` | Scalar fixed-size simulation, model ID, SplitMix64 seed, grid moments and empirical interval. Archive the exact model and parameters separately. |
+| `calibrationMpe` | Calibration points, prefix conversion, interpolation segment, correction, expanded uncertainty and inclusive guarded MPE decision |
+| `decision` | ILAC-G8 mode, reading, tolerance, resolved acceptance limits and status |
 
 ---
 
@@ -790,12 +928,18 @@ before rounding. It supplies neither a confidence bound nor a new status.
 
 ## Development and Verification
 
+Building from source with `tsup` v9 requires Node.js 24.11.0 or later in the
+24.x line, or Node.js 26 or later. CI also tests the packaged library on
+Node.js 24.11.0.
+
 ```bash
+npm ci
+
 # Regenerate or verify embedded TypeScript XSD + Schematron module
 npm run generate:schemas
 npm run check:schemas
 
-# Type-check against both Node and DOM-free Browser/Neutral tsconfigs
+# Type-check for Node and for browsers with DOM types and no Node globals
 npm run typecheck
 
 # Strict ESLint (float ban in src/dsi/, src/metrology/, src/schemas/schematron* + typed DCCError throws)
@@ -807,6 +951,10 @@ npm run build
 # Run unit, XSD/Schematron conformance, fast-check fuzzing, and sterile browser-VM bundle tests
 npm test
 npm run test:coverage
+
+# Exercise the built ESM bundles with WebCrypto and Noble in real browsers
+npx playwright install chromium firefox webkit
+npm run test:browser
 
 # Execute the end-to-end DC fast-charger calibration example
 npm run examples

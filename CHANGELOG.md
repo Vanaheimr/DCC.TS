@@ -11,6 +11,21 @@ Until 1.0.0 the public API may change in minor releases.
 
 ### Added
 
+- Versioned `DCCAuditReport` with deterministic JSON and CBOR, source and
+  schema hashes, optional full XMLDSig and COSE evidence, and exact replay comparison.
+- Versioned `DCCTrustProfile` configurations with stable key IDs, SHA-256
+  SPKI pins, policy binding and ordered key attempts.
+- `DCCMetrologyAudit` records for Type A statistics, GUM, scalar Monte Carlo,
+  calibration and guarded MPE checks, and ILAC-G8 decisions.
+- Separate integrity, key trust, authentication, policy, XSD and Schematron
+  results for XMLDSig and COSE, with per-signer evidence and error codes.
+- Limits for signed XML and binary inputs, signature counts, verification attempts,
+  sample and simulation sizes, matrix computations and exact numeric tokens.
+- Playwright CI tests of both ESM entry points in Chromium, Firefox and WebKit
+  with P-384 and ML-DSA-44, embedded keys and tampered documents.
+- `DigitalCalibrationCertificate.parseValidated` and strict XML parsing before model conversion, with optional Schematron checks.
+- Structured XML, XSD and Schematron findings on `DCCValidationResult` and a typed `DCCValidationError` carrying the failing result.
+- Offline differential tests for all 98 checks against 603 independent Saxon/C reference cases.
 - `DCCJointConformity` and `DCCJointRegion` for correlated properties,
   joint decisions, item and process risks and DCC statements in Node and browsers.
 - `DCCDecisionRule` for binary and non-binary ILAC-G8 decisions, reading-dependent
@@ -37,8 +52,13 @@ Until 1.0.0 the public API may change in minor releases.
   for the bundled Vanaheimr 3.4.0-rc.4 profile, with rule IDs, roles, XML paths
   and messages in Node and browsers.
 
+### Fixed
+
+- Apply the same XSD 1.0 calendar checks in DCC, D-SI and XSD validation. Reject year zero, padded extended years, impossible dates, invalid offsets and non-zero fractions at 24:00:00.
+
 ### Changed
 
+- Update `@vanaheimr/metrological-cbor` to `^0.14.0` and raise the Node.js runtime minimum to 24.11.0.
 - Unify runtime error handling onto typed `DCCError` subclasses across XMLDSig/key handling (`DCCSignatureError`), COSE/mCBOR (`DCCMcborError`), and GUM/Monte Carlo/calibration/conformity (`DCCMetrologyError`), enforced by ESLint across `src/`.
 - Evaluate the `REL-RATIO` Schematron rule (`src/schemas/schematron.ts` and `schemas/v3.4.0/dcc-3.4.0-rc.4.sch`) using exact arbitrary-exponent decimal arithmetic (`src/dsi/exact.ts`) supporting scientific notation (`1e-500`, `1e500000`) without power-of-ten zero expansion.
 - Split `src/mcbor/codec.ts` into focused submodules, deduplicate shared exact-decimal helpers in `src/metrology/`, automatically prune unreachable internal `.d.ts` files during build, and omit duplicated inline `sourcesContent` from published sourcemaps (reducing unpacked tarball size by ~28% and `.tgz` size by ~30%).

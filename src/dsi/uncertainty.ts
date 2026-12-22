@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { checkDimension } from '../metrology/limits.js';
 import {
     compareDecimal,
     exponentOf,
@@ -902,6 +903,7 @@ export class DSICovarianceMatrix {
      * Returns undefined for incompatible component units or excessive decimal scaling.
      */
     isPositiveSemidefinite(): boolean | undefined {
+        checkDimension(this.dimension);
         return positiveSemidefinite(this.columns.map(col => col.map(c => ({
             value: { n: mantissaOf(c.value), exponent: BigInt(exponentOf(c.value)) },
             unit: c.unit.text,

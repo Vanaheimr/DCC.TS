@@ -34,3 +34,5 @@ export {
     type DCCMonteCarloJointAdaptiveOptions, type DCCMonteCarloVectorModel, type DCCMonteCarloJointResult,
     type DCCMonteCarloJointAdaptiveResult,
 } from './monteCarlo.js';
+
+export type { DCCSimulationLimits } from './limits.js';

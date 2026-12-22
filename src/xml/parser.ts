@@ -180,6 +180,9 @@ export function parseXml(xmlSource: string, options?: XmlParseOptions): XmlDocum
     const maxAttributesPerElement = options?.limits?.maxAttributesPerElement ?? DEFAULT_XML_LIMITS.maxAttributesPerElement;
     const preserveWhitespace      = options?.preserveWhitespace              ?? false;
 
+    if (![maxInputLength, maxDepth, maxElements, maxAttributesPerElement].every(n => Number.isSafeInteger(n) && n >= 0)) {
+        throw new DCCXmlError('ERR_XML_LIMIT_EXCEEDED', 'XML limits must be non-negative safe integers.');
+    }
     if (xmlSource.length > maxInputLength) {
         throw new DCCXmlError(
             'ERR_XML_LIMIT_EXCEEDED',

@@ -27,10 +27,12 @@ import {
     type EncodeMcborOptions,
     type ParseAutoOptions,
 } from '../mcbor/codec.js';
-import { DCCMcborSignature, type DCCMcborSignOptions } from '../mcbor/signatures.js';
+import { signatureLimit } from '../signatures/verification.js';
+import { DCCMcborSignature, type DCCMcborSignOptions, type DCCMcborMultiSignOptions } from '../mcbor/signatures.js';
 import { DCCSchema, type DCCValidateOptions } from '../schemas/dccSchema.js';
-import type { DCCValidationResult } from '../schemas/validationResult.js';
+import { DCCValidationError, type DCCValidationResult } from '../schemas/validationResult.js';
 import { DCCSchematron, type DCCSchematronResult } from '../schemas/schematron.js';
+import { parseStandaloneSignatureBlock } from '../signatures/block.js';
 import { canonical } from '../signatures/canonical.js';
 import { family, type DCCSigningKey } from '../signatures/profiles.js';
 import { DCCXmlSignature, type DCCSignOptions } from '../signatures/xml.js';
@@ -73,22 +75,6 @@ const DS  = DCCSchema.XMLDSIG_NAMESPACE_URI;
 const XSI = DCCSchema.XSI_NAMESPACE_URI;
 
 let pendingSourceUnsignedCanonicalXml: string | undefined;
-
-function parseStandaloneSignatureBlock(rawSignatureXml: string): XmlElement {
-    try {
-        return parseXml(rawSignatureXml, { preserveWhitespace: true }).root;
-    } catch {
-        const wrapped = parseXml(
-            `<dcc:wrapper xmlns:dcc="${DCC}" xmlns:ds="${DS}">${rawSignatureXml}</dcc:wrapper>`,
-            { preserveWhitespace: true },
-        ).root;
-        const first = childElements(wrapped)[0];
-        if (first === undefined) {
-            throw new DCCModelError('ERR_DCC_INVALID_ELEMENT', 'Invalid XMLDSig <Signature> XML block.');
-        }
-        return first;
-    }
-}
 
 function signatureNeedsRootDsPrefix(element: XmlElement): boolean {
     if (element.namespaceDeclarations.some(d => d.prefix === 'ds' && d.namespaceUri === DS)) {
@@ -223,6 +209,14 @@ function unsignedCanonicalPayload(root: XmlElement): string {
     });
 }
 
+/** XML parsing options for the certificate model. */
+export interface DCCParseOptions extends XmlParseOptions {
+    /** Maximum XML signature count before validation and model construction. Defaults to 32. */
+    readonly maxSignatures?: number | undefined;
+    /** Validate the source tree before model conversion. Pass options to also request Schematron. */
+    readonly strict?: boolean | Omit<DCCValidateOptions, 'xmlLimits'> | undefined;
+}
+
 export interface DigitalCalibrationCertificateOptions {
     /**
      * DCC schema version attribute (`@schemaVersion`).
@@ -286,7 +280,7 @@ export class DigitalCalibrationCertificate {
         if (options.xmlSignatures !== undefined && options.xmlSignatures.length > 0) {
             const parsedSigs = options.signatures?.length === options.xmlSignatures.length
                 ? [...options.signatures]
-                : options.xmlSignatures.map(parseStandaloneSignatureBlock);
+                : options.xmlSignatures.map(raw => parseStandaloneSignatureBlock(raw));
             for (const sig of parsedSigs) {
                 if (sig.name.namespaceUri !== DS || sig.name.localName !== 'Signature') {
                     throw new DCCModelError(
@@ -453,12 +447,14 @@ export class DigitalCalibrationCertificate {
     }
 
     /** Creates two independent root XMLDSig signatures (classical + post-quantum) bound to the same Canonical DCC-XML payload. */
-    async signHybridDualToXmlString(classical: DCCSigningKey, pq: DCCSigningKey): Promise<string> {
+    async signHybridDualToXmlString(classical: DCCSigningKey, pq: DCCSigningKey,
+                                    options: Pick<DCCSignOptions, 'xmlLimits' | 'maxSignatures'> = {}): Promise<string> {
         if (family(classical.algorithm) !== 'classical' || family(pq.algorithm) !== 'pq') {
             throw new DCCSignatureError('ERR_SIGNATURE_ALGORITHM', 'Expected a classical and a post-quantum key');
         }
-        const first = await this.signToXmlString({ signingKey: classical, allowCoSigning: true });
-        return DCCXmlSignature.sign(first, { signingKey: pq, allowCoSigning: true });
+        signatureLimit(2, options.maxSignatures);
+        const first = await this.signToXmlString({ ...options, signingKey: classical, allowCoSigning: true });
+        return DCCXmlSignature.sign(first, { ...options, signingKey: pq, allowCoSigning: true });
     }
 
     /** Encodes this certificate into deterministic RFC 8949 mCBOR-DCC bytes (`#6.55799(DccRootMap)`). */
@@ -482,11 +478,12 @@ export class DigitalCalibrationCertificate {
     }
 
     /** Creates two independent COSE signatures (classical + post-quantum) in a single `COSE_Sign` (CBOR Tag `98`) mCBOR-DCC envelope. */
-    async signHybridDualToMcborBytes(classical: DCCSigningKey, pq: DCCSigningKey): Promise<Uint8Array> {
+    async signHybridDualToMcborBytes(classical: DCCSigningKey, pq: DCCSigningKey,
+                                     options?: DCCMcborMultiSignOptions): Promise<Uint8Array> {
         if (family(classical.algorithm) !== 'classical' || family(pq.algorithm) !== 'pq') {
             throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Expected a classical and a post-quantum key');
         }
-        return DCCMcborSignature.signMulti(this, [classical, pq]);
+        return DCCMcborSignature.signMulti(this, [classical, pq], options);
     }
 
     /** Decodes deterministic mCBOR-DCC bytes (`#6.55799(DccRootMap)`) strictly into a {@link DigitalCalibrationCertificate}. */
@@ -502,7 +499,7 @@ export class DigitalCalibrationCertificate {
         return parseAutoCertificate(input, options);
     }
 
-    /** Validates this certificate against the bundled offline PTB DCC v3.4.0 + D-SI v2.3.0 + XMLDSig XSD suite. */
+    /** Validates the current model's XML representation. Use {@link parseValidated} to check the original XML. */
     validate(options?: DCCValidateOptions): DCCValidationResult {
         return DCCSchema.validate(this.toXmlDocument(), options);
     }
@@ -513,15 +510,40 @@ export class DigitalCalibrationCertificate {
     }
 
     /**
+     * Validates the original XML against XSD before converting it to the model.
+     * Set `schematron: true` to require the rc.4 profile as well.
+     * Throws {@link DCCValidationError} for validation errors. Malformed XML and
+     * parsing limits retain their XML errors. Signatures require separate verification.
+     */
+    static parseValidated(
+        input: string | XmlDocument | XmlElement,
+        options?: DCCValidateOptions & Pick<DCCParseOptions, 'maxSignatures'>,
+    ): DigitalCalibrationCertificate {
+        return DigitalCalibrationCertificate.parse(input, {
+            strict: options ?? true, limits: options?.xmlLimits, maxSignatures: options?.maxSignatures,
+        });
+    }
+
+    /**
      * Parses a `<dcc:digitalCalibrationCertificate>` from an XML string, {@link XmlDocument}, or root {@link XmlElement}.
      */
     static parse(
         input: string | XmlDocument | XmlElement,
-        parseOptions?: XmlParseOptions,
+        parseOptions?: DCCParseOptions,
     ): DigitalCalibrationCertificate {
-        const root: XmlElement = typeof input === 'string'
+        const strict = parseOptions?.strict;
+        const validation = typeof strict === 'object' ? strict : undefined;
+        const root = typeof input === 'string'
             ? parseXml(input, parseOptions).root
             : ('root' in input ? input.root : input);
+
+        const sigEls = childElements(root, DS, 'Signature');
+        signatureLimit(sigEls.length, parseOptions?.maxSignatures);
+
+        if (strict) {
+            const result = DCCSchema.validate(createXmlDocument(root), validation);
+            if (!result.isValid) throw new DCCValidationError(result);
+        }
 
         if (root.name.namespaceUri !== DCC || root.name.localName !== 'digitalCalibrationCertificate') {
             throw new DCCModelError(
@@ -542,7 +564,6 @@ export class DigitalCalibrationCertificate {
         const resultsEl = childElement(root, DCC, 'measurementResults');
         const commentEl = childElement(root, DCC, 'comment');
         const docEl     = childElement(root, DCC, 'document');
-        const sigEls    = childElements(root, DS, 'Signature');
 
         if (adminEl === undefined || resultsEl === undefined) {
             throw new DCCModelError(
@@ -589,7 +610,7 @@ export class DigitalCalibrationCertificate {
      */
     static tryParse(
         input: string | XmlDocument | XmlElement,
-        parseOptions?: XmlParseOptions,
+        parseOptions?: DCCParseOptions,
     ): DigitalCalibrationCertificate | undefined {
         try {
             return DigitalCalibrationCertificate.parse(input, parseOptions);

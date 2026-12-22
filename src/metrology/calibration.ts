@@ -105,6 +105,14 @@ export interface DCCCalibrationEvaluation {
     readonly isExtrapolated: boolean;
 }
 
+/** Interpolation geometry on the curve's input grid and the resulting live reading. */
+export interface DCCCalibrationTrace {
+    readonly segmentIndex: number;
+    readonly offset: DecimalNumber;
+    readonly span: DecimalNumber;
+    readonly evaluation: DCCCalibrationEvaluation;
+}
+
 export interface DCCMpeConformityResult {
     readonly isCompliant: boolean;
     readonly measuredError: DecimalNumber;
@@ -237,7 +245,7 @@ export class DCCCalibrationCurve {
 
     /** Interpolate correction and standard uncertainty. Extrapolation requires explicit opt-in. */
     evaluate(live: MetrologicalValue, allowExtrapolation = false): DCCCalibrationEvaluation {
-        return this.evaluateCore(live, allowExtrapolation);
+        return this.evaluateCore(live, allowExtrapolation).evaluation;
     }
 
     /**
@@ -248,11 +256,11 @@ export class DCCCalibrationCurve {
                        coverageFactor: DecimalInput = two, allowExtrapolation = false): DCCCalibrationEvaluation {
         return this.evaluateCore(live, allowExtrapolation, {
             correlations, k: positive(coverageFactor, 'Coverage factor'),
-        });
+        }).evaluation;
     }
 
     private evaluateCore(live: MetrologicalValue, allowExtrapolation: boolean,
-                         gum?: { correlations: DCCGumCorrelations; k: DecimalNumber }): DCCCalibrationEvaluation {
+                         gum?: { correlations: DCCGumCorrelations; k: DecimalNumber }): DCCCalibrationTrace {
         requireUnit(live, this.unit, this.prefix);
         const x = scale(live.value, live.prefix - this.prefix);
         const outside = compareDecimal(x, this.minimumIndicatedValue) < 0 ||
@@ -297,19 +305,28 @@ export class DCCCalibrationCurve {
                 coverageProbability: !gum && compareDecimal(k, two) === 0 ? decimal(95n, -2) : undefined,
             }) : undefined,
         });
-        return {
+        const evaluation = {
             rawIndicatedReading: live, correctedValue, appliedCorrection: correction,
             estimatedSystematicError: negate(correction), interpolatedExpandedUncertainty: expanded,
             combinedExpandedUncertainty: combined, coverageFactor: k, isExtrapolated: outside,
         };
+        return { segmentIndex: index, offset, span, evaluation };
     }
 
     /** Assess the estimated error against a percentage of the corrected value. */
     checkConformityAtReading(live: MetrologicalValue,
                              options: DCCMpeOptions & { readonly allowExtrapolation?: boolean }): DCCMpeConformityResult {
-        const result = this.evaluate(live, options.allowExtrapolation);
-        return assess(result.correctedValue.value, result.estimatedSystematicError,
-                      result.combinedExpandedUncertainty, options);
+        return this.checkConformityWithTrace(live, options).decision;
+    }
+
+    /** Retain the actual segment and intermediates used for the MPE decision. */
+    checkConformityWithTrace(live: MetrologicalValue, options: DCCMpeOptions & { readonly allowExtrapolation?: boolean }):
+        DCCCalibrationTrace & { readonly decision: DCCMpeConformityResult } {
+        const trace = this.evaluateCore(live, options.allowExtrapolation ?? false);
+        const result = trace.evaluation;
+        const decision = assess(result.correctedValue.value, result.estimatedSystematicError,
+                                result.combinedExpandedUncertainty, options);
+        return { ...trace, decision };
     }
 
     /** Compare simultaneous DUT and reference readings in the reference prefix. */

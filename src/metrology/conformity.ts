@@ -21,6 +21,7 @@ import {
 } from '../dsi/number.js';
 import type { DSIReal } from '../dsi/real.js';
 import { toDSIUnit, type DSIUnitInput } from '../dsi/unit.js';
+import { boundedSamples, type DCCSimulationLimits } from './limits.js';
 import { DCCMetrologyError } from '../errors.js';
 import type { DCCMpeConformityResult } from './calibration.js';
 import { normal, risks, scale, type Bounds } from './conformityNormal.js';
@@ -218,10 +219,10 @@ export class DCCConformity {
     }
 
     /** Equally weighted posterior draws, for example from a nonlinear Monte Carlo model. */
-    assessSamples(measuredValue: DecimalInput, samples: Iterable<DecimalInput>): DCCConformityResult {
+    assessSamples(measuredValue: DecimalInput, samples: Iterable<DecimalInput>, limits?: DCCSimulationLimits): DCCConformityResult {
         let total = 0n;
         let conforming = 0n;
-        for (const x of samples) {
+        for (const x of boundedSamples(samples, limits)) {
             total++;
             if (contains(dec(x), this.tolerance)) conforming++;
         }
@@ -250,13 +251,13 @@ export class DCCConformity {
     }
 
     /** Estimate unconditional probabilities from paired property and measurement draws. */
-    globalSamples(pairs: Iterable<readonly DecimalInput[]>): DCCGlobalRisks {
+    globalSamples(pairs: Iterable<readonly DecimalInput[]>, limits?: DCCSimulationLimits): DCCGlobalRisks {
         let total = 0n;
         let conforming = 0n;
         let accepted = 0n;
         let consumer = 0n;
         let producer = 0n;
-        for (const pair of pairs) {
+        for (const pair of boundedSamples(pairs, limits, 1, true)) {
             if (pair.length !== 2) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected property and measurement.');
             const c = contains(dec(at(pair, 0)), this.tolerance);
             const a = contains(dec(at(pair, 1)), this.acceptance);

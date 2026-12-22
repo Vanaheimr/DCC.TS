@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { checkTrials, type DCCSimulationLimits } from './limits.js';
 import {
     SIPrefix,
     Units,
@@ -97,7 +98,23 @@ export interface ExactSampleStatistics {
 export function computeExactSampleStatistics(
     samples: readonly DecimalInput[],
     decimalPlaces = 6,
+    limits?: DCCSimulationLimits,
 ): ExactSampleStatistics {
+    return computeSampleStatisticsWithTrace(samples, decimalPlaces, limits).result;
+}
+
+/** Integer grid and exact fractions before rounding a Type A evaluation. */
+export function computeSampleStatisticsWithTrace(
+    samples: readonly DecimalInput[], decimalPlaces = 6, limits?: DCCSimulationLimits,
+): {
+    readonly result: ExactSampleStatistics;
+    readonly gridExponent: number;
+    readonly sum: bigint;
+    readonly squaredResidualNumerator: bigint;
+    readonly varianceDenominator: bigint;
+    readonly varianceOfMeanDenominator: bigint;
+} {
+    checkTrials(samples.length, limits);
     if (samples.length < 2) {
         throw new DSIError('ERR_DSI_UNCERTAINTY_INVALID', 'At least 2 observations are required to compute sample standard deviation.');
     }
@@ -158,13 +175,15 @@ export function computeExactSampleStatistics(
     const toDec = (m: bigint): DecimalNumber =>
         decimalPlaces === 0 ? integer(m) : decimal(m, -decimalPlaces);
 
-    return Object.freeze({
+    const result = Object.freeze({
         count:            samples.length,
         degreesOfFreedom: samples.length - 1,
         mean:             toDec(meanScaled),
         sampleStdDev:     toDec(stdDevScaled),
         stdErrorOfMean:   toDec(stdErrScaled),
     });
+    return Object.freeze({ result, gridExponent: minExp, sum, squaredResidualNumerator: sumSqNum,
+        varianceDenominator: varDenSample, varianceOfMeanDenominator: varDenMean });
 }
 
 export interface SamplesToDSIRealOptions extends DSIRealMetadata {

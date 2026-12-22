@@ -17,6 +17,7 @@
 
 export {
     DCCError,
+    DCCAuditError,
     DCCMcborError,
     DCCMetrologyError,
     DCCModelError,
@@ -28,6 +29,7 @@ export {
     type DCCErrorOptions,
 } from './errors.js';
 
+export * from './audit/index.js';
 export * from './xml/index.js';
 export * from './schemas/index.js';
 export * from './dsi/index.js';

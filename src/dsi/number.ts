@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { validCalendar } from '../schemas/calendar.js';
 import {
     compareDecimal,
     decimal,
@@ -59,7 +60,6 @@ export const DECIMAL_ONE: DecimalNumber       = integer(1n);
 export const DECIMAL_MINUS_ONE: DecimalNumber = integer(-1n);
 
 const XML_WHITESPACE_SPLIT_RE = /[\t\n\r ]+/;
-const XSD_DATETIME_CHECK_RE   = /^-?\d{4,}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?$/;
 
 /**
  * Splits an XSD `xs:list` string by XML whitespace (`space`, `\t`, `\r`, `\n`).
@@ -302,7 +302,7 @@ export function formatDSICorrelation(corr: DSICorrelationValue): string {
  * Validates an XSD `xs:dateTime` lexical string.
  */
 export function isValidXsdDateTime(text: string): boolean {
-    return XSD_DATETIME_CHECK_RE.test(text.trim());
+    return validCalendar(text.trim(), 'dateTime');
 }
 
 /**

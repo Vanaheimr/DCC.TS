@@ -10,6 +10,10 @@ altered number or unit here is worse than a missing feature.
 
 ## Getting started
 
+The published library supports Node.js 24.11.0 and later. For development,
+use Node.js 24.11.0 or later in the 24.x line, or Node.js 26 or later,
+to satisfy the `tsup` build requirement.
+
 ```bash
 npm ci
 npm run verify
@@ -17,7 +21,7 @@ npm run examples
 ```
 
 `npm run verify` runs the embedded XSD schema check, both TypeScript checks
-(Node and DOM/Node-free Browser/Neutral), ESLint, the dual ESM/CJS build, all
+(Node and browser with DOM types and no Node globals), ESLint, the dual ESM/CJS build, all
 unit, XSD conformance, fuzzing and browser-VM bundle tests, and the TypeDoc API
 reference build — the same sequence as CI. Run it before opening a pull request.
 
@@ -45,7 +49,7 @@ documentation, commit messages, issues and pull requests.
    $(\text{km})^2 = 10^6\,\text{m}^2$, whereas an mCBOR prefix scales the whole
    reading ($10^p \cdot u$).
 
-3. **Platform-neutral runtime (`Node >= 22.18` & Browsers).** Never import
+3. **Platform-neutral runtime (`Node >= 24.11.0` & Browsers).** Never import
    `node:*` modules or reference `Buffer`, `process`, or `__dirname` inside
    `src/`. Both `tsc --noEmit -p tsconfig.browser.json` and the zero-Node-global
    V8 VM sandbox in `tests/bundle.test.ts` must pass, and
@@ -80,6 +84,28 @@ documentation, commit messages, issues and pull requests.
   [`Vanaheimr/DCCConformanceTests`](https://github.com/Vanaheimr/DCCConformanceTests).
   Changes to XML serialization or the bundled XSDs must remain compatible with
   that suite.
+
+### Reproducing the Schematron reference
+
+`npm test` replays `tests/assets/schematron-reference.json.gz` offline. It binds
+the SVRL findings to the SHA-256 of the bundled profile and checks each rule
+with a finding and with an active context that produces no finding.
+The corpus includes 600 shared documents, a missing-version case and two
+scientific-notation controls for `REL-RATIO`.
+
+For independent regeneration, place `DCCConformanceTests` at commit
+`f166b170034b6f7bed59a28577bca228f13320ea` beside this checkout. Initialize
+its `libs/dcclib` submodule (`14cb81a8cc5052d19574ae48f73db3c8a70562c6`)
+and use a Python environment with that suite's `requirements.txt` (Saxon/C
+13.1.1). The script compiles this repository's profile. It never uses the
+TypeScript validator to produce expected results.
+
+```bash
+python -B scripts/schematron-reference.py
+# After intentionally changing the profile or vectors, review and refresh the corpus.
+python -B scripts/schematron-reference.py --write
+npm test -- tests/schemas/schematronReference.test.ts
+```
 
 ## Documentation
 

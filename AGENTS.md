@@ -4,7 +4,7 @@ Guidelines and invariants for AI coding agents working in this repository.
 
 ## 1. Project Overview
 
-- **Package:** `@vanaheimr/dcc` — pure TypeScript implementation of the **PTB Digital Calibration Certificate (DCC v3.4.0)** and **Digital System of Units (D-SI v2.3.0)** standards, supporting both **DCC-XML (W3C XMLDSig)** and **deterministic binary `mCBOR-DCC (v1)` (RFC 9052 `COSE_Sign` CBOR Tag `98`)**.
+- **Package:** `@vanaheimr/dcc` — pure TypeScript implementation of the **PTB Digital Calibration Certificate (DCC v3.4.0, bundled `schemaVersion="3.4.0-rc.4"`)** and **Digital System of Units (D-SI v2.3.0)** standards, supporting both **DCC-XML (W3C XMLDSig)** and **deterministic binary `mCBOR-DCC (v1)` (RFC 9052 `COSE_Sign` CBOR Tag `98`)**.
 - **Public Entry Points:**
   - `.` (`src/index.ts` → `dist/index.{js,cjs,d.ts}`) — core DCC/D-SI domain models, hardened XML/XSD/Schematron validators, `DCCXmlSignature` & `DCCMcborSignature` signers/verifiers, `mCBOR-DCC` codec, and GUM/Monte Carlo/calibration/conformity/Eichrecht metrology (`@vanaheimr/metrological-cbor` is the **only** runtime dependency).
   - `./crypto` (`src/crypto.ts` → `dist/crypto.{js,cjs,d.ts}`) — optional key generation, SPKI/PKCS#8/encrypted PEM import & export, and cryptographic providers (`DCCKey`), combining WebCrypto with bundled, pinned `@noble/curves`, `@noble/hashes`, and `@noble/post-quantum`.
@@ -17,14 +17,15 @@ Guidelines and invariants for AI coding agents working in this repository.
 
   | Directory / File | Scope |
   | --- | --- |
-  | `src/errors.ts` | Typed `DCCError` hierarchy (`DCCXmlError`, `DCCSchemaError`, `DSIError`, `DCCModelError`, `DCCMcborError`, `DCCSignatureError`, `DCCMetrologyError`) and `DCCErrorCode` union. |
+  | `src/errors.ts` | Typed `DCCError` hierarchy (`DCCXmlError`, `DCCSchemaError`, `DSIError`, `DCCModelError`, `DCCMcborError`, `DCCSignatureError`, `DCCAuditError`, `DCCMetrologyError`) and `DCCErrorCode` union. |
   | `src/xml/` | Zero-dependency, DTD-prohibiting XML 1.0 parser (`parseXml`) and deterministic serializer (`serializeXml`). |
   | `src/schemas/` | Embedded XSD + Schematron payloads (`v3.4.0.generated.ts`), structural XSD 1.0 validator (`DCCSchema`), and 98-rule offline semantic/metrological Schematron validator (`DCCSchematron`). |
   | `src/dsi/` | D-SI `v2.3.0` units, PIDs, 11 quantity/list classes, 7 GUM uncertainty classes, and arbitrary-exponent exact decimal & matrix PSD elimination (`exact.ts`). |
-  | `src/dcc/` | DCC `v3.4.0` certificate domain model (`certificate.ts`, `administrative.ts`, `measurement.ts`, `common.ts`). |
+  | `src/dcc/` | DCC `v3.4.0` certificate domain model (`certificate.ts`, `administrativeData.ts`, `measurementResults.ts`, `common.ts`). |
   | `src/signatures/` & `src/crypto.ts` | Exclusive XML C14N, XMLDSig signing/co-signing/verification (`DCCXmlSignature`), 59 `DCCSignatureAlgorithm` profiles (`profiles.ts`), ASN.1 DER/PEM/PKCS#8 helpers, and WebCrypto + `@noble/*` key providers (`DCCKey`). |
   | `src/mcbor/` | Modular RFC 8949 deterministic `mCBOR-DCC (v1)` codec (`codec.ts`, `helpers.ts`, `dsi.ts`, `common.ts`, `measurementResults.ts`, `administrativeData.ts`) and RFC 9052 `COSE_Sign` Tag `98` multi-signatures (`signatures.ts`). |
-  | `src/metrology/` | mCBOR Tag 44252 & Eichrecht `<si:hybrid>` bridges, `bigint` Type A statistics, calibration curves & MPE (`calibrationCurve.ts`), GUM (`gum.ts`), Supplements 1 & 2 Monte Carlo (`monteCarlo.ts`, `monteCarloMath.ts`, `jointMonteCarlo.ts`), JCGM 106 & ILAC-G8 conformity (`conformity.ts`, `decisionRule.ts`, `jointConformity.ts`), and schema-aware certificate projections (`cborJson.ts`). |
+  | `src/audit/` | Versioned XMLDSig and COSE audit reports, deterministic JSON and CBOR encoding, signer evidence and independent trust configuration. |
+  | `src/metrology/` | mCBOR Tag 44252 & Eichrecht `<si:hybrid>` bridges, `bigint` Type A statistics, calibration curves & MPE (`calibration.ts`), GUM (`gum.ts`), Supplements 1 & 2 Monte Carlo (`monteCarlo.ts`, `monteCarloMath.ts`, `monteCarloJoint.ts`), JCGM 106 & ILAC-G8 conformity (`conformity.ts`, `decisionRule.ts`, `jointConformity.ts`), and schema-aware certificate projections (`cborJson.ts`). |
 
 ## 2. Non-Negotiable Architecture & Metrology Invariants
 
@@ -35,22 +36,25 @@ Guidelines and invariants for AI coding agents working in this repository.
    - Preserve significant trailing zeros (e.g. `"800.00"` vs `"800"`) across XML, D-SI, and CBOR Tag 44252 round-trips.
 2. **Prefix-Folding Safety:**
    - In mCBOR, `prefix` scales the whole reading ($10^p \cdot u$), whereas in D-SI `\kilo\metre\tothe{2}` means $(\text{km})^2 = 10^6\,\text{m}^2$. Always check `canFoldDSIPrefix(unit)` and scale `DecimalNumber` values/uncertainties to `SIPrefix.None` when the leading unit factor carries an exponent $\ne 1$.
-3. **Platform-Neutral Runtime (`Node >= 22.18` & Browsers):**
+3. **Platform-Neutral Runtime (`Node >= 24.11.0` & Browsers):**
    - Never use `node:*` imports, `Buffer`, `process`, or `__dirname` inside `src/`.
    - Both `tsc --noEmit -p tsconfig.browser.json` and the zero-Node-global V8 VM sandbox in `tests/bundle.test.ts` must pass.
 4. **Hardened Offline XML, XSD & Schematron Validation:**
    - `parseXml` must strictly prohibit `<!DOCTYPE` and `<!ENTITY` declarations (`ERR_XML_DTD_PROHIBITED`, zero external entity resolution).
+   - Use `DigitalCalibrationCertificate.parseValidated(xml)` or check `DCCSchema.validate(xml)` before parsing incoming XML into the domain model. Model validation checks reserialized data. Include duplicate singleton fields such as two `si:value` children of one `si:real` in negative tests, since parsing can discard the second value.
    - `DCCSchema.validate` and `DCCSchematron.validate` must operate completely offline using `src/schemas/v3.4.0.generated.ts` and must never evaluate untrusted XPath expressions. Whenever files in `schemas/v3.4.0/` (`*.xsd`, `*.sch`) change, run `npm run generate:schemas` (verified by `npm run check:schemas`).
 5. **Schema-Aware mCBOR JSON Projection:**
    - Never rely on blind `'auto'` reading detection across free-text certificate fields; use schema-aware path predicates (such as `isProjectedReadingPath` in `src/metrology/cborJson.ts`) so prose strings like `"1 h"` are never misencoded as CBOR Tag 44252 readings.
 6. **Typed `DCCError` Discipline (`src/**/*.ts`):**
    - Never throw bare `Error`, `RangeError`, or `TypeError` inside `src/` (enforced by `eslint.config.js`).
-   - Always throw the appropriate `DCCError` subclass (`DCCXmlError`, `DCCSchemaError`, `DSIError`, `DCCModelError`, `DCCMcborError`, `DCCSignatureError`, `DCCMetrologyError`) with a machine-readable `DCCErrorCode`.
+   - Always throw the appropriate `DCCError` subclass (`DCCXmlError`, `DCCSchemaError`, `DSIError`, `DCCModelError`, `DCCMcborError`, `DCCSignatureError`, `DCCAuditError`, `DCCMetrologyError`) with a machine-readable `DCCErrorCode`.
 7. **Clean Modularity & Packaging Discipline:**
    - The tarball thresholds in `tests/bundle.test.ts` (`< 10 MB` unpacked, `< 150` files) are generous safety guardrails against accidental packaging mishaps — **not** an excuse for sloppy architecture, multi-thousand-line monoliths, duplicated helpers, or leaked internal declarations.
    - Split large subsystems into focused, cohesive modules, keep internal helpers out of public barrels (`src/index.ts`, `src/crypto.ts`) so `scripts/finish-build.ts` prunes unreachable internal `.d.ts` files automatically (and strips duplicated inline `sourcesContent` from sourcemaps), and never paper over bloat with manual `!dist/...` negation globs in `package.json` or ad-hoc minification hacks.
 
 ## 3. Verification Pipeline
+
+Use `npm ci` with Node.js 24.11.0+ in the 24.x line or Node.js 26+ for the build (`tsup` v9). The published package requires Node.js 24.11.0+ to match `@vanaheimr/metrological-cbor` 0.14.0. CI installs the tarball on 24.11.0 and exercises both entry points via ESM and CommonJS. When changing the minimum, update the root engine in both package files, CI, nightly and tag workflows, and the contributor and release documentation.
 
 Before committing or opening a PR, run the full verification gate:
 
@@ -60,11 +64,22 @@ npm run verify
 
 This executes, in order:
 1. `npm run check:schemas` — verifies `src/schemas/v3.4.0.generated.ts` matches `schemas/v3.4.0/*.xsd` and `schemas/v3.4.0/dcc-3.4.0-rc.4.sch`.
-2. `npm run typecheck` — strict TypeScript check for both Node (`tsconfig.json`) and DOM/Node-free Browser/Neutral (`tsconfig.browser.json`).
+2. `npm run typecheck` — strict TypeScript check for both Node (`tsconfig.json`) and browser with DOM types and no Node globals (`tsconfig.browser.json`).
 3. `npm run lint` — strict `typescript-eslint` (`--max-warnings=0`), including the float ban in `src/dsi/`, `src/metrology/`, and `src/schemas/schematron*.ts` plus the `DCCError`-only throw rule across `src/`.
 4. `npm run build` — builds dual ESM/CJS bundles for `.` and `./crypto`, emits `.d.ts` declarations, deduplicates `sourceMappingURL` comments, strips inline `sourcesContent` from `.map` files, and prunes unreachable internal `.d.ts` files (`scripts/finish-build.ts`).
 5. `npm test` — runs all unit, XSD & Schematron conformance, `fast-check` fuzzing (`DCC_PROPERTY_SEED`, `DCC_FUZZ_RUNS`), example, `npm pack --dry-run`, and browser-VM bundle tests.
 6. `npm run docs:api` — builds the TypeDoc API reference (including `README.md`) into `docs/api/`, treating unexported public-surface symbols (`notExported`) and broken links (`invalidLink`) as errors.
+
+### Focused checks
+
+- Rebuild with `npm run build` before running `npm test -- tests/bundle.test.ts` separately. The bundle suites skip missing artifacts and can otherwise read stale files.
+- For XML or schema changes, run `npm test -- tests/xml tests/schemas tests/schematron.test.ts`. Preserve the distinction between the PTB XSD and the Vanaheimr Schematron profile. Edit the schema sources and regenerate the embedded module. For Schematron changes, regenerate the independent Saxon/C corpus as described in `CONTRIBUTING.md` and review any changed findings.
+- For browser, crypto or bundle changes, run `npm run build` and `npm run test:browser`. Install test browsers once with `npx playwright install chromium firefox webkit`. CI runs each engine separately from `npm run verify`.
+- For audit changes run `npm test -- tests/audit.test.ts tests/metrology/audit.test.ts`. Preserve deterministic report bytes, derive evidence from the original verification and calculations, and keep caller-provided calculations separate from authenticated data. Never load trust from a report under review.
+- For verification and resource limits, run `npm test -- tests/verification.test.ts tests/resourceLimits.test.ts`. Preserve the distinction between `allValid` and `authenticated`. Test limits on nested inputs and before expensive work.
+- For wire format changes, run `npm test -- tests/mcbor.test.ts tests/signatures.test.ts tests/fuzz`. Check fixed expected bytes as well as round trips. Parsing a signed envelope does not authenticate it. Verify the original signed input separately.
+- For metrology changes, run `npm test -- tests/dsi tests/metrology` and `npm run examples`. Retain boundary cases for decimal scale, prefixes and decision thresholds.
+- Record the seed and failing path for property failures. Use `DCC_PROPERTY_SEED` and `DCC_FUZZ_RUNS` to reproduce the run.
 
 ## 4. Git & Multi-Remote Push Policy
 

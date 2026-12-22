@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { boundedSamples, checkTrials, checkDimension, type DCCSimulationLimits } from './limits.js';
 import { compareDecimal as cmp, mantissaOf, type DecimalNumber } from '@vanaheimr/metrological-cbor';
 import { DCCStatementMetaData, type DCCQuantity } from '../dcc/measurementResults.js';
 import {
@@ -37,7 +38,7 @@ import { at, places, plus, pow, scaled } from './monteCarloMath.js';
 /** One complete set of values in coordinate order. */
 export type DCCJointPoint = readonly DecimalInput[];
 /** Reproducible sample size and seed. */
-export type DCCJointSimulation = Pick<DCCMonteCarloOptions, 'trials' | 'seed'>;
+export type DCCJointSimulation = Pick<DCCMonteCarloOptions, 'trials' | 'seed' | 'limits'>;
 
 function vector(x: DCCJointPoint): DecimalNumber[] {
     return Array.from(x, (_, i) => dec(at(x, i)));
@@ -52,6 +53,7 @@ export class DCCJointRegion {
 
     /** Cartesian product of inclusive one-sided or two-sided intervals. */
     static box(limits: readonly DCCConformityLimits[]): DCCJointRegion {
+        checkDimension(limits.length);
         if (limits.length < 2) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected at least two coordinates.');
         const axes = Array.from(limits, (_, i) => new DCCConformity(at(limits, i)).tolerance);
         const text = axes.map(a => `[${numberText(a.lower)},${numberText(a.upper)}]`).join(',');
@@ -68,6 +70,7 @@ export class DCCJointRegion {
         if (n < 2 || mantissaOf(k) <= 0n || shape.length !== n || shape.some(row => row.length !== n)) {
             throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Expected a positive radius and matching square shape.');
         }
+        checkDimension(shape.length);
         const rows = Array.from(shape, (_, i) => vector(at(shape, i)));
         const p = places(rows.flat());
         const matrix = rows.map(row => row.map(x => scaled(x, p)));
@@ -104,10 +107,11 @@ export interface DCCJointAssessment {
     meetsProbability(minimum: DecimalInput): boolean;
 }
 
-function sampler(options: DCCJointSimulation): DCCMonteCarloSampler {
+function sampler(options: DCCJointSimulation, width: number, paired = false): DCCMonteCarloSampler {
     if (!Number.isSafeInteger(options.trials) || options.trials <= 0 || options.trials > 2147483647) {
         throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Expected a positive trial count.');
     }
+    checkTrials(options.trials, options.limits, width, paired);
     return new DCCMonteCarloSampler(options.seed);
 }
 
@@ -129,11 +133,11 @@ export class DCCJointConformity {
     }
 
     /** Estimate the posterior probability from complete vectors, preserving dependence. */
-    assessSamples(measured: DCCJointPoint, samples: Iterable<DCCJointPoint>): DCCJointAssessment {
+    assessSamples(measured: DCCJointPoint, samples: Iterable<DCCJointPoint>, limits?: DCCSimulationLimits): DCCJointAssessment {
         const accepted = this.acceptance.contains(measured);
         let trials = 0;
         let conformingTrials = 0;
-        for (const row of samples) {
+        for (const row of boundedSamples(samples, limits, this.units.length)) {
             trials++;
             if (this.tolerance.contains(row)) conformingTrials++;
         }
@@ -153,11 +157,11 @@ export class DCCJointConformity {
 
     /** Evaluate a vector model once per trial with a reproducible simulation stream. */
     assessMonteCarlo(measured: DCCJointPoint, model: DCCMonteCarloVectorModel, options: DCCJointSimulation): DCCJointAssessment {
-        const rng = sampler(options);
+        const rng = sampler(options, this.units.length);
         function* rows(): Generator<DCCJointPoint> {
             for (let i = 0; i < options.trials; i++) yield model(rng);
         }
-        return this.assessSamples(measured, rows());
+        return this.assessSamples(measured, rows(), options.limits);
     }
 
     private normal(means: DCCJointPoint, covariance: DSICovarianceMatrix): DCCMonteCarloVectorModel {
@@ -190,13 +194,13 @@ export class DCCJointConformity {
     }
 
     /** Estimate unconditional risks over paired true and measured vectors. */
-    globalSamples(pairs: Iterable<readonly DCCJointPoint[]>): DCCGlobalRisks {
+    globalSamples(pairs: Iterable<readonly DCCJointPoint[]>, limits?: DCCSimulationLimits): DCCGlobalRisks {
         let total = 0n;
         let conforming = 0n;
         let accepted = 0n;
         let consumer = 0n;
         let producer = 0n;
-        for (const pair of pairs) {
+        for (const pair of boundedSamples(pairs, limits, this.units.length, true)) {
             if (pair.length !== 2) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Expected property and measurement vectors.');
             const c = this.tolerance.contains(at(pair, 0));
             const a = this.acceptance.contains(at(pair, 1));
@@ -217,7 +221,7 @@ export class DCCJointConformity {
      * Each covariance can have correlated components. Bias is measured minus true. */
     globalNormal(means: DCCJointPoint, processCovariance: DSICovarianceMatrix, measurementCovariance: DSICovarianceMatrix,
                  options: DCCJointSimulation, bias: DCCJointPoint = means.map(() => zero)): DCCGlobalRisks {
-        const rng = sampler(options);
+        const rng = sampler(options, this.units.length, true);
         const property = this.normal(means, processCovariance);
         const error = this.normal(bias, measurementCovariance);
         function* pairs(): Generator<readonly DCCJointPoint[]> {
@@ -227,7 +231,7 @@ export class DCCJointConformity {
                 yield [x, y];
             }
         }
-        return this.globalSamples(pairs());
+        return this.globalSamples(pairs(), options.limits);
     }
 
     /** Issue one aggregate status referencing every identified scalar quantity in axis order. */

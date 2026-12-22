@@ -29,7 +29,7 @@ import { existsSync, readFileSync, rmSync }       from 'node:fs';
 import { dirname, posix, resolve }                from 'node:path';
 import { fileURLToPath }                          from 'node:url';
 import { createContext, runInContext }            from 'node:vm';
-import type { DCCSchematron }                     from '../src/index.js';
+import type { DCCSchema, DCCSchematron, DigitalCalibrationCertificate }                     from '../src/index.js';
 import { preProcessFile }                         from 'typescript';
 import { beforeAll, describe, expect, it }        from 'vitest';
 
@@ -136,6 +136,16 @@ describe.runIf(built)('built bundle inside a pure browser VM (zero Node globals)
         expect(typeof dccLib['DCCSchema']).toBe('object');
         expect(typeof (dccLib['DCCSchema'] as Record<string, unknown>)['validate']).toBe('function');
         expect(typeof dccLib['toDSIHybridWithCoherentSI']).toBe('function');
+    });
+
+    it('rejects invalid source XML and returns structured findings inside the browser VM', () => {
+        const certificate = dccLib['DigitalCalibrationCertificate'] as typeof DigitalCalibrationCertificate;
+        const schema = dccLib['DCCSchema'] as typeof DCCSchema;
+        const invalid = minimalXml.replace('2026-01-01', '0000-01-01');
+        expect(schema.validate(invalid).findings[0]).toMatchObject({ source: 'XSD', actual: '0000-01-01' });
+        expect(() => certificate.parseValidated(invalid)).toThrow();
+        expect(certificate.parseValidated(minimalXml).validate().isValid).toBe(true);
+        expect(schema.validate(minimalXml, { schematron: true }).findings[0]?.code).toBe('RELEASE');
     });
 
     it('evaluates the embedded Schematron profile without a DOM or Node globals', () => {

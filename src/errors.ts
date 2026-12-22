@@ -47,6 +47,12 @@ export type DCCErrorCode =
     | 'ERR_MCBOR_INVALID'
     | 'ERR_MCBOR_UNSUPPORTED_VERSION'
     | 'ERR_MCBOR_SIGNATURE'
+    | 'ERR_AUDIT_INVALID'
+    | 'ERR_AUDIT_LIMIT_EXCEEDED'
+    | 'ERR_TRUST_PROFILE_INVALID'
+    | 'ERR_SIGNATURE_LIMIT_EXCEEDED'
+    | 'ERR_MCBOR_LIMIT_EXCEEDED'
+    | 'ERR_METROLOGY_LIMIT_EXCEEDED'
     | 'ERR_SIGNATURE_INVALID'
     | 'ERR_SIGNATURE_ALGORITHM'
     | 'ERR_KEY_INVALID'
@@ -115,6 +121,9 @@ export class DCCMcborError extends DCCError {}
  * Thrown when creating, canonicalizing, parsing, or verifying a DCC XMLDSig signature or cryptographic key fails.
  */
 export class DCCSignatureError extends DCCError {}
+
+/** Invalid evidence, exhausted report budget or inconsistent trust configuration. */
+export class DCCAuditError extends DCCError {}
 
 /**
  * Thrown when GUM propagation, Monte Carlo simulation, calibration curve evaluation, JCGM 106 conformity

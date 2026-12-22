@@ -15,11 +15,11 @@
  * limitations under the License.
  */
 
+import { checkDimension } from '../metrology/limits.js';
 import { childElement, childElements, elementText, type XmlElement } from '../xml/ast.js';
 import { compare, exact, positiveSemidefinite, product, type Cell, type Exact } from '../dsi/exact.js';
-import { DCCSchema } from './dccSchema.js';
+import { SI_NAMESPACE as S } from './profile.js';
 
-const S = DCCSchema.SI_NAMESPACE_URI;
 type Report = (id: string) => void;
 
 export function tokens(value: string): string[] {
@@ -100,10 +100,18 @@ function series(el: XmlElement, report: Report): void {
 }
 
 function matrix(el: XmlElement, ancestors: XmlElement[], report: Report): void {
-    const columns = childElements(el, S).map(col => childElements(col, S).flatMap(chunk => {
-        const units = fields(chunk, 'unit', 'unitXMLList');
-        return fields(chunk, 'value', 'valueXMLList').map((v, i): Cell => ({ value: exact(v), unit: at(units, i) }));
-    }));
+    const source = childElements(el, S);
+    checkDimension(source.length);
+    const columns = source.map(col => {
+        const cells: Cell[] = [];
+        for (const chunk of childElements(col, S)) {
+            const values = fields(chunk, 'value', 'valueXMLList');
+            checkDimension(cells.length + values.length);
+            const units = fields(chunk, 'unit', 'unitXMLList');
+            for (const [i, v] of values.entries()) cells.push({ value: exact(v), unit: at(units, i) });
+        }
+        return cells;
+    });
     const n = columns.length;
     const owner = ancestors.findLast(a => named(a, 'complex') || named(a, 'realList') || named(a, 'realListXMLList'));
     const dimension = !owner ? n : named(owner, 'complex') ? 2 : named(owner, 'realList')

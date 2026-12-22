@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-export { DCCValidationResult } from './validationResult.js';
+export { DCCValidationResult, DCCValidationError, type DCCValidationFinding } from './validationResult.js';
 export { DCCSchematron, type DCCSchematronFinding, type DCCSchematronResult,
          type DCCSchematronRole } from './schematron.js';
 

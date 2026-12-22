@@ -15,9 +15,10 @@
  * limitations under the License.
  */
 
+import { checkNumericToken } from '../metrology/limits.js';
 import { attributeValue as attr, childElement, childElements, descendantElements, elementText,
          equalsQName, parseXml, type XmlDocument, type XmlElement, type XmlParseLimits } from '../xml/index.js';
-import { DCCSchema } from './dccSchema.js';
+import { DCC_NAMESPACE as D, SI_NAMESPACE as S, DCC_ROOT, DCC_VERSION } from './profile.js';
 import { compare, exact, product } from '../dsi/exact.js';
 import { DCCSchemaError } from '../errors.js';
 import { EMBEDDED_SCHEMATRON } from './v3.4.0.generated.js';
@@ -41,8 +42,6 @@ export interface DCCSchematronResult {
     readonly findings: readonly DCCSchematronFinding[];
 }
 
-const D = DCCSchema.NAMESPACE_URI;
-const S = DCCSchema.SI_NAMESPACE_URI;
 const SCH = 'http://purl.oclc.org/dsdl/schematron';
 const fields = [['METHOD', 'usedMethods'], ['SOFTWARE', 'usedSoftware'], ['CONDITION', 'influenceConditions']] as const;
 
@@ -105,6 +104,7 @@ function text(el: Element | undefined): string {
 function dateMinutes(value: string): bigint | undefined {
     const m = /^(-?[0-9]{4,})-([0-9]{2})-([0-9]{2})(?:Z|([+-])([0-9]{2}):([0-9]{2}))?$/.exec(normalized(value));
     if (!m) return undefined;
+    checkNumericToken(m[1] ?? '');
     const month = Number(m[2]);
     const year = BigInt(m[1] ?? '') - (month < 3 ? 1n : 0n);
     const era = (year < 0n ? year - 399n : year) / 400n;
@@ -195,7 +195,7 @@ function measurementContext(el: Element, ancestors: Element[], report: Report): 
 }
 
 function evaluate(root: Element): DCCSchematronResult {
-    if (!equalsQName(root.name, DCCSchema.ROOT_ELEMENT_NAME)) {
+    if (!equalsQName(root.name, DCC_ROOT)) {
         throw new DCCSchemaError('ERR_SCHEMA_VALIDATION', 'Expected a DCC digitalCalibrationCertificate root.');
     }
     const profile = cachedProfile ??= loadProfile();
@@ -232,7 +232,7 @@ function evaluate(root: Element): DCCSchematronResult {
             const location = attribute ? path + '/@Q{}' + attribute : path;
             findings.push(Object.freeze({ ...rule, location }));
         };
-        if (el === root && attr(el, 'schemaVersion') !== DCCSchema.SCHEMA_VERSION) report('VERSION');
+        if (el === root && attr(el, 'schemaVersion') !== DCC_VERSION) report('VERSION');
         if (ns === D) {
             if (['measurementResults', 'measurementResult', 'list', 'quantity'].includes(name)) {
                 measurementContext(el, ancestors, report);

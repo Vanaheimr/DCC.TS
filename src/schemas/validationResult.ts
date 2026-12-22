@@ -15,27 +15,53 @@
  * limitations under the License.
  */
 
-/**
- * Outcome of validating an XML document against the bundled PTB Digital Calibration Certificate (DCC v3.4.0)
- * and Digital System of Units (D-SI v2.3.0) XSD schemas.
- */
+import { DCCSchemaError } from '../errors.js';
+
+/** One diagnostic. XML uses parser codes, XSD uses XSD_* codes and Schematron uses profile IDs. */
+export interface DCCValidationFinding {
+    readonly source:   'XML' | 'XSD' | 'Schematron';
+    readonly code:     string;
+    readonly severity: 'error' | 'warning' | 'information';
+    readonly message:  string;
+    /** Prefix-independent XPath with one-based sibling indexes when a node is available. */
+    readonly path?:     string | undefined;
+    readonly line?:     number | undefined;
+    readonly column?:   number | undefined;
+    readonly expected?: string | undefined;
+    readonly actual?:   string | undefined;
+}
+
+/** Immutable validation diagnostics with backwards-compatible message lists. */
 export class DCCValidationResult {
-
-    /** Validation errors reported during schema validation. */
-    readonly errors: readonly string[];
-
-    /** Validation warnings reported during schema validation. */
+    readonly errors:   readonly string[];
     readonly warnings: readonly string[];
+    readonly findings: readonly DCCValidationFinding[];
 
-    constructor(errors: readonly string[], warnings: readonly string[] = []) {
-        this.errors   = Object.freeze([...errors]);
-        this.warnings = Object.freeze([...warnings]);
+    constructor(input: readonly string[] | { readonly findings: readonly DCCValidationFinding[] },
+                warnings: readonly string[] = []) {
+        const findings: readonly DCCValidationFinding[] = 'findings' in input ? input.findings : [
+            ...input.map(message => ({ source: 'XSD', severity: 'error', code: 'XSD_ERROR', message } as const)),
+            ...warnings.map(message => ({ source: 'XSD', severity: 'warning', code: 'XSD_WARNING', message } as const)),
+        ];
+        this.findings = Object.freeze(findings.map(f => Object.freeze({ ...f })));
+        this.errors   = Object.freeze(findings.filter(f => f.severity === 'error').map(f => f.message));
+        this.warnings = Object.freeze(findings.filter(f => f.severity === 'warning').map(f => f.message));
         Object.freeze(this);
     }
 
-    /** Whether the XML document passed XSD validation without errors. */
+    /** Warnings and informational reports do not invalidate the document. */
     get isValid(): boolean {
         return this.errors.length === 0;
     }
+}
 
+/** Thrown by strict certificate parsing when the original document fails validation. */
+export class DCCValidationError extends DCCSchemaError {
+    readonly result: DCCValidationResult;
+
+    constructor(result: DCCValidationResult) {
+        const first = result.findings.find(f => f.severity === 'error');
+        super('ERR_SCHEMA_VALIDATION', first?.message ?? 'Invalid DCC document.', first);
+        this.result = result;
+    }
 }

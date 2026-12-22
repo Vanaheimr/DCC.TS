@@ -27,7 +27,7 @@ runs on every `v*` tag. It has `contents: read` and no secrets, so it
 
 1. refuses the tag if it does not match the `version` in `package.json`;
 2. refuses the commit if `CHANGELOG.md` has no heading for that version;
-3. runs `npm run verify` on the minimum supported Node.js version (`22.18`);
+3. runs `npm run verify` on the minimum supported Node.js version (`24.11.0`);
 4. runs the DC fast-charger calibration showcase (`npm run examples`);
 5. rehearses the tarball with `npm pack --dry-run`.
 

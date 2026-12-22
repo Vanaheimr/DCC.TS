@@ -56,7 +56,7 @@
   ],
   "sideEffects": false,
   "engines": {
-    "node": ">=22.18"
+    "node": ">=24.11.0"
   },
   "publishConfig": {
     "access": "public"
@@ -74,6 +74,7 @@
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix --max-warnings=0",
     "test": "vitest run",
+    "test:browser": "node scripts/browser-tests.mjs",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:fuzz": "vitest run tests/fuzz",
@@ -83,7 +84,7 @@
     "prepublishOnly": "npm run verify"
   },
   "dependencies": {
-    "@vanaheimr/metrological-cbor": "^0.13.0"
+    "@vanaheimr/metrological-cbor": "^0.14.0"
   },
   "peerDependencies": {
     "typescript": ">=5.4"
@@ -108,6 +109,7 @@
     "eslint": "^10.17.0",
     "fast-check": "^5.0.1",
     "globals": "^17.15.0",
+    "playwright": "1.66.1",
     "tsup": "^9.0.0",
     "tsx": "^4.23.16",
     "typedoc": "^0.28.20",

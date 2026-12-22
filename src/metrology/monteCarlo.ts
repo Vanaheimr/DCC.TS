@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { checkTrials, type DCCSimulationLimits } from './limits.js';
 import {
     decimal, mantissaOf, scaleOf, compareDecimal, type DecimalNumber,
 } from '@vanaheimr/metrological-cbor';
@@ -38,6 +39,7 @@ export type {
 
 /** Parameters for the empirical coverage interval in JCGM 101 section 7.7. */
 export interface DCCMonteCarloCoverage {
+    readonly limits?: DCCSimulationLimits;
     readonly probability?: DecimalInput;
     readonly interval?: 'symmetric' | 'shortest';
 }
@@ -183,10 +185,9 @@ function gap(n: number, { a, b }: Coverage): number {
     return Number(q);
 }
 
-function summarize(values: DecimalNumber[], settings: Coverage): DCCMonteCarloResult {
+function summarize(values: DecimalNumber[], settings: Coverage, moments = new Moments()): DCCMonteCarloResult {
     const n = values.length;
     const q = gap(n, settings);
-    const moments = new Moments();
     for (const x of values) moments.add(x);
     values.sort(compareDecimal);
     // JCGM 101 7.7.2 uses one-based ranks r and r+q.
@@ -207,6 +208,15 @@ function summarize(values: DecimalNumber[], settings: Coverage): DCCMonteCarloRe
         estimate: value(divide(moments.sum * pow(28), moments.count), moments.places + 28),
         standardUncertainty: moments.standard(), lower: at(values, index), upper: at(values, index + q),
     };
+}
+
+/** @internal The audit path reads the same integer moments as the estimator. */
+export function propagateScalar(model: DCCMonteCarloModel, options: DCCMonteCarloOptions, moments?: Moments): DCCMonteCarloResult {
+    const settings = coverage(options);
+    gap(options.trials, settings);
+    checkTrials(options.trials, options.limits);
+    const random = new DCCMonteCarloSampler(options.seed);
+    return summarize(Array.from({ length: options.trials }, () => dec(model(random))), settings, moments);
 }
 
 /** Scalar and vector Monte Carlo propagation under GUM Supplements 1 and 2. */
@@ -239,15 +249,13 @@ export const DCCMonteCarlo = Object.freeze({
 
     /** Evaluate an existing sample without changing its order. */
     summarize(samples: readonly DecimalInput[], options: DCCMonteCarloCoverage = {}): DCCMonteCarloResult {
+        checkTrials(samples.length, options.limits);
         return summarize(Array.from(samples, (_, i) => dec(at(samples, i))), coverage(options));
     },
 
     /** Evaluate the scalar model once per trial, with a continuous random stream. */
     propagate(model: DCCMonteCarloModel, options: DCCMonteCarloOptions): DCCMonteCarloResult {
-        const settings = coverage(options);
-        gap(options.trials, settings);
-        const random = new DCCMonteCarloSampler(options.seed);
-        return summarize(Array.from({ length: options.trials }, () => dec(model(random))), settings);
+        return propagateScalar(model, options);
     },
 
     /** Check the estimate, standard uncertainty and both interval limits after each independent batch. */
@@ -309,6 +317,7 @@ export function adaptiveScalar(model: DCCMonteCarloModel, options: DCCMonteCarlo
         BigInt(options.maxBatches) * size > 2147483647n || ![1, 2].includes(digits)) {
         throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Invalid adaptive budget or precision.');
     }
+    checkTrials(options.maxBatches * Number(size), options.limits);
     const count = Number(size);
     gap(count, settings);
     const random = new DCCMonteCarloSampler(options.seed);

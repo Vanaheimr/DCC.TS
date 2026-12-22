@@ -18,21 +18,22 @@
 
 import {
     cbor,
-    decode,
     encode,
     mcborToJson,
     mcborToJsonText,
     transform,
     type CborValue,
-    type DecodeLimits,
     type JsonValue,
     type ToJsonOptions,
     type UnitRegistry,
 } from '@vanaheimr/metrological-cbor';
-import { DigitalCalibrationCertificate } from '../dcc/certificate.js';
+import { parseStandaloneSignatureBlock } from '../signatures/block.js';
+import { signatureLimit } from '../signatures/verification.js';
+import { checkInput, decodeBounded, type DCCMcborLimits } from './limits.js';
+export type { DCCMcborLimits } from './limits.js';
+import { DigitalCalibrationCertificate, type DCCParseOptions } from '../dcc/certificate.js';
 import { formatDSIDecimal } from '../dsi/number.js';
 import { DCCError, DCCMcborError, DCCXmlError } from '../errors.js';
-import type { XmlParseOptions } from '../xml/parser.js';
 import {
     decodeDCCAdministrativeData,
     encodeDCCAdministrativeData,
@@ -98,19 +99,22 @@ export interface EncodeMcborOptions {
 /**
  * Options for decoding a {@link DigitalCalibrationCertificate} from deterministic mCBOR-DCC bytes.
  */
-export interface DecodeMcborOptions {
-    /** Optional CBOR decoder resource limits. */
-    readonly limits?:   Partial<DecodeLimits> | undefined;
+export interface DecodeMcborOptions extends DCCMcborLimits {
     /** Optional unit registry used to resolve CBOR Tag 44252 units. */
     readonly registry?: UnitRegistry | undefined;
 }
+
+/** Projection options. Set binary input and envelope limits alongside the CBOR decoder limits. */
+export type DCCMcborJsonOptions = ToJsonOptions & EncodeMcborOptions & {
+    readonly cbor?: (ToJsonOptions['cbor'] & Pick<DCCMcborLimits, 'maxInputBytes' | 'maxSignatures'>) | undefined;
+};
 
 /**
  * Options for {@link DigitalCalibrationCertificate.parseAuto}.
  */
 export interface ParseAutoOptions extends DecodeMcborOptions {
     /** Optional XML parser options when the input is detected as DCC-XML. */
-    readonly xml?: XmlParseOptions | undefined;
+    readonly xml?: DCCParseOptions | undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -171,7 +175,8 @@ export function encodeCertificateToMcbor(
     return encode(ast, { floats: 'shortest', mapKeys: 'sorted' });
 }
 
-function decodeDccRootMap(rootMapVal: CborValue, registry?: UnitRegistry): DigitalCalibrationCertificate {
+function decodeDccRootMap(rootMapVal: CborValue, options?: DecodeMcborOptions): DigitalCalibrationCertificate {
+    const registry = options?.registry;
     const map    = expectMap(rootMapVal, 'DccRootMap');
     const format = reqText(map, 'format', 'DccRootMap');
     if (format !== MCBOR_DCC_FORMAT) {
@@ -190,7 +195,9 @@ function decodeDccRootMap(rootMapVal: CborValue, registry?: UnitRegistry): Digit
     const docV     = map.get('document');
     const xmlSigs  = optArray(map, 'xmlSignatures', 'DccRootMap', i => expectText(i, 'xmlSignatures[]'));
 
+    signatureLimit(xmlSigs?.length ?? 0, options?.maxSignatures);
     return new DigitalCalibrationCertificate({
+        signatures:         xmlSigs?.map(raw => parseStandaloneSignatureBlock(raw, options?.xmlLimits)),
         schemaVersion:      reqText(map, 'schemaVersion', 'DccRootMap'),
         schemaLocation:     optText(map, 'schemaLocation', 'DccRootMap'),
         reportTitle:        titleV !== undefined ? decodeDCCText(titleV) : undefined,
@@ -214,14 +221,11 @@ export function decodeCertificateFromMcbor(
     options?: DecodeMcborOptions,
 ): DigitalCalibrationCertificate {
     try {
-        const top = decode(bytes, {
-            strict: true,
-            ...(options?.limits !== undefined ? { limits: options.limits } : {}),
-        });
+        const top = decodeBounded(bytes, options);
         if (!cbor.isTagged(top, SELF_DESCRIBED_CBOR_TAG)) {
             throw invalidMcbor(`Expected outer Self-Described CBOR Tag ${SELF_DESCRIBED_CBOR_TAG} (0xd9d9f7) on UnsignedMcborDcc.`);
         }
-        return decodeDccRootMap(top.value, options?.registry);
+        return decodeDccRootMap(top.value, options);
     } catch (err) {
         if (err instanceof DCCError) {
             throw err;
@@ -230,7 +234,7 @@ export function decodeCertificateFromMcbor(
     }
 }
 
-function unwrapCoseSignPayloadBytes(coseSignTag: CborValue, limits?: Partial<DecodeLimits>): Uint8Array {
+function unwrapCoseSignPayloadBytes(coseSignTag: CborValue, options?: DCCMcborLimits): Uint8Array {
     if (!cbor.isTagged(coseSignTag, COSE_SIGN_TAG)) {
         throw invalidMcbor(`Expected COSE_Sign CBOR Tag ${COSE_SIGN_TAG}.`);
     }
@@ -243,12 +247,8 @@ function unwrapCoseSignPayloadBytes(coseSignTag: CborValue, limits?: Partial<Dec
         throw invalidMcbor('COSE_Sign.unprotected must be a CBOR map.');
     }
     const payload = expectBytes(items[2], 'COSE_Sign.payload');
-    expectArray(items[3], 'COSE_Sign.signatures');
-
-    const protVal = decode(bodyProtected, {
-        strict: true,
-        ...(limits !== undefined ? { limits } : {}),
-    });
+    signatureLimit(expectArray(items[3], 'COSE_Sign.signatures').length, options?.maxSignatures);
+    const protVal = decodeBounded(bodyProtected, options);
     if (protVal.type !== 'map') {
         throw invalidMcbor('COSE_Sign body protected header must decode to a CBOR map.');
     }
@@ -292,10 +292,15 @@ export function parseAutoCertificate(
     input: string | Uint8Array,
     options?: ParseAutoOptions,
 ): DigitalCalibrationCertificate {
-    if (typeof input === 'string') {
-        return DigitalCalibrationCertificate.parse(input, options?.xml);
+    function parseXmlInput(text: string): DigitalCalibrationCertificate {
+        return DigitalCalibrationCertificate.parse(text, {
+            ...options?.xml, limits: { ...options?.xmlLimits, ...options?.xml?.limits },
+            maxSignatures: options?.maxSignatures ?? options?.xml?.maxSignatures,
+        });
     }
+    if (typeof input === 'string') return parseXmlInput(input);
 
+    checkInput(input, options?.maxInputBytes);
     if (input.length === 0) {
         throw invalidMcbor('Cannot parse empty byte buffer as DCC-XML or mCBOR-DCC.');
     }
@@ -307,25 +312,22 @@ export function parseAutoCertificate(
         } catch (err) {
             throw new DCCXmlError('ERR_XML_SYNTAX', 'Invalid UTF-8 byte sequence in DCC-XML input.', { cause: err });
         }
-        return DigitalCalibrationCertificate.parse(xmlTextDecoded, options?.xml);
+        return parseXmlInput(xmlTextDecoded);
     }
 
     try {
-        const top = decode(input, {
-            strict: true,
-            ...(options?.limits !== undefined ? { limits: options.limits } : {}),
-        });
+        const top = decodeBounded(input, options);
         if (top.type === 'tag' && top.tag === BigInt(COSE_SIGN_TAG)) {
-            const payload = unwrapCoseSignPayloadBytes(top, options?.limits);
+            const payload = unwrapCoseSignPayloadBytes(top, options);
             return decodeCertificateFromMcbor(payload, options);
         }
         if (top.type === 'tag' && top.tag === BigInt(SELF_DESCRIBED_CBOR_TAG)) {
             const inner = top.value;
             if (inner.type === 'tag' && inner.tag === BigInt(COSE_SIGN_TAG)) {
-                const payload = unwrapCoseSignPayloadBytes(inner, options?.limits);
+                const payload = unwrapCoseSignPayloadBytes(inner, options);
                 return decodeCertificateFromMcbor(payload, options);
             }
-            return decodeDccRootMap(inner, options?.registry);
+            return decodeDccRootMap(inner, options);
         }
         throw invalidMcbor('Unrecognized binary DCC input: expected CBOR Tag 55799, CBOR Tag 98, or UTF-8 XML.');
     } catch (err) {
@@ -361,10 +363,10 @@ function normalizeNonFiniteFloatsForJson(ast: CborValue): CborValue {
  */
 export function certificateToMcborJson(
     input: DigitalCalibrationCertificate | Uint8Array,
-    options?: ToJsonOptions & EncodeMcborOptions,
+    options?: DCCMcborJsonOptions,
 ): JsonValue {
     const rawAst: CborValue = input instanceof Uint8Array
-        ? decode(input, options?.cbor ?? { strict: true })
+        ? decodeBounded(input, options?.cbor, options?.cbor?.strict)
         : certificateToMcborAst(input, options);
 
     const safeAst = normalizeNonFiniteFloatsForJson(rawAst);
@@ -377,8 +379,13 @@ export function certificateToMcborJson(
                 return mcborToJson(taggedValue, resolvedOptions);
             }
             if (tagNum === BigInt(COSE_SIGN_TAG)) {
-                const payload = unwrapCoseSignPayloadBytes(cbor.tag(COSE_SIGN_TAG, taggedValue));
-                return certificateToMcborJson(payload, resolvedOptions);
+                if (path.length) throw invalidMcbor('Nested COSE_Sign in mJSON-DCC.');
+                const payload = unwrapCoseSignPayloadBytes(cbor.tag(COSE_SIGN_TAG, taggedValue), options?.cbor);
+                const inner = decodeBounded(payload, options?.cbor);
+                if (!cbor.isTagged(inner, SELF_DESCRIBED_CBOR_TAG) || inner.value.type !== 'map') {
+                    throw invalidMcbor('Expected a single unsigned mCBOR-DCC payload.');
+                }
+                return mcborToJson(normalizeNonFiniteFloatsForJson(inner.value), resolvedOptions);
             }
             if (tagNum === BigInt(DECIMAL_FRACTION_TAG)) {
                 const dec = decodeDsiDecimal(cbor.tag(DECIMAL_FRACTION_TAG, taggedValue), `JSON${path.length > 0 ? `/${path.join('/')}` : ''}`);
@@ -397,10 +404,10 @@ export function certificateToMcborJson(
  */
 export function certificateToMcborJsonText(
     input: DigitalCalibrationCertificate | Uint8Array,
-    options?: ToJsonOptions & EncodeMcborOptions,
+    options?: DCCMcborJsonOptions,
 ): string {
     const rawAst: CborValue = input instanceof Uint8Array
-        ? decode(input, options?.cbor ?? { strict: true })
+        ? decodeBounded(input, options?.cbor, options?.cbor?.strict)
         : certificateToMcborAst(input, options);
     const safeAst = normalizeNonFiniteFloatsForJson(rawAst);
     return mcborToJsonText(safeAst, options);

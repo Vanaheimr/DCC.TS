@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 
+import { DCCValidationResult, type DCCValidationFinding } from './validationResult.js';
+import { validCalendar } from './calendar.js';
 import { DCCSchemaError } from '../errors.js';
 import {
     XML_NAMESPACE_URI,
@@ -244,32 +246,8 @@ const XS_DOUBLE_RE    = /^(?:[-+]?(?:(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?|IN
 const XS_INTEGER_RE   = /^[-+]?\d+$/;
 const XS_NONNEG_RE    = /^(?:\+?\d+|-0+)$/;
 const XS_POSINT_RE    = /^\+?0*[1-9]\d*$/;
-const XS_DATE_RE      = /^(-?\d{4,})-(\d{2})-(\d{2})(?:Z|([+-])(\d{2}):(\d{2}))?$/;
-const XS_DATETIME_RE  = /^(-?\d{4,})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|([+-])(\d{2}):(\d{2}))?$/;
 const XS_DURATION_RE  = /^-?P(?=\d|T)(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?)?$/;
 const XS_BASE64_RE    = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
-
-function isValidCalendarDate(yearStr: string, monthStr: string, dayStr: string): boolean {
-    const year  = Number.parseInt(yearStr, 10);
-    const month = Number.parseInt(monthStr, 10);
-    const day   = Number.parseInt(dayStr, 10);
-    if (month < 1 || month > 12 || day < 1) {
-        return false;
-    }
-    const absYear = year < 0 ? -year : year;
-    const isLeap  = (absYear % 4 === 0 && absYear % 100 !== 0) || (absYear % 400 === 0);
-    const daysInMonth = [31, isLeap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    return day <= (daysInMonth[month - 1] ?? 31);
-}
-
-function isValidTimezoneOffset(sign: string | undefined, hhStr: string | undefined, mmStr: string | undefined): boolean {
-    if (sign === undefined || hhStr === undefined || mmStr === undefined) {
-        return true;
-    }
-    const hh = Number.parseInt(hhStr, 10);
-    const mm = Number.parseInt(mmStr, 10);
-    return (hh >= 0 && hh <= 13 && mm >= 0 && mm <= 59) || (hh === 14 && mm === 0);
-}
 
 function buildBuiltInSimpleTypes(): Map<string, CompiledSimpleType> {
     const map = new Map<string, CompiledSimpleType>();
@@ -879,10 +857,45 @@ export function compileXsdSchemaSet(schemaDocuments: readonly XmlDocument[]): Co
 interface ValidationContext {
     readonly schemaSet:  CompiledXsdSchemaSet;
     readonly options:    XsdValidateOptions;
-    readonly errors:     string[];
-    readonly warnings:   string[];
+    readonly path:       string;
+    readonly findings:   DCCValidationFinding[];
     readonly seenIds:    Map<string, XmlLocation | undefined>;
-    readonly idRefs:     { readonly id: string; readonly location: XmlLocation | undefined }[];
+    readonly idRefs:     { readonly id: string; readonly path: string; readonly location: XmlLocation | undefined }[];
+}
+
+function expandedName(name: QName): string {
+    return `Q{${name.namespaceUri}}${name.localName}`;
+}
+
+function attributeContext(ctx: ValidationContext, name: QName): ValidationContext {
+    return { ...ctx, path: ctx.path + '/@' + expandedName(name) };
+}
+
+function childPath(ctx: ValidationContext, child: XmlElement, positions: Map<string, number>): string {
+    const name = expandedName(child.name);
+    const index = (positions.get(name) ?? 0) + 1;
+    positions.set(name, index);
+    return `${ctx.path}/${name}[${index}]`;
+}
+
+function childContext(ctx: ValidationContext, child: XmlElement, positions: Map<string, number>): ValidationContext {
+    return { ...ctx, path: childPath(ctx, child, positions) };
+}
+
+function firstChildContext(ctx: ValidationContext, children: readonly XmlElement[]): ValidationContext {
+    return children[0] ? childContext(ctx, children[0], new Map()) : ctx;
+}
+
+function typeLabel(st: CompiledSimpleType): string {
+    return st.kind === 'builtin' ? 'xs:' + st.name : st.key ?? st.kind;
+}
+
+function report(ctx: ValidationContext, code: string, location: XmlLocation | undefined, message: string,
+                details?: Pick<DCCValidationFinding, 'path' | 'expected' | 'actual'>): void {
+    ctx.findings.push({
+        source: 'XSD', code, severity: code === 'XSD_DEPRECATED' ? 'warning' : 'error',
+        path: ctx.path, ...location, ...details, message: formatLoc(location, message),
+    });
 }
 
 function resolveSimpleType(schemaSet: CompiledXsdSchemaSet, ref: SimpleTypeRef): CompiledSimpleType {
@@ -952,26 +965,9 @@ function validateSimpleValue(
                 case 'positiveInteger':
                     return XS_POSINT_RE.test(effective) ? undefined : `'${rawLexical}' is not a valid xs:positiveInteger.`;
 
-                case 'date': {
-                    const m = XS_DATE_RE.exec(effective);
-                    if (m === null || !isValidCalendarDate(m[1] ?? '', m[2] ?? '', m[3] ?? '') || !isValidTimezoneOffset(m[4], m[5], m[6])) {
-                        return `'${rawLexical}' is not a valid xs:date.`;
-                    }
-                    return undefined;
-                }
-
-                case 'dateTime': {
-                    const m = XS_DATETIME_RE.exec(effective);
-                    if (m === null || !isValidCalendarDate(m[1] ?? '', m[2] ?? '', m[3] ?? '') || !isValidTimezoneOffset(m[7], m[8], m[9])) {
-                        return `'${rawLexical}' is not a valid xs:dateTime.`;
-                    }
-                    const hh = Number.parseInt(m[4] ?? '0', 10);
-                    const mm = Number.parseInt(m[5] ?? '0', 10);
-                    const ss = Number.parseInt(m[6] ?? '0', 10);
-                    const timeOk = (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59 && ss >= 0 && ss <= 60) ||
-                                   (hh === 24 && mm === 0 && ss === 0);
-                    return timeOk ? undefined : `'${rawLexical}' has out-of-range time fields for xs:dateTime.`;
-                }
+                case 'date':
+                case 'dateTime':
+                    return validCalendar(effective, st.name) ? undefined : `'${rawLexical}' is not a valid xs:${st.name}.`;
 
                 case 'duration':
                     return XS_DURATION_RE.test(effective) ? undefined : `'${rawLexical}' is not a valid xs:duration.`;
@@ -999,7 +995,7 @@ function validateSimpleValue(
                         return `'${rawLexical}' is not a valid xs:IDREF (NCName).`;
                     }
                     if (recordIds) {
-                        ctx.idRefs.push({ id: effective, location: loc });
+                        ctx.idRefs.push({ id: effective, location: loc, path: ctx.path });
                     }
                     return undefined;
                 }
@@ -1014,7 +1010,7 @@ function validateSimpleValue(
                             return `'${token}' in xs:IDREFS is not a valid NCName.`;
                         }
                         if (recordIds) {
-                            ctx.idRefs.push({ id: token, location: loc });
+                            ctx.idRefs.push({ id: token, location: loc, path: ctx.path });
                         }
                     }
                     return undefined;
@@ -1335,9 +1331,8 @@ function matchParticle(
 
 function validateElementAgainstDecl(ctx: ValidationContext, element: XmlElement, decl: CompiledElementDecl): void {
     if (decl.deprecated && ctx.options.warnOnDeprecated === true) {
-        ctx.warnings.push(
-            formatLoc(element.location, `Element '${formatClarkName(element.name)}' is marked as deprecated in the XSD schema.`),
-        );
+        report(ctx, 'XSD_DEPRECATED', element.location,
+               `Element '${formatClarkName(element.name)}' is marked as deprecated in the XSD schema.`);
     }
 
     const typeRef = decl.typeRef;
@@ -1380,18 +1375,17 @@ function validateIntrinsicAttributes(ctx: ValidationContext, element: XmlElement
             if (attr.name.localName === 'schemaLocation') {
                 const tokens = collapseXmlWhitespace(attr.value).split(' ').filter(t => t.length > 0);
                 if (tokens.length % 2 !== 0) {
-                    ctx.errors.push(
-                        formatLoc(attr.location, `xsi:schemaLocation must contain pairs of namespace URI and schema URI.`),
-                    );
+                    report(attributeContext(ctx, attr.name), 'XSD_SCHEMA_LOCATION', attr.location,
+                           `xsi:schemaLocation must contain pairs of namespace URI and schema URI.`,
+                           { actual: attr.value });
                 }
             } else if (attr.name.localName === 'nil' && (attr.value.trim() === 'true' || attr.value.trim() === '1')) {
-                ctx.errors.push(
-                    formatLoc(attr.location, `Element '${formatClarkName(element.name)}' is not nillable.`),
-                );
+                report(attributeContext(ctx, attr.name), 'XSD_NOT_NILLABLE', attr.location,
+                       `Element '${formatClarkName(element.name)}' is not nillable.`,
+                       { actual: attr.value });
             } else if (attr.name.localName !== 'noNamespaceSchemaLocation' && attr.name.localName !== 'type' && attr.name.localName !== 'nil') {
-                ctx.errors.push(
-                    formatLoc(attr.location, `Unsupported XMLSchema-instance attribute 'xsi:${attr.name.localName}'.`),
-                );
+                report(attributeContext(ctx, attr.name), 'XSD_UNSUPPORTED_XSI_ATTRIBUTE', attr.location,
+                       `Unsupported XMLSchema-instance attribute 'xsi:${attr.name.localName}'.`);
             }
         }
     }
@@ -1402,23 +1396,23 @@ function validateElementWithSimpleType(ctx: ValidationContext, element: XmlEleme
     const intrinsic = validateIntrinsicAttributes(ctx, element);
     for (const attr of element.attributes) {
         if (!intrinsic.has(clarkOf(attr.name))) {
-            ctx.errors.push(
-                formatLoc(attr.location ?? element.location, `Attribute '${formatClarkName(attr.name)}' is not allowed on simple element '${formatClarkName(element.name)}'.`),
-            );
+            report(attributeContext(ctx, attr.name), 'XSD_UNEXPECTED_ATTRIBUTE', attr.location ?? element.location,
+                   `Attribute '${formatClarkName(attr.name)}' is not allowed on simple element '${formatClarkName(element.name)}'.`);
         }
     }
 
     const childEls = childElements(element);
     if (childEls.length > 0) {
-        ctx.errors.push(
-            formatLoc(childEls[0]?.location ?? element.location, `Element '${formatClarkName(element.name)}' has simple type content and cannot contain child elements.`),
-        );
+        report(firstChildContext(ctx, childEls), 'XSD_UNEXPECTED_CHILD', childEls[0]?.location ?? element.location,
+               `Element '${formatClarkName(element.name)}' has simple type content and cannot contain child elements.`);
         return;
     }
 
     const err = validateSimpleValue(ctx, st, elementText(element), element.location, true);
     if (err !== undefined) {
-        ctx.errors.push(formatLoc(element.location, `Invalid value for '${formatClarkName(element.name)}': ${err}`));
+        report(ctx, 'XSD_INVALID_VALUE', element.location,
+               `Invalid value for '${formatClarkName(element.name)}': ${err}`,
+               { actual: elementText(element), expected: typeLabel(st) });
     }
 }
 
@@ -1438,9 +1432,8 @@ function validateElementWithComplexType(ctx: ValidationContext, element: XmlElem
         presentAttrs.add(key);
         const attrUse = allowedAttrs.get(key);
         if (attrUse === undefined || attrUse.prohibited) {
-            ctx.errors.push(
-                formatLoc(attr.location ?? element.location, `Attribute '${formatClarkName(attr.name)}' is not declared on '${formatClarkName(element.name)}'.`),
-            );
+            report(attributeContext(ctx, attr.name), 'XSD_UNEXPECTED_ATTRIBUTE', attr.location ?? element.location,
+                   `Attribute '${formatClarkName(attr.name)}' is not declared on '${formatClarkName(element.name)}'.`);
             continue;
         }
 
@@ -1450,19 +1443,19 @@ function validateElementWithComplexType(ctx: ValidationContext, element: XmlElem
         }
 
         const st  = resolveSimpleType(ctx.schemaSet, attrUse.simpleTypeRef);
-        const err = validateSimpleValue(ctx, st, attr.value, attr.location ?? element.location, true);
+        const err = validateSimpleValue(attributeContext(ctx, attr.name), st, attr.value, attr.location ?? element.location, true);
         if (err !== undefined) {
-            ctx.errors.push(
-                formatLoc(attr.location ?? element.location, `Invalid attribute '${formatClarkName(attr.name)}' on '${formatClarkName(element.name)}': ${err}`),
-            );
+            report(attributeContext(ctx, attr.name), 'XSD_INVALID_ATTRIBUTE', attr.location ?? element.location,
+                   `Invalid attribute '${formatClarkName(attr.name)}' on '${formatClarkName(element.name)}': ${err}`,
+                   { actual: attr.value, expected: typeLabel(st) });
         }
     }
 
     for (const [key, attrUse] of allowedAttrs.entries()) {
         if (attrUse.required && !presentAttrs.has(key)) {
-            ctx.errors.push(
-                formatLoc(element.location, `Missing required attribute '${formatClarkName(attrUse.name)}' on '${formatClarkName(element.name)}'.`),
-            );
+            report(ctx, 'XSD_MISSING_ATTRIBUTE', element.location,
+                   `Missing required attribute '${formatClarkName(attrUse.name)}' on '${formatClarkName(element.name)}'.`,
+                   { expected: formatClarkName(attrUse.name) });
         }
     }
 
@@ -1471,15 +1464,13 @@ function validateElementWithComplexType(ctx: ValidationContext, element: XmlElem
     switch (ct.content.kind) {
         case 'empty': {
             if (directChildren.length > 0) {
-                ctx.errors.push(
-                    formatLoc(directChildren[0]?.location ?? element.location, `Element '${formatClarkName(element.name)}' must be empty.`),
-                );
+                report(firstChildContext(ctx, directChildren), 'XSD_UNEXPECTED_CHILD', directChildren[0]?.location ?? element.location,
+                       `Element '${formatClarkName(element.name)}' must be empty.`);
             }
             for (const node of element.children) {
                 if (node.kind === 'text' && node.value.trim().length > 0) {
-                    ctx.errors.push(
-                        formatLoc(node.location ?? element.location, `Element '${formatClarkName(element.name)}' cannot contain character data.`),
-                    );
+                    report(ctx, 'XSD_UNEXPECTED_TEXT', node.location ?? element.location,
+                           `Element '${formatClarkName(element.name)}' cannot contain character data.`);
                     break;
                 }
             }
@@ -1488,15 +1479,16 @@ function validateElementWithComplexType(ctx: ValidationContext, element: XmlElem
 
         case 'simpleContent': {
             if (directChildren.length > 0) {
-                ctx.errors.push(
-                    formatLoc(directChildren[0]?.location ?? element.location, `Element '${formatClarkName(element.name)}' has simpleContent and cannot contain child elements.`),
-                );
+                report(firstChildContext(ctx, directChildren), 'XSD_UNEXPECTED_CHILD', directChildren[0]?.location ?? element.location,
+                       `Element '${formatClarkName(element.name)}' has simpleContent and cannot contain child elements.`);
                 break;
             }
             const baseSt = resolveSimpleType(ctx.schemaSet, ct.content.baseSimpleRef);
             const err    = validateSimpleValue(ctx, baseSt, elementText(element), element.location, true);
             if (err !== undefined) {
-                ctx.errors.push(formatLoc(element.location, `Invalid content in '${formatClarkName(element.name)}': ${err}`));
+                report(ctx, 'XSD_INVALID_VALUE', element.location,
+                       `Invalid content in '${formatClarkName(element.name)}': ${err}`,
+                       { actual: elementText(element), expected: typeLabel(baseSt) });
             }
             break;
         }
@@ -1505,9 +1497,8 @@ function validateElementWithComplexType(ctx: ValidationContext, element: XmlElem
             if (!ct.content.mixed) {
                 for (const node of element.children) {
                     if (node.kind === 'text' && node.value.trim().length > 0) {
-                        ctx.errors.push(
-                            formatLoc(node.location ?? element.location, `Unexpected text content inside element-only '${formatClarkName(element.name)}'.`),
-                        );
+                        report(ctx, 'XSD_UNEXPECTED_TEXT', node.location ?? element.location,
+                               `Unexpected text content inside element-only '${formatClarkName(element.name)}'.`);
                         break;
                     }
                 }
@@ -1521,31 +1512,33 @@ function validateElementWithComplexType(ctx: ValidationContext, element: XmlElem
             });
 
             const counts = new Map<number, number>();
+            const positions = new Map<string, number>();
             for (const child of directChildren) {
+                const childCtx = childContext(ctx, child, positions);
                 const match = memberByChildKey.get(clarkOf(child.name));
                 if (match === undefined) {
-                    ctx.errors.push(
-                        formatLoc(child.location ?? element.location, `Unexpected child element '${formatClarkName(child.name)}' inside '${formatClarkName(element.name)}'.`),
-                    );
+                    report(childCtx, 'XSD_UNEXPECTED_CHILD', child.location ?? element.location,
+                           `Unexpected child element '${formatClarkName(child.name)}' inside '${formatClarkName(element.name)}'.`,
+                           { actual: formatClarkName(child.name) });
                     continue;
                 }
                 const prev = counts.get(match.idx) ?? 0;
                 if (prev >= 1) {
-                    ctx.errors.push(
-                        formatLoc(child.location ?? element.location, `Duplicate child element '${formatClarkName(child.name)}' inside xs:all of '${formatClarkName(element.name)}'.`),
-                    );
+                    report(childCtx, 'XSD_DUPLICATE_CHILD', child.location ?? element.location,
+                           `Duplicate child element '${formatClarkName(child.name)}' inside xs:all of '${formatClarkName(element.name)}'.`,
+                           { actual: formatClarkName(child.name) });
                 }
                 counts.set(match.idx, prev + 1);
-                validateElementAgainstDecl(ctx, child, match.decl);
+                validateElementAgainstDecl(childCtx, child, match.decl);
             }
 
             ct.content.members.forEach((member, idx) => {
                 if (member.minOccurs === 1 && (counts.get(idx) ?? 0) === 0) {
                     const cands = resolveCandidateElementDecls(ctx.schemaSet, member.refKey, member.localDecl);
                     const label = cands[0] !== undefined ? formatClarkName(cands[0].name) : (member.refKey ?? 'unknown');
-                    ctx.errors.push(
-                        formatLoc(element.location, `Missing required child element '${label}' inside '${formatClarkName(element.name)}'.`),
-                    );
+                    report(ctx, 'XSD_MISSING_CHILD', element.location,
+                           `Missing required child element '${label}' inside '${formatClarkName(element.name)}'.`,
+                           { expected: label });
                 }
             });
             break;
@@ -1555,14 +1548,15 @@ function validateElementWithComplexType(ctx: ValidationContext, element: XmlElem
             if (!ct.content.mixed) {
                 for (const node of element.children) {
                     if (node.kind === 'text' && node.value.trim().length > 0) {
-                        ctx.errors.push(
-                            formatLoc(node.location ?? element.location, `Unexpected text content inside element-only '${formatClarkName(element.name)}'.`),
-                        );
+                        report(ctx, 'XSD_UNEXPECTED_TEXT', node.location ?? element.location,
+                               `Unexpected text content inside element-only '${formatClarkName(element.name)}'.`);
                         break;
                     }
                 }
             }
 
+            const positions = new Map<string, number>();
+            const paths = directChildren.map(child => childPath(ctx, child, positions));
             const bindings  = new Map<number, ChildMatchBinding>();
             const endStates = matchParticle(ctx.schemaSet, ct.content.particle, new Set([0]), directChildren, bindings);
 
@@ -1575,19 +1569,12 @@ function validateElementWithComplexType(ctx: ValidationContext, element: XmlElem
                 }
                 const offending = directChildren[furthest];
                 if (offending !== undefined) {
-                    ctx.errors.push(
-                        formatLoc(
-                            offending.location ?? element.location,
-                            `Invalid or out-of-sequence child element '${formatClarkName(offending.name)}' inside '${formatClarkName(element.name)}'.`,
-                        ),
-                    );
+                    report(ctx, 'XSD_CHILD_SEQUENCE', offending.location ?? element.location,
+                           `Invalid or out-of-sequence child element '${formatClarkName(offending.name)}' inside '${formatClarkName(element.name)}'.`,
+                           { path: paths[furthest], actual: formatClarkName(offending.name) });
                 } else {
-                    ctx.errors.push(
-                        formatLoc(
-                            element.location,
-                            `Incomplete child element content inside '${formatClarkName(element.name)}'.`,
-                        ),
-                    );
+                    report(ctx, 'XSD_INCOMPLETE_CONTENT', element.location,
+                           `Incomplete child element content inside '${formatClarkName(element.name)}'.`);
                 }
             }
 
@@ -1598,19 +1585,19 @@ function validateElementWithComplexType(ctx: ValidationContext, element: XmlElem
                 if (child === undefined || binding === undefined) {
                     continue;
                 }
+                const childCtx = { ...ctx, path: paths[i] ?? ctx.path };
                 const wc = binding.wildcard;
                 if (binding.decl !== undefined) {
-                    validateElementAgainstDecl(ctx, child, binding.decl);
+                    validateElementAgainstDecl(childCtx, child, binding.decl);
                 } else if (wc !== undefined && wc.processContents !== 'skip') {
                     const globalDecl = ctx.schemaSet.globalElements.get(clarkOf(child.name));
                     if (globalDecl !== undefined) {
-                        validateElementAgainstDecl(ctx, child, globalDecl);
+                        validateElementAgainstDecl(childCtx, child, globalDecl);
                     } else if (wc.processContents === 'strict') {
-                        ctx.errors.push(
-                            formatLoc(child.location ?? element.location, `Strict wildcard could not resolve global element declaration for '${formatClarkName(child.name)}'.`),
-                        );
+                        report(childCtx, 'XSD_UNRESOLVED_WILDCARD', child.location ?? element.location,
+                               `Strict wildcard could not resolve global element declaration for '${formatClarkName(child.name)}'.`);
                     } else {
-                        validateLaxSubtree(ctx, child);
+                        validateLaxSubtree(childCtx, child);
                     }
                 }
             }
@@ -1621,12 +1608,14 @@ function validateElementWithComplexType(ctx: ValidationContext, element: XmlElem
 
 function validateLaxSubtree(ctx: ValidationContext, element: XmlElement): void {
     validateIntrinsicAttributes(ctx, element);
+    const positions = new Map<string, number>();
     for (const child of childElements(element)) {
+        const childCtx = childContext(ctx, child, positions);
         const globalDecl = ctx.schemaSet.globalElements.get(clarkOf(child.name));
         if (globalDecl !== undefined) {
-            validateElementAgainstDecl(ctx, child, globalDecl);
+            validateElementAgainstDecl(childCtx, child, globalDecl);
         } else {
-            validateLaxSubtree(ctx, child);
+            validateLaxSubtree(childCtx, child);
         }
     }
 }
@@ -1639,12 +1628,12 @@ export function validateDocumentWithXsd(
     schemaSet: CompiledXsdSchemaSet,
     expectedRootName?: QName,
     options?: XsdValidateOptions,
-): { readonly errors: readonly string[]; readonly warnings: readonly string[] } {
+): DCCValidationResult {
     const ctx: ValidationContext = {
         schemaSet,
         options:  options ?? {},
-        errors:   [],
-        warnings: [],
+        findings: [],
+        path:     '/' + expandedName(document.root.name) + '[1]',
         seenIds:  new Map(),
         idRefs:   [],
     };
@@ -1652,20 +1641,16 @@ export function validateDocumentWithXsd(
     const root = document.root;
     if (expectedRootName !== undefined &&
         (root.name.namespaceUri !== expectedRootName.namespaceUri || root.name.localName !== expectedRootName.localName)) {
-        ctx.errors.push(
-            formatLoc(
-                root.location,
-                `Expected root element '${formatClarkName(expectedRootName)}', but found '${formatClarkName(root.name)}'.`,
-            ),
-        );
+        report(ctx, 'XSD_ROOT_MISMATCH', root.location,
+               `Expected root element '${formatClarkName(expectedRootName)}', but found '${formatClarkName(root.name)}'.`,
+               { expected: formatClarkName(expectedRootName), actual: formatClarkName(root.name) });
     }
 
     const rootDecl = schemaSet.globalElements.get(clarkOf(root.name));
     if (rootDecl === undefined) {
-        ctx.errors.push(
-            formatLoc(root.location, `No global XSD element declaration found for root element '${formatClarkName(root.name)}'.`),
-        );
-        return { errors: ctx.errors, warnings: ctx.warnings };
+        report(ctx, 'XSD_UNKNOWN_ROOT', root.location,
+               `No global XSD element declaration found for root element '${formatClarkName(root.name)}'.`);
+        return new DCCValidationResult({ findings: ctx.findings });
     }
 
     validateElementAgainstDecl(ctx, root, rootDecl);
@@ -1673,14 +1658,11 @@ export function validateDocumentWithXsd(
     // Check document-wide xs:IDREF / xs:IDREFS referential integrity
     for (const ref of ctx.idRefs) {
         if (!ctx.seenIds.has(ref.id)) {
-            ctx.errors.push(
-                formatLoc(ref.location, `Unresolved IDREF '${ref.id}': no element in the document carries id="${ref.id}".`),
-            );
+            report(ctx, 'XSD_UNRESOLVED_IDREF', ref.location,
+                   `Unresolved IDREF '${ref.id}': no element in the document carries id="${ref.id}".`,
+                   { path: ref.path, actual: ref.id });
         }
     }
 
-    return {
-        errors:   Object.freeze(ctx.errors),
-        warnings: Object.freeze(ctx.warnings),
-    };
+    return new DCCValidationResult({ findings: ctx.findings });
 }

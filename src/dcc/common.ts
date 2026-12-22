@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { validCalendar } from '../schemas/calendar.js';
 import { DCCModelError } from '../errors.js';
 import type { DSIComplex } from '../dsi/complex.js';
 import type { DSIConstant } from '../dsi/constant.js';
@@ -73,7 +74,7 @@ export function assertISO639(code: string, fieldName = 'lang'): string {
 }
 
 export function assertXsdDate(dateText: string, fieldName: string): string {
-    if (!/^-?\d{4,}-\d{2}-\d{2}(?:Z|[+-]\d{2}:\d{2})?$/.test(dateText)) {
+    if (!validCalendar(dateText, 'date')) {
         throw new DCCModelError('ERR_DCC_INVALID_VALUE', `DCC ${fieldName} '${dateText}' is not a valid XSD xs:date.`);
     }
     return dateText;

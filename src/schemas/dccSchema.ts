@@ -15,8 +15,10 @@
  * limitations under the License.
  */
 
-import { DCCXmlError } from '../errors.js';
-import { qname, type XmlDocument } from '../xml/ast.js';
+import { DCCMetrologyError, DCCXmlError } from '../errors.js';
+import type { XmlDocument } from '../xml/ast.js';
+import { DCC_NAMESPACE, SI_NAMESPACE, DCC_ROOT, DCC_VERSION } from './profile.js';
+import { DCCSchematron } from './schematron.js';
 import { parseXml, type XmlParseLimits } from '../xml/parser.js';
 import { EMBEDDED_DCC_XSD, EMBEDDED_SI_FORMAT_XSD, EMBEDDED_XMLDSIG_XSD } from './v3.4.0.generated.js';
 import { DCCValidationResult } from './validationResult.js';
@@ -33,6 +35,8 @@ import {
  * Options for {@link DCCSchema.validate}.
  */
 export interface DCCValidateOptions extends XsdValidateOptions {
+    /** Also evaluate the bundled rc.4 Schematron profile after successful XSD validation. */
+    readonly schematron?: boolean | undefined;
     /** Optional resource limits applied when parsing raw XML text. */
     readonly xmlLimits?: XmlParseLimits | undefined;
 }
@@ -52,10 +56,10 @@ let cachedSchemaSet:    CompiledXsdSchemaSet | undefined;
 export const DCCSchema = Object.freeze({
 
     /** Official XML target namespace URI for PTB Digital Calibration Certificates (`https://ptb.de/dcc`). */
-    NAMESPACE_URI: 'https://ptb.de/dcc',
+    NAMESPACE_URI: DCC_NAMESPACE,
 
     /** Official XML namespace URI for the Digital System of Units (`https://ptb.de/si`). */
-    SI_NAMESPACE_URI: 'https://ptb.de/si',
+    SI_NAMESPACE_URI: SI_NAMESPACE,
 
     /** W3C XML Digital Signature namespace URI referenced by DCC documents (`http://www.w3.org/2000/09/xmldsig#`). */
     XMLDSIG_NAMESPACE_URI: 'http://www.w3.org/2000/09/xmldsig#',
@@ -70,7 +74,7 @@ export const DCCSchema = Object.freeze({
     SCHEMA_FAMILY_VERSION: '3.4.0',
 
     /** Exact `schemaVersion` string enforced by the bundled PTB DCC v3.4.0 XSD (`3.4.0-rc.4`). */
-    SCHEMA_VERSION: '3.4.0-rc.4',
+    SCHEMA_VERSION: DCC_VERSION,
 
     /** Bundled Digital System of Units (D-SI) XML Schema version (`2.3.0`). */
     SI_SCHEMA_VERSION: '2.3.0',
@@ -79,7 +83,7 @@ export const DCCSchema = Object.freeze({
     DEFAULT_SCHEMA_LOCATION: 'https://ptb.de/dcc https://ptb.de/dcc/v3.4.0-rc.4/dcc.xsd',
 
     /** Qualified root element name of a Digital Calibration Certificate (`dcc:digitalCalibrationCertificate`). */
-    ROOT_ELEMENT_NAME: qname('https://ptb.de/dcc', 'digitalCalibrationCertificate', 'dcc'),
+    ROOT_ELEMENT_NAME: DCC_ROOT,
 
     /** Returns the raw embedded PTB DCC v3.4.0 XSD (`dcc.xsd`) source text. */
     getSchemaSource(): string {
@@ -139,7 +143,10 @@ export const DCCSchema = Object.freeze({
                 doc = parseXml(xmlOrDocument, { limits: options?.xmlLimits });
             } catch (err) {
                 if (err instanceof DCCXmlError) {
-                    return new DCCValidationResult([err.message], []);
+                    return new DCCValidationResult({ findings: [{
+                        source: 'XML', severity: 'error', code: err.code, message: err.message,
+                        line: err.line, column: err.column, path: err.path,
+                    }] });
                 }
                 throw err;
             }
@@ -153,7 +160,23 @@ export const DCCSchema = Object.freeze({
             DCCSchema.ROOT_ELEMENT_NAME,
             options,
         );
-        return new DCCValidationResult(outcome.errors, outcome.warnings);
+        if (!options?.schematron || !outcome.isValid) return outcome;
+        let semantic;
+        try {
+            semantic = DCCSchematron.validate(doc);
+        } catch (error) {
+            if (!(error instanceof DCCMetrologyError) || error.code !== 'ERR_METROLOGY_LIMIT_EXCEEDED') throw error;
+            return new DCCValidationResult({ findings: [
+                ...outcome.findings,
+                { source: 'Schematron', severity: 'error', code: error.code, message: error.message },
+            ] });
+        }
+        return new DCCValidationResult({ findings: [
+            ...outcome.findings,
+            ...semantic.findings.map(f => ({
+                source: 'Schematron' as const, severity: f.role, code: f.id, message: f.message, path: f.location,
+            })),
+        ] });
     },
 
 });

@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { checkTrials, type DCCSimulationLimits } from './limits.js';
 import { mantissaOf, scaleOf, compareDecimal, type DecimalNumber } from '@vanaheimr/metrological-cbor';
 import { DSIRealList, DSIRealListXmlList } from '../dsi/lists.js';
 import { DECIMAL_ONE, toDecimalNumber, type DecimalInput } from '../dsi/number.js';
@@ -30,6 +31,7 @@ export type DCCMonteCarloVectorModel = (random: DCCMonteCarloSampler) => readonl
 
 /** Empirical joint region. Defaults to a 95 % ellipsoid. */
 export interface DCCMonteCarloJointCoverage {
+    readonly limits?: DCCSimulationLimits;
     readonly probability?: DecimalInput;
     readonly region?: DSIRegionKind;
 }
@@ -202,12 +204,20 @@ function evaluate(rows: DecimalNumber[][], options: Settings): DCCMonteCarloJoin
 export function summarizeMany(samples: readonly (readonly DecimalInput[])[],
                               options: DCCMonteCarloJointCoverage = {}): DCCMonteCarloJointResult {
     const dimension = samples[0]?.length;
+    checkTrials(samples.length, options.limits, dimension);
     return evaluate(Array.from(samples, (_, i) => snapshot(at(samples, i), dimension)), settings(options));
 }
 
 type Draw = () => readonly DecimalInput[];
 
-function append(rows: DecimalNumber[][], draw: Draw, count: number): void {
+function append(rows: DecimalNumber[][], draw: Draw, count: number, budget: number, limits?: DCCSimulationLimits): void {
+    if (!rows.length) {
+        checkTrials(budget, limits, 2);
+        const first = draw();
+        checkTrials(budget, limits, first.length);
+        rows.push(snapshot(first, undefined));
+        count--;
+    }
     for (let i = 0; i < count; i++) rows.push(snapshot(draw(), rows[0]?.length));
 }
 
@@ -217,7 +227,7 @@ export function propagateMany(draw: Draw, options: DCCMonteCarloJointOptions): D
         throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Invalid trial count.');
     }
     const rows: DecimalNumber[][] = [];
-    append(rows, draw, options.trials);
+    append(rows, draw, options.trials, options.trials, options.limits);
     return evaluate(rows, config);
 }
 
@@ -250,7 +260,7 @@ export function adaptiveMany(draw: Draw, options: DCCMonteCarloJointAdaptiveOpti
     const stats: Moments[] = [];
     for (let batches = 1; ; batches++) {
         const start = rows.length;
-        append(rows, draw, Number(size));
+        append(rows, draw, Number(size), Number(size) * options.maxBatches, options.limits);
         const batch = evaluate(rows.slice(start), config);
         const metrics = [...batch.estimates, ...batch.standardUncertainties, largest(batch), batch.coverageFactor];
         for (const [i, x] of metrics.entries()) (stats[i] ??= new Moments()).add(x);
@@ -322,12 +332,13 @@ export interface DCCMonteCarloGrid {
  * at the sample maximum. Ties use the first observed cell. Constant coordinates use bin zero.
  */
 export function smallestRegion(samples: readonly (readonly DecimalInput[])[], bins: number,
-                               probability: DecimalInput = '0.95'): DCCMonteCarloGrid {
+                               probability: DecimalInput = '0.95', limits?: DCCSimulationLimits): DCCMonteCarloGrid {
     if (!Number.isSafeInteger(bins) || bins < 2 || bins > 2147483647 || samples.length < 2) {
         throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Expected at least two bins and two vector trials.');
     }
     const config = settings({ probability });
     const dimension = at(samples, 0).length;
+    checkTrials(samples.length, limits, dimension);
     const rows = Array.from(samples, (_, i) => snapshot(at(samples, i), dimension));
     const minimum = [...at(rows, 0)];
     const maximum = [...minimum];

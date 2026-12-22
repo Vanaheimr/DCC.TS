@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { checkNumericToken } from '../metrology/limits.js';
 import { DSIError } from '../errors.js';
 
 // An unbounded decimal exponent is kept separate even for products. A large
@@ -22,6 +23,7 @@ import { DSIError } from '../errors.js';
 export interface Exact { n: bigint; exponent: bigint }
 
 export function exact(value: string | undefined, shift = 0n): Exact | undefined {
+    if (value) checkNumericToken(value);
     if (!value || !/^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/.test(value)) return undefined;
     const [digits = '', power = '0'] = value.split(/[eE]/);
     const dot = digits.indexOf('.');

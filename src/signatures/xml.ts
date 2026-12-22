@@ -19,10 +19,14 @@ import { DCCSignatureError } from '../errors.js';
 import { DCCSchema } from '../schemas/dccSchema.js';
 import { base64ToBytes, bytesToBase64 } from '../base64.js';
 import { attributeValue, childElements, elementText, formatQName, type XmlElement } from '../xml/ast.js';
-import { parseXml } from '../xml/parser.js';
+import { parseXml, type XmlParseLimits } from '../xml/parser.js';
 import { canonical } from './canonical.js';
-import { DCCSignatureAlgorithm, DCCSignaturePolicy, digest, family, signatureUri,
+import { DCCSignatureAlgorithm, type DCCSignaturePolicy, digest, signatureUri,
     type DCCSigningKey, type DCCVerificationKey } from './profiles.js';
+
+import { Verification, signatureLimit } from './verification.js';
+import type { DCCSignatureResult } from './result.js';
+export type { DCCCheckStatus, DCCSignerResult, DCCSignatureResult } from './result.js';
 
 const ds = DCCSchema.XMLDSIG_NAMESPACE_URI;
 const ds11 = 'http://www.w3.org/2009/xmldsig11#';
@@ -30,6 +34,8 @@ const exclusive = 'http://www.w3.org/2001/10/xml-exc-c14n#';
 const filter = 'http://www.w3.org/2002/06/xmldsig-filter2';
 
 export interface DCCSignOptions {
+    readonly xmlLimits?: XmlParseLimits;
+    readonly maxSignatures?: number;
     readonly signingKey: DCCSigningKey;
     readonly allowCoSigning?: boolean;
 }
@@ -39,15 +45,14 @@ export interface DCCVerifyOptions {
     /** Explicit opt-in for integrity checks without signer authentication. */
     readonly importEmbeddedKey?: (algorithm: DCCSignatureAlgorithm, spki: Uint8Array) => Promise<DCCVerificationKey>;
     readonly validateSchema?: boolean;
+    /** Require the bundled semantic profile after XSD validation. */
+    readonly validateSchematron?: boolean;
+    readonly xmlLimits?: XmlParseLimits;
+    /** Maximum signatures on one document (default 32). */
+    readonly maxSignatures?: number;
+    /** Maximum key verification calls across the document (default 256). */
+    readonly maxKeyAttempts?: number;
     readonly policy?: DCCSignaturePolicy;
-}
-
-export interface DCCSignatureResult {
-    readonly allValid: boolean;
-    readonly isHybridProtected: boolean;
-    readonly isQuantumResistant: boolean;
-    readonly signatures: readonly DCCSignatureAlgorithm[];
-    readonly errors: readonly string[];
 }
 
 function invalidSig(message: string): DCCSignatureError {
@@ -61,15 +66,15 @@ function single(parent: XmlElement, name: string, ns: string = ds): XmlElement {
     return first;
 }
 
-function read(xml: string, validate: boolean): { root: XmlElement; blocks: XmlElement[]; payload: string } {
+function read(xml: string, limits?: XmlParseLimits, maxSignatures?: number): { doc: ReturnType<typeof parseXml>; root: XmlElement; blocks: XmlElement[]; payload: string } {
+    const doc = parseXml(xml, { preserveWhitespace: true, limits });
     // The DCC AST discards processing instructions, so exclude them from this profile.
     if (xml.replace(/^\uFEFF?<\?xml\s[^?]*\?>/, '').includes('<?')) throw invalidSig('Unsupported processing instruction');
-    const doc = parseXml(xml, {preserveWhitespace:true});
     const root = doc.root;
     if (root.name.namespaceUri !== DCCSchema.NAMESPACE_URI || root.name.localName !== 'digitalCalibrationCertificate' ||
         attributeValue(root,'schemaVersion') !== DCCSchema.SCHEMA_VERSION) throw invalidSig('Expected DCC 3.4.0');
-    if (validate && !DCCSchema.validate(xml).isValid) throw invalidSig('DCC schema validation failed');
     const blocks = childElements(root, ds, 'Signature');
+    signatureLimit(blocks.length, maxSignatures);
     function visit(node: XmlElement): void {
         for (const child of childElements(node)) {
             if (node !== root && child.name.namespaceUri === ds && child.name.localName === 'Signature')
@@ -79,7 +84,7 @@ function read(xml: string, validate: boolean): { root: XmlElement; blocks: XmlEl
     }
     visit(root);
     const payload = canonical({...root, children:root.children.filter(c => c.kind !== 'element' || !blocks.includes(c))});
-    return {root, blocks, payload};
+    return {doc, root, blocks, payload};
 }
 
 async function signedInfo(id: DCCSignatureAlgorithm, multi: boolean, payload: string): Promise<XmlElement> {
@@ -108,7 +113,9 @@ function multiple(info: XmlElement): boolean {
 /** DCC.NET whole-document XMLDSig profile. No general XPath, URI dereferencing or network access. */
 export const DCCXmlSignature = {
     async sign(xml: string, options: DCCSignOptions): Promise<string> {
-        const {root, blocks, payload} = read(xml, true);
+        const {doc, root, blocks, payload} = read(xml, options.xmlLimits, options.maxSignatures);
+        signatureLimit(blocks.length + 1, options.maxSignatures);
+        if (!DCCSchema.validate(doc).isValid) throw invalidSig('DCC schema validation failed');
         const {signingKey:key, allowCoSigning:multi = false} = options;
         if (blocks.length && (!multi || !blocks.every(b => multiple(single(b,'SignedInfo')))))
             throw invalidSig('Existing signatures require the co-signing transform');
@@ -123,54 +130,58 @@ export const DCCXmlSignature = {
         const pos = xml.lastIndexOf('</' + formatQName(root.name));
         if (pos < 0) throw invalidSig('Missing DCC closing tag');
         const output = xml.slice(0,pos) + block + xml.slice(pos);
-        const signed = read(output,true);
+        const signed = read(output, options.xmlLimits, options.maxSignatures);
+        if (!DCCSchema.validate(signed.doc).isValid) throw invalidSig('DCC schema validation failed');
         if (signed.blocks.length !== blocks.length + 1 || signed.payload !== payload) throw invalidSig('Invalid signed XML');
         return output;
     },
 
     async verify(xml: string, options: DCCVerifyOptions = {}): Promise<DCCSignatureResult> {
-        const signatures: DCCSignatureAlgorithm[] = [];
+        const report = new Verification(options);
+        const profile = options.validateSchematron === true;
         try {
-            const {blocks,payload} = read(xml, options.validateSchema ?? true);
+            const {doc, blocks, payload} = read(xml, options.xmlLimits, options.maxSignatures);
+            report.begin(blocks.length, options.maxSignatures);
+            if (profile || (options.validateSchema ?? true)) report.validation = DCCSchema.validate(doc, { schematron: profile });
+            if (report.audit) report.audit.payload = await report.audit.bytes(new TextEncoder().encode(payload));
             if (!blocks.length) throw invalidSig('Unsigned DCC');
-            const policy = options.policy ?? DCCSignaturePolicy.RequireAllPresentValid;
-            if (!Object.values(DCCSignaturePolicy).includes(policy)) throw invalidSig('Unknown signature policy');
-            for (const block of blocks) {
+            for (const block of blocks) await report.signer(async check => {
                 const info = single(block,'SignedInfo');
                 const method = attributeValue(single(info,'SignatureMethod'),'Algorithm');
                 const id = Object.values(DCCSignatureAlgorithm).find(a => signatureUri(a) === method);
                 if (!id) throw new DCCSignatureError('ERR_SIGNATURE_ALGORITHM', 'Unsupported signature algorithm');
+                check.algorithm = id;
                 const multi = multiple(info);
                 if (!multi && blocks.length !== 1) throw invalidSig('Unexpected additional signature');
                 // Accept only the exact transforms, reference, digest and method of this profile.
                 const encoded = canonical(info);
-                if (encoded !== canonical(await signedInfo(id,multi,payload))) throw invalidSig('Invalid reference or digest');
-                const value = base64ToBytes(elementText(single(block,'SignatureValue')));
+                const expected = await signedInfo(id, multi, payload);
+                const matches = encoded === canonical(expected);
+                if (!matches && !report.audit) throw invalidSig('Invalid reference or digest');
                 const input = new TextEncoder().encode(encoded);
-                let keys = options.trustedKeys;
-                if (keys === undefined && options.importEmbeddedKey) {
+                const value = base64ToBytes(elementText(single(block,'SignatureValue')));
+                if (report.audit) {
+                    const reference = (node: XmlElement): string => elementText(single(single(node, 'Reference'), 'DigestValue'));
+                    const computedBase64 = reference(expected);
+                    const declared = reference(info);
+                    const declaredBase64 = declared.length === computedBase64.length && /^[A-Za-z0-9+/]+={0,2}$/.test(declared)
+                        ? declared : null;
+                    await report.audit.signed(input, value, { xmlReference: {
+                        digestAlgorithm: digest(id), declaredBase64, computedBase64, signedInfoMatches: matches,
+                        canonicalization: exclusive, transform: multi ? filter : ds + 'enveloped-signature',
+                    } });
+                }
+                if (!matches) throw invalidSig('Invalid reference or digest');
+                let keys = report.keys;
+                if (report.importer) {
                     const embedded = single(single(block,'KeyInfo'),'DEREncodedKeyValue',ds11);
-                    keys = [await options.importEmbeddedKey(id,base64ToBytes(elementText(embedded)))];
+                    keys = [await report.importer(id,base64ToBytes(elementText(embedded)))];
                 }
-                let valid = false;
-                for (const key of keys ?? []) {
-                    if (key.algorithm === id && await key.verify(input,value)) {
-                        valid = true;
-                        break;
-                    }
-                }
-                if (!valid) throw invalidSig('No matching verification key or invalid signature');
-                signatures.push(id);
-            }
-            const pq = signatures.some(id => family(id) !== 'classical');
-            const hybrid = signatures.some(id => family(id) === 'composite') ||
-                (pq && signatures.some(id => family(id) === 'classical'));
-            if ((policy === 'RequireHybrid' && !hybrid) || (policy === 'RequirePostQuantum' && !pq))
-                throw invalidSig('Signature policy not satisfied');
-            return {allValid:true, isHybridProtected:hybrid, isQuantumResistant:pq, signatures, errors:[]};
+                return report.match(check, (keys ?? []).filter(k => k.algorithm === id), input, value);
+            });
+            return report.finish(profile);
         } catch (error) {
-            return {allValid:false, isHybridProtected:false, isQuantumResistant:false, signatures,
-                errors:[error instanceof Error ? error.message : 'Verification failed']};
+            return report.finish(profile, error);
         }
     }
 };

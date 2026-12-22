@@ -83,7 +83,16 @@ export class DCCDecisionRule {
     /** For a positive non-binary guard the inner and tolerance edges are conditionalPass
      * and the outer edge is conditionalFail. Zero-width edges are inclusive. */
     decide(reading: DSIReal): DCCConformityStatus {
-        const { tolerance: t, acceptance: a } = this.limitsFor(reading);
+        return this.decideWithLimits(reading).status;
+    }
+
+    /** Return the resolved limits actually used for the reported status. */
+    decideWithLimits(reading: DSIReal): { readonly limits: DCCConformity; readonly status: DCCConformityStatus } {
+        const limits = this.limitsFor(reading);
+        return { limits, status: this.classify(reading, limits) };
+    }
+
+    private classify(reading: DSIReal, { tolerance: t, acceptance: a }: DCCConformity): DCCConformityStatus {
         const x = reading.value;
         if (this.mode !== 'nonBinary') {
             if ((a.lower && cmp(x, a.lower) < 0) || (a.upper && cmp(x, a.upper) > 0)) {

@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { checkDimension } from './limits.js';
 import {
     compareDecimal, decimal, exponentOf, integer, isNegative, mantissaOf, scaleOf,
     type DecimalNumber,
@@ -55,10 +56,15 @@ function dot(a: readonly DecimalNumber[], b: readonly DecimalNumber[]): DecimalN
     return a.reduce((sum, x, i) => plus(sum, multiply(x, at(b, i))), zero);
 }
 
+/** @internal Working scale for a single rounded root. */
+export function rootPlaces(variance: DecimalNumber, divisor: DecimalNumber = one): number {
+    return scaleOf(variance) + mantissaOf(divisor).toString().length + 34;
+}
+
 // Round sqrt(variance) / divisor only once, including non-terminating interpolation weights.
 function root(variance: DecimalNumber, divisor: DecimalNumber): DecimalNumber {
     if (isNegative(variance)) throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Negative propagated variance.');
-    const places = scaleOf(variance) + mantissaOf(divisor).toString().length + 34;
+    const places = rootPlaces(variance, divisor);
     const n = mantissaOf(variance) * 10n ** BigInt(2 * places + exponentOf(variance) - 2 * exponentOf(divisor));
     const d = mantissaOf(divisor) ** 2n;
     let m = bigintSqrtFloor(n / d);
@@ -78,6 +84,7 @@ export function validateCorrelations(u: readonly DecimalNumber[], correlations: 
         correlations.some(row => row.length !== u.length)) {
         throw new DCCMetrologyError('ERR_METROLOGY_RANGE', 'Expected non-negative standard uncertainties and a matching square matrix.');
     }
+    checkDimension(u.length);
     const matrix = new DSICovarianceMatrix(Array.from(correlations, (_, i) => {
         const row = decimals(at(correlations, i));
         if (compareDecimal(at(row, i), one) !== 0) {
@@ -110,10 +117,16 @@ export class DCCGum {
 
     /** Form diag(u) R diag(u). Validate R before any zero uncertainty can mask an invalid correlation. */
     static fromCorrelations(standardUncertainties: readonly DecimalInput[], correlations: DCCGumCorrelations): DCCGum {
+        checkDimension(standardUncertainties.length);
         const u = decimals(standardUncertainties);
         const matrix = validateCorrelations(u, correlations);
         return new DCCGum(matrix.columns.map((col, i) =>
             col.map((c, j) => multiply(c.value, multiply(at(u, i), at(u, j))))));
+    }
+
+    /** Snapshot of the input covariance used for propagation, in input order. */
+    get inputCovariance(): readonly (readonly DecimalNumber[])[] {
+        return this.matrix.map(column => column.slice());
     }
 
     /** Propagate one row of signed sensitivity coefficients. */
@@ -146,6 +159,7 @@ export class DCCGum {
     }
 
     private moments(jacobian: readonly (readonly DecimalInput[])[]): DecimalNumber[][] {
+        checkDimension(jacobian.length);
         const rows = Array.from(jacobian, (_, i) => {
             const row = at(jacobian, i);
             if (row.length !== this.matrix.length) throw new DCCMetrologyError('ERR_METROLOGY_INVALID_INPUT', 'Wrong number of sensitivities.');
