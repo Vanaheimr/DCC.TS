@@ -67,8 +67,9 @@ documentation, commit messages, issues and pull requests.
    `node:*` modules or reference `Buffer`, `process`, or `__dirname` inside
    `src/`. Both `tsc --noEmit -p tsconfig.browser.json` and the zero-Node-global
    V8 VM sandbox in `tests/bundle.test.ts` must pass, and
-   `@vanaheimr/metrological-cbor` remains the **only** permitted runtime
-   dependency.
+   the only direct runtime dependencies are `@vanaheimr/metrological-cbor`
+   and `@vanaheimr/cose`. Keep the [DCC signature profiles](docs/cose.md)
+   byte compatible when updating either dependency.
 
 4. **Hardened offline XML and generated XSD schemas.** `parseXml` strictly
    prohibits `<!DOCTYPE` and `<!ENTITY` declarations (`ERR_XML_DTD_PROHIBITED`,

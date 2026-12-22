@@ -107,6 +107,10 @@ GUM or Monte Carlo analysis. A seed alone cannot reproduce a changed model.
 
 ## 4. Verify the reviewers and reproduce a package
 
+Certificate signatures and detached reviewer proofs share the [COSE implementation](../cose.md).
+The verifier reconstructs each protected header from the local reviewer profile and the proof purpose.
+It checks the original report or manifest bytes without re-encoding them.
+
 The offline script also checks two [signed packages](package-v1.md) using
 the separately pinned `reviewer.spki`. Each package binds the original
 certificate, external AAD, deterministic CBOR report, both trust configurations

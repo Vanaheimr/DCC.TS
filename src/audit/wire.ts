@@ -65,7 +65,3 @@ export function bytesOf(node: CborValue | undefined): Uint8Array {
     if (node?.type !== 'bytes') invalid('Expected an audit byte string.');
     return node.value;
 }
-
-export function emptyMap(node: CborValue | undefined): void {
-    if (node?.type !== 'map' || node.entries.length) invalid('Unprotected audit headers are prohibited.');
-}

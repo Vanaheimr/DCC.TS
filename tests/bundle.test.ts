@@ -18,12 +18,13 @@
 /**
  * Browser-VM & npm tarball verification for `@vanaheimr/dcc`.
  *
- * Evaluates both `@vanaheimr/metrological-cbor` and `dist/index.js` inside a sterile V8 VM
+ * Evaluates the published ESM entry point with both runtime dependencies inside a sterile V8 VM
  * context exposing **only** standard Web/ECMAScript globals (no `process`, no `Buffer`,
  * no `__dirname`, no Node built-ins), then exercises offline XSD 1.0 validation,
  * DCC v3.4.0 construction/parsing, CBOR Tag 44252 round-tripping, and 24-digit `bigint` precision.
  */
 
+import { buildSync } from 'esbuild';
 import { execFileSync, execSync }                 from 'node:child_process';
 import { existsSync, readFileSync, rmSync }       from 'node:fs';
 import { dirname, posix, resolve }                from 'node:path';
@@ -35,8 +36,7 @@ import { beforeAll, describe, expect, it }        from 'vitest';
 
 const root        = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const esmBundle   = resolve(root, 'dist', 'index.js');
-const mcborBundle = resolve(root, 'node_modules', '@vanaheimr', 'metrological-cbor', 'dist', 'index.js');
-const built       = existsSync(esmBundle) && existsSync(mcborBundle);
+const built       = existsSync(esmBundle);
 
 function createBrowserGlobals(): Record<string, unknown> {
     const globals: Record<string, unknown> = {
@@ -75,56 +75,17 @@ function createBrowserGlobals(): Record<string, unknown> {
     return globals;
 }
 
-/** Rewrites the exports of a published ES module, so that a VM context can load it without a module loader. */
-function asCommonJs(path: string): string {
-    return ts.transpileModule(readFileSync(path, 'utf8'), {
-        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2023 },
-    }).outputText;
-}
-
-function loadInBrowserSandbox(): {
-    readonly dccLib: Record<string, unknown>;
-    readonly mcbor:  Record<string, unknown>;
-} {
-    // 1. Load @vanaheimr/metrological-cbor in its own zero-Node-global browser VM
-    const mcborSandbox: Record<string, unknown> = {
-        ...createBrowserGlobals(),
-        module:  { exports: {} },
-        exports: {},
-    };
-    mcborSandbox['globalThis'] = mcborSandbox;
-    runInContext(asCommonJs(mcborBundle), createContext(mcborSandbox), {
-        filename: 'metrological-cbor.js',
-    });
-    const mcborExports: Record<string, unknown> = {
-        ...(mcborSandbox['exports'] as Record<string, unknown>),
-        ...((mcborSandbox['module'] as { exports: Record<string, unknown> }).exports),
-    };
-
-    // 2. Load @vanaheimr/dcc in a zero-Node-global browser VM whose `require`
-    //    can ONLY resolve its single declared runtime dependency `@vanaheimr/metrological-cbor`.
-    const dccSandbox: Record<string, unknown> = {
-        ...createBrowserGlobals(),
-        module:  { exports: {} },
-        exports: {},
-        require(specifier: string): unknown {
-            if (specifier === '@vanaheimr/metrological-cbor') {
-                return mcborExports;
-            }
-            throw new Error(`Forbidden runtime require('${specifier}') inside browser bundle.`);
-        },
-    };
-    dccSandbox['globalThis'] = dccSandbox;
-    runInContext(asCommonJs(esmBundle), createContext(dccSandbox), {
-        filename: 'dcc.js',
-    });
-
-    const dccExports: Record<string, unknown> = {
-        ...(dccSandbox['exports'] as Record<string, unknown>),
-        ...((dccSandbox['module'] as { exports: Record<string, unknown> }).exports),
-    };
-
-    return { dccLib: dccExports, mcbor: mcborExports };
+// Resolve the real production dependency graph as a browser consumer would. The
+// sandbox has no module loader, Node polyfills or access to the host filesystem.
+function loadInBrowserSandbox(): Record<string, unknown> {
+    const bundle = buildSync({
+        entryPoints: [esmBundle], platform: 'browser', target: 'es2023',
+        format: 'iife', globalName: 'dcc', bundle: true, write: false,
+    }).outputFiles[0];
+    if (!bundle) throw new Error('Missing browser bundle');
+    const globals = createBrowserGlobals();
+    runInContext(bundle.text, createContext(globals), { filename: 'dcc.js' });
+    return globals['dcc'] as Record<string, unknown>;
 }
 
 describe.runIf(built)('built bundle inside a pure browser VM (zero Node globals)', () => {
@@ -133,8 +94,7 @@ describe.runIf(built)('built bundle inside a pure browser VM (zero Node globals)
     const minimalXml = readFileSync(resolve(root, 'tests', 'assets', 'minimal_v3.4.0.xml'), 'utf8');
 
     beforeAll(() => {
-        const loaded = loadInBrowserSandbox();
-        dccLib = loaded.dccLib;
+        dccLib = loadInBrowserSandbox();
     });
 
     it('loads without touching process, Buffer, __dirname, or any Node built-in', () => {
@@ -231,10 +191,10 @@ describe.runIf(built)('bundle source hygiene', () => {
         expect(pattern.test(esmSource)).toBe(false);
     });
 
-    it('only externalizes @vanaheimr/metrological-cbor', () => {
+    it('externalizes only COSE and Metrological CBOR', () => {
         expect(/(?<![.#\w$])require\s*\(/.test(esmSource)).toBe(false);
         const esmImports = [...esmSource.matchAll(/\bfrom\s*["']([^"']+)["']/g)].map(m => m[1]);
-        expect(esmImports).toEqual(['@vanaheimr/metrological-cbor']);
+        expect(esmImports.sort()).toEqual(['@vanaheimr/cose', '@vanaheimr/metrological-cbor']);
     });
 
     it('carries exactly one sourceMappingURL comment', () => {
@@ -303,6 +263,20 @@ describe.runIf(built)('published TypeScript declarations', () => {
             process.stdout.write(String(require('@vanaheimr/dcc').DCCError === DCCError && require('@vanaheimr/dcc/crypto').DCCKey === DCCKey));
         `;
         expect(execFileSync(process.execPath, ['--input-type=module', '--eval', code], { cwd: root, encoding: 'utf8' })).toBe('true');
+    });
+
+    it('recognizes CBOR decoding errors across import and require', () => {
+        const code = `
+            import assert from 'node:assert/strict';
+            import { createRequire } from 'node:module';
+            import { CborError, decode } from '@vanaheimr/metrological-cbor';
+            import { CborError as coseError } from '@vanaheimr/cose';
+            assert.equal(coseError, CborError);
+            const required = createRequire(process.cwd() + '/')('@vanaheimr/metrological-cbor');
+            assert.throws(() => decode(new Uint8Array()), required.CborError);
+            assert.throws(() => required.decode(new Uint8Array()), CborError);
+        `;
+        execFileSync(process.execPath, ['--input-type=module', '--eval', code], { cwd: root });
     });
 
 });

@@ -17,6 +17,7 @@
 
 import { createHash, createPublicKey, verify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { CoseAlgorithms, CoseCurves, CoseKey, CoseSign } from '@vanaheimr/cose';
 import { cbor, decode, encode, type CborValue } from '@vanaheimr/metrological-cbor';
 import { describe, expect, it } from 'vitest';
 import {
@@ -80,6 +81,10 @@ describe('detached reviewer signatures', () => {
         expect(bytes(parts[8])).toEqual(proof);
         checkWithNode(proof, f.report.toCbor(), signingKey);
         checkWithNode(bytes(parts[10]), bytes(parts[9]), signingKey);
+        const reviewer = CoseKey.fromOkpPublicKey(CoseCurves.Ed25519, signingKey.exportRawPublicKey(),
+            { algorithm: CoseAlgorithms.EdDSA });
+        expect(CoseSign.parse(proof).verifyAll([reviewer], { detachedPayload: f.report.toCbor() }).verified).toBe(true);
+        expect(CoseSign.parse(bytes(parts[10])).verifyAll([reviewer], { detachedPayload: bytes(parts[9]) }).verified).toBe(true);
         await expect(DCCAuditSignature.verify(f.report, bytes(parts[10]), f.reviewers)).rejects.toMatchObject({
             code: 'ERR_AUDIT_SIGNATURE',
         });

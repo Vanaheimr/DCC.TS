@@ -32,11 +32,11 @@ model rather than a process note.
   [docs/releasing.md](docs/releasing.md).
 - **Release tags are signed**, so which commit a published version was built
   from is a checkable claim rather than an assertion.
-- **Minimal runtime supply chain.** The core `@vanaheimr/dcc` entry point has a
-  single runtime dependency —
-  [`@vanaheimr/metrological-cbor`](https://github.com/Vanaheimr/MetrologicalCBOR.TS),
-  maintained by the same authors under the same zero-token, manual-MFA release
-  policy — and zero third-party XML or XSD parser dependencies. The optional
+- **Runtime supply chain.** The core `@vanaheimr/dcc` entry point directly imports
+  [`@vanaheimr/metrological-cbor`](https://github.com/Vanaheimr/MetrologicalCBOR.TS) and
+  [`@vanaheimr/cose`](https://github.com/Vanaheimr/COSE.TS).
+  COSE.TS also brings in `@noble/*` packages transitively. The XML and XSD
+  parsers have no third-party parser dependencies. The optional
   `@vanaheimr/dcc/crypto` subpath bundles pinned `@noble/curves`,
   `@noble/hashes`, and `@noble/post-quantum` alongside WebCrypto.
 

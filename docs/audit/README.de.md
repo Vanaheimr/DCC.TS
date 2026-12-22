@@ -120,6 +120,10 @@ Ein Seed allein reproduziert kein geändertes Modell.
 
 ## 4. Prüfer und signierte Prüfpakete kontrollieren
 
+Zertifikatssignaturen und separate Prüfersignaturen nutzen dieselbe [COSE-Implementierung](../cose.md).
+Die Prüfung rekonstruiert die geschützten Header aus lokalem Prüferprofil und Signaturzweck.
+Sie verwendet die ursprünglichen Bytes des Berichts oder Manifests ohne erneute Kodierung.
+
 Das Offline-Skript prüft zusätzlich zwei [signierte Pakete](package-v1.md).
 Der öffentliche Prüfschlüssel `reviewer.spki` hat einen eigenen festgelegten
 Fingerabdruck. Jedes Paket enthält das Original, externe authentisierte Daten,

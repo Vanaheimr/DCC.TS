@@ -82,9 +82,12 @@ Until 1.0.0 the public API may change in minor releases.
 
 ### Changed
 
+- Use `@vanaheimr/cose` `^0.19.0` for certificate and detached audit signatures.
+  Preserve DCC v1 signing inputs, all 59 algorithm encodings, key providers and
+  trust policies. Browser bundlers now also resolve the COSE dependency tree.
 - **Breaking:** Publish ESM only. `dist/index.cjs` and `dist/crypto.cjs` are gone. Every supported Node.js version loads the ESM build with `require()`, and projects that used both builds had every class twice. TypeScript projects that compile to CommonJS need `module: node20` or `nodenext`. With `node16` and `node18` they failed with TS1479 before, too.
 - Run the package smoke test in CI independently of the platform matrix, and enforce minimum coverage in the nightly run.
-- Update `@vanaheimr/metrological-cbor` to `^0.14.0` and raise the Node.js runtime minimum to 24.11.0.
+- Update `@vanaheimr/metrological-cbor` to `^0.15.0` and raise the Node.js runtime minimum to 24.11.0.
 - Unify runtime error handling onto typed `DCCError` subclasses across XMLDSig/key handling (`DCCSignatureError`), COSE/mCBOR (`DCCMcborError`), and GUM/Monte Carlo/calibration/conformity (`DCCMetrologyError`), enforced by ESLint across `src/`.
 - Evaluate the `REL-RATIO` Schematron rule (`src/schemas/schematron.ts` and `schemas/v3.4.0/dcc-3.4.0-rc.4.sch`) using exact arbitrary-exponent decimal arithmetic (`src/dsi/exact.ts`) supporting scientific notation (`1e-500`, `1e500000`) without power-of-ten zero expansion.
 - Split `src/mcbor/codec.ts` into focused submodules, deduplicate shared exact-decimal helpers in `src/metrology/`, automatically prune unreachable internal `.d.ts` files during build, and omit duplicated inline `sourcesContent` from published sourcemaps (reducing unpacked tarball size by ~28% and `.tgz` size by ~30%).

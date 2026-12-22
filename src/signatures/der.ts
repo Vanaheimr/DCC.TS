@@ -17,15 +17,12 @@
 
 import { concatBytes, hexToBytes } from '@noble/hashes/utils.js';
 import { base64ToBytes, bytesToBase64 } from '../base64.js';
-import { DCCSignatureError, type DCCErrorCode } from '../errors.js';
+import { Reader, requireValid } from './derReader.js';
+export { certificateSpki, Reader, requireValid } from './derReader.js';
 import type { Bytes } from './profiles.js';
 
 export type { Bytes };
 export const concat: (...parts: Uint8Array[]) => Bytes = concatBytes;
-export function requireValid(value: unknown, detail = 'Invalid key encoding', code: DCCErrorCode = 'ERR_KEY_INVALID'): asserts value {
-    if (!value) throw new DCCSignatureError(code, detail);
-}
-
 export function der(tag: number, ...parts: Uint8Array[]): Bytes {
     const n = parts.reduce((total,x) => total + x.length,0);
     requireValid(n < 65536);
@@ -39,35 +36,6 @@ export function integer(n: number): Bytes {
     while ((n >>>= 8)) bytes.unshift(n & 255);
     if ((bytes[0] ?? 0) >= 128) bytes.unshift(0);
     return der(2,Uint8Array.from(bytes));
-}
-
-/** Only short DER values with single-byte tags are used by the supported key formats. */
-export class Reader {
-    constructor(private bytes: Uint8Array) {}
-    get tag(): number | undefined { return this.bytes[0]; }
-    end(): void { requireValid(!this.bytes.length); }
-    take(tag:number, encoded = false): Uint8Array {
-        const input = this.bytes;
-        const length = input[1];
-        requireValid(input[0] === tag && length !== undefined && length !== 128 && length <= 130);
-        const offset = length < 128 ? 2 : length - 126;
-        let size = length < 128 ? length : 0;
-        for (let i=2;i<offset;i++) size = size * 256 + (input[i] ?? 0);
-        requireValid((offset === 2 || (size >= 128 && input[2] !== 0)) && offset + size <= input.length);
-        this.bytes = input.subarray(offset + size);
-        return input.subarray(encoded ? 0 : offset, offset + size);
-    }
-    expect(encoded: Uint8Array): void {
-        requireValid(encoded.every((b,i) => this.bytes[i] === b));
-        this.bytes = this.bytes.subarray(encoded.length);
-    }
-    sequence(): Reader { return new Reader(this.take(48)); }
-    static sequence(data: Uint8Array): Reader {
-        const root = new Reader(data);
-        const inner = root.sequence();
-        root.end();
-        return inner;
-    }
 }
 
 export function pkcs8(identifier: Uint8Array, secret: Uint8Array): Bytes {
@@ -95,19 +63,6 @@ export function unpem(label:string, input:string): Uint8Array {
     const end = '-----END ' + label + '-----';
     requireValid(data.startsWith(start) && data.endsWith(end));
     return base64ToBytes(data.slice(start.length,-end.length));
-}
-
-// Extract only the subject key of a certificate that the caller has already authenticated.
-export function certificateSpki(derBytes: Uint8Array): Uint8Array {
-    const cert = Reader.sequence(derBytes);
-    const tbs = cert.sequence();
-    cert.take(48);
-    cert.take(3);
-    cert.end();
-    if (tbs.tag === 160) tbs.take(160);
-    tbs.take(2);
-    for (let i=0; i<4; i++) tbs.take(48);
-    return tbs.take(48,true);
 }
 
 // PBES2 with PBKDF2-HMAC-SHA256 and AES-256-CBC, matching the .NET PbeParameters profile.

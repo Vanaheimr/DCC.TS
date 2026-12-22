@@ -6,10 +6,11 @@ Guidelines and invariants for AI coding agents working in this repository.
 
 - **Package:** `@vanaheimr/dcc` — pure TypeScript implementation of the **PTB Digital Calibration Certificate (DCC v3.4.0, bundled `schemaVersion="3.4.0-rc.4"`)** and **Digital System of Units (D-SI v2.3.0)** standards, supporting both **DCC-XML (W3C XMLDSig)** and **deterministic binary `mCBOR-DCC (v1)` (RFC 9052 `COSE_Sign` CBOR Tag `98`)**.
 - **Public Entry Points:**
-  - `.` (`src/index.ts` → `dist/index.{js,d.ts}`) — core DCC/D-SI domain models, hardened XML/XSD/Schematron validators, `DCCXmlSignature` & `DCCMcborSignature` signers/verifiers, `mCBOR-DCC` codec, and GUM/Monte Carlo/calibration/conformity/Eichrecht metrology (`@vanaheimr/metrological-cbor` is the **only** runtime dependency).
+  - `.` (`src/index.ts` → `dist/index.{js,d.ts}`) — core DCC/D-SI domain models, hardened XML/XSD/Schematron validators, `DCCXmlSignature` & `DCCMcborSignature` signers/verifiers, `mCBOR-DCC` codec, and GUM/Monte Carlo/calibration/conformity/Eichrecht metrology (direct dependencies `@vanaheimr/metrological-cbor` and `@vanaheimr/cose`).
   - `./crypto` (`src/crypto.ts` → `dist/crypto.{js,d.ts}`) — optional key generation, SPKI/PKCS#8/encrypted PEM import & export, and cryptographic providers (`DCCKey`), combining WebCrypto with bundled, pinned `@noble/curves`, `@noble/hashes`, and `@noble/post-quantum`.
 - **Related Repositories:**
-  - [`Vanaheimr/MetrologicalCBOR.TS`](https://github.com/Vanaheimr/MetrologicalCBOR.TS) (`@vanaheimr/metrological-cbor`, IANA CBOR Tag 44252) — the **only** permitted runtime dependency in `dependencies`.
+  - [`Vanaheimr/MetrologicalCBOR.TS`](https://github.com/Vanaheimr/MetrologicalCBOR.TS) (`@vanaheimr/metrological-cbor`, IANA CBOR Tag 44252).
+  - [`Vanaheimr/COSE.TS`](https://github.com/Vanaheimr/COSE.TS) (`@vanaheimr/cose`) supplies COSE envelopes, headers and signing inputs. Keep direct runtime dependencies limited to these two packages.
   - [`Vanaheimr/DCC.NET`](https://github.com/Vanaheimr/DCC.NET) — the .NET sister implementation (maintain byte-for-byte wire compatibility across canonical DCC-XML, XMLDSig profiles, `mCBOR-DCC (v1)`, and `COSE_Sign` Tag `98`).
   - [`Vanaheimr/DCCConformanceTests`](https://github.com/Vanaheimr/DCCConformanceTests) — cross-implementation DCC 3.4.0-rc.4 conformance suite (DCC.TS, DCC.NET, PTB `dcclib`, PTB `dcc-js`); changes to XML serialization or the bundled XSDs can surface there.
 - **Licensing:** Library source files across `src/`, `tests/`, `scripts/`, `examples/`, and `schemas/v3.4.0/dcc-3.4.0-rc.4.sch` use `Apache-2.0` (`GraphDefined GmbH`). Bundled PTB XSD files (`dcc.xsd`, `SI_Format.xsd`) remain under PTB's `LGPL-3.0` (`COPYING.LESSER`), W3C's `xmldsig-core-schema.xsd` under the W3C Software and Document Notice and License, and `@noble/*` bundled into `dist/crypto.*` under `MIT` — all documented in `NOTICE`.
@@ -23,7 +24,7 @@ Guidelines and invariants for AI coding agents working in this repository.
   | `src/dsi/` | D-SI `v2.3.0` units, PIDs, 11 quantity/list classes, 7 GUM uncertainty classes, and arbitrary-exponent exact decimal & matrix PSD elimination (`exact.ts`). |
   | `src/dcc/` | DCC `v3.4.0` certificate domain model (`certificate.ts`, `administrativeData.ts`, `measurementResults.ts`, `common.ts`). |
   | `src/signatures/` & `src/crypto.ts` | Exclusive XML C14N, XMLDSig signing/co-signing/verification (`DCCXmlSignature`), 59 `DCCSignatureAlgorithm` profiles (`profiles.ts`), ASN.1 DER/PEM/PKCS#8 helpers, and WebCrypto + `@noble/*` key providers (`DCCKey`). |
-  | `src/mcbor/` | Modular RFC 8949 deterministic `mCBOR-DCC (v1)` codec (`codec.ts`, `helpers.ts`, `dsi.ts`, `common.ts`, `measurementResults.ts`, `administrativeData.ts`) and RFC 9052 `COSE_Sign` Tag `98` multi-signatures (`signatures.ts`). |
+  | `src/mcbor/` | Modular RFC 8949 deterministic `mCBOR-DCC (v1)` codec (`codec.ts`, `helpers.ts`, `dsi.ts`, `common.ts`, `measurementResults.ts`, `administrativeData.ts`) and RFC 9052 `COSE_Sign` Tag `98` multi-signatures (`signatures.ts`). Keep DCC v1 profile rules in `cose.ts`. |
   | `src/audit/` | Versioned XMLDSig and COSE audit reports, deterministic JSON and CBOR encoding, signer evidence, independent trust configuration, detached reviewer signatures portable audit packages and independently supplied verification and acceptance policies. |
   | `src/metrology/` | mCBOR Tag 44252 & Eichrecht `<si:hybrid>` bridges, `bigint` Type A statistics, calibration curves & MPE (`calibration.ts`), GUM (`gum.ts`), Supplements 1 & 2 Monte Carlo (`monteCarlo.ts`, `monteCarloMath.ts`, `monteCarloJoint.ts`), JCGM 106 & ILAC-G8 conformity (`conformity.ts`, `decisionRule.ts`, `jointConformity.ts`), and schema-aware certificate projections (`cborJson.ts`). |
 
@@ -55,7 +56,9 @@ Guidelines and invariants for AI coding agents working in this repository.
 
 ## 3. Verification Pipeline
 
-Use `npm ci` with Node.js 24.11.0+ in the 24.x line or Node.js 26+ for the build (`tsup` v9). The published package requires Node.js 24.11.0+ to match `@vanaheimr/metrological-cbor` 0.14.0. CI installs the tarball on 24.11.0 and exercises both entry points via `import` and `require`. When changing the minimum, update the root engine in both package files, CI, nightly and tag workflows, and the contributor and release documentation.
+For COSE changes run `tests/cose.test.ts` and `tests/auditPackage.test.ts`. Preserve the protected bytes and all 59 algorithm encodings in [the compatibility matrix](docs/cose.md). Do not regenerate the pre-migration hashes from the implementation under test.
+
+Use `npm ci` with Node.js 24.11.0+ in the 24.x line or Node.js 26+ for the build (`tsup` v9). The published package requires Node.js 24.11.0+ to match `@vanaheimr/metrological-cbor` 0.15.0 and `@vanaheimr/cose` 0.19.0. CI installs the tarball on 24.11.0 and exercises both entry points via `import` and `require`. When changing the minimum, update the root engine in both package files, CI, nightly and tag workflows, and the contributor and release documentation.
 
 Before committing or opening a PR, run the full verification gate:
 

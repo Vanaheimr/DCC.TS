@@ -19,9 +19,17 @@ import process from 'node:process';
 import { URL } from 'node:url';
 import console from 'node:console';
 import { readFileSync } from 'node:fs';
+import { buildSync } from 'esbuild';
 import { chromium, firefox, webkit } from 'playwright';
 import { DCCAuditPackage as Package, DCCAuditReport as Audit, DCCMetrologyAudit as Metrology, DCCTrustProfile as Trust } from '../dist/index.js';
 import { DCCKey as Key } from '../dist/crypto.js';
+
+// Serve the published COSE entry with its transitive Noble imports resolved.
+// Keep the shared codec external so both libraries see one module instance.
+const cose = buildSync({
+    entryPoints: ['@vanaheimr/cose'], platform: 'browser', target: 'es2023', format: 'esm',
+    bundle: true, external: ['@vanaheimr/metrological-cbor'], write: false,
+}).outputFiles[0].text;
 
 const engines = { chromium, firefox, webkit };
 const files = new Map([
@@ -36,14 +44,15 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
     const browser = await engines[name].launch();
     try {
         const page = await browser.newPage({ serviceWorkers: 'block' });
-        // Serve only the packaged ESM entry points and the installed runtime dependency.
+        // Serve only the packaged ESM entry points and their installed dependencies.
         await page.route('**/*', route => {
             const url = new URL(route.request().url());
             if (url.origin !== 'https://dcc.test') return route.abort();
             if (url.pathname === '/') return route.fulfill({
                 contentType: 'text/html',
-                body: '<script type="importmap">{"imports":{"@vanaheimr/metrological-cbor":"/mcbor.js"}}</script>',
+                body: '<script type="importmap">{"imports":{"@vanaheimr/cose":"/cose.js","@vanaheimr/metrological-cbor":"/mcbor.js"}}</script>',
             });
+            if (url.pathname === '/cose.js') return route.fulfill({ contentType: 'text/javascript', body: cose });
             const path = files.get(url.pathname);
             return path ? route.fulfill({ path, contentType: 'text/javascript' }) : route.abort();
         });

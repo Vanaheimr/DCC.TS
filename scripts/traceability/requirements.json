@@ -288,13 +288,21 @@
     "requirement": "Verify Sig_structure, co-signatures and authenticated headers, rejecting altered readings and stripped signatures.",
     "support": "full",
     "implementation": [
-      "src/mcbor/signatures.ts#DCCMcborSignature"
+      "src/mcbor/signatures.ts#DCCMcborSignature",
+      "src/mcbor/cose.ts#readEnvelope",
+      "src/mcbor/cose.ts#readSigner",
+      "src/mcbor/cose.ts#signerHeader"
     ],
     "tests": [
       "tests/mcbor.test.ts#signs and verifies single, dual-hybrid, and incremental co-signed mCBOR-DCC documents",
       "tests/mcbor.test.ts#disambiguates Ed25519 and Ed448 co-signatures sharing COSE alg -8, accepts provisional -58 for mldsa44-ed25519-sha512, and supports x5chain (33) + outer Tag 55799",
       "tests/mcbor.test.ts#detects wrong keys, tampered Tag 44252 readings, tampered decimal scale, stripped hybrid signatures, unprotected alg, and non-deterministic CBOR",
-      "tests/audit.test.ts#reconstructs COSE Sig_structure with original protected headers and AAD, including mutable caller buffers"
+      "tests/audit.test.ts#reconstructs COSE Sig_structure with original protected headers and AAD, including mutable caller buffers",
+      "tests/cose.test.ts#preserves the original signing input and envelope for all 59 DCC profiles",
+      "tests/cose.test.ts#verifies real signatures for all 14 integer profiles directly with COSE.TS",
+      "tests/cose.test.ts#accepts a COSE.TS signature and preserves its protected bytes when appending a signer",
+      "tests/cose.test.ts#keeps per-signer evidence when a different signature has a noncanonical protected header",
+      "tests/cose.test.ts#applies the caller budget to protected signer bytes before verification and co-signing"
     ]
   },
   {

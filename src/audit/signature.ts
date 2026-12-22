@@ -15,17 +15,16 @@
  * limitations under the License.
  */
 
-import { cbor, type CborValue } from '@vanaheimr/metrological-cbor';
+import { COSE_SIGN_TAG, CoseSign, CoseSignature, HeaderLabel } from '@vanaheimr/cose';
+import { cbor } from '@vanaheimr/metrological-cbor';
 import { DCCAuditError } from '../errors.js';
-import { COSE_SIGN_TAG } from '../mcbor/codec.js';
-import { algorithmToCoseHeaderValue, buildSigStructureBytes, encodeDeterministic } from '../mcbor/cose.js';
+import { encodeDeterministic, signerHeader } from '../mcbor/cose.js';
 import type { DCCSigningKey } from '../signatures/profiles.js';
 import type { DCCSignatureResult } from '../signatures/result.js';
 import { Verification } from '../signatures/verification.js';
-import { utf8 } from './encoding.js';
 import type { DCCAuditReport } from './report.js';
 import type { DCCTrustProfile } from './trust.js';
-import { bound, bytesOf, emptyMap, envelope, equal, invalid, PROOF_LIMIT, REPORT_LIMIT, tuple } from './wire.js';
+import { bound, bytesOf, envelope, equal, invalid, PROOF_LIMIT, REPORT_LIMIT, tuple } from './wire.js';
 
 /** The reviewer profile lists exactly the required signers, independently of certificate trust. */
 export interface DCCAuditSigningOptions {
@@ -44,13 +43,10 @@ function headers(purpose: Purpose, reviewers: DCCTrustProfile): { body: Uint8Arr
     bound(keys.length, 32);
     if (!keys.length) failure('An audit requires at least one reviewer.');
     const body = encodeDeterministic(cbor.map([
-        [cbor.int(3), cbor.text('application/vnd.vanaheimr.dcc-audit-' + purpose + '-v1+cbor')],
+        [cbor.int(HeaderLabel.contentType), cbor.text('application/vnd.vanaheimr.dcc-audit-' + purpose + '-v1+cbor')],
         [cbor.text('reviewers-sha256'), cbor.text(reviewers.sha256)],
     ]));
-    const protectedKeys = keys.map(pin => encodeDeterministic(cbor.map([
-        [cbor.int(1), algorithmToCoseHeaderValue(pin.algorithm)],
-        [cbor.int(4), cbor.bytes(utf8(pin.id))],
-    ])));
+    const protectedKeys = keys.map(pin => signerHeader(pin.algorithm, pin.id));
     return { body, protectedKeys };
 }
 
@@ -61,21 +57,32 @@ export async function verifyProof(purpose: Purpose, payload: Uint8Array, proof: 
     bound(payload.length, REPORT_LIMIT);
     const { body, protectedKeys } = headers(purpose, reviewers);
     const top = envelope(proof, PROOF_LIMIT);
-    if (top.type !== 'tag' || top.tag !== BigInt(COSE_SIGN_TAG)) invalid('Expected COSE_Sign.');
-    const [protectedBody, unprotected, detached, signatures] = tuple(top.value, 4);
-    emptyMap(unprotected);
-    if (detached?.type !== 'null' || !equal(bytesOf(protectedBody), body)) failure('Unexpected audit purpose or reviewer profile.');
-    const entries = tuple(signatures, protectedKeys.length);
-    const checks = new Verification({ trustedKeys: reviewers.trustedKeys, policy: reviewers.configuration.policy });
-    checks.begin(entries.length);
+    // Pin the opaque byte strings before COSE parses any nested CBOR from the proof.
+    if (!cbor.isTagged(top, COSE_SIGN_TAG)) invalid('Expected COSE_Sign.');
+    const [protectedBody, , , signatures] = tuple(top.value, 4);
+    if (!equal(bytesOf(protectedBody), body)) failure('Unexpected audit purpose or reviewer profile.');
+    const slots = tuple(signatures, protectedKeys.length);
     for (const [i, header] of protectedKeys.entries()) {
-        const [protectedSigner, extra, value] = tuple(entries[i], 3);
-        emptyMap(extra);
+        if (!equal(bytesOf(tuple(slots[i], 3)[0]), header)) failure('Unexpected reviewer or algorithm.');
+    }
+    let message: CoseSign;
+    try {
+        message = CoseSign.parse(top, { maxSignatures: 32, maxMessageBytes: PROOF_LIMIT });
+    } catch (cause) {
+        throw new DCCAuditError('ERR_AUDIT_INVALID', 'Malformed reviewer COSE_Sign.', { cause });
+    }
+    if (!message.unprotectedHeader.isEmpty) invalid('Unexpected audit headers.');
+    if (!message.isDetached) failure('Expected a detached proof.');
+    const checks = new Verification({ trustedKeys: reviewers.trustedKeys, policy: reviewers.configuration.policy });
+    checks.begin(message.signatures.length);
+    for (const [i, header] of protectedKeys.entries()) {
+        const slot = message.signatures[i];
         const key = reviewers.trustedKeys[i];
-        if (!key || !equal(bytesOf(protectedSigner), header)) failure('Unexpected reviewer or algorithm.');
-        const signature = bytesOf(value);
+        if (!slot || !key || !slot.unprotectedHeader.isEmpty)
+            failure('Unexpected reviewer or algorithm.');
+        const signature = slot.signature;
         if (!signature.length) failure('Empty reviewer signature.');
-        const input = buildSigStructureBytes(body, header, new Uint8Array(), payload);
+        const input = CoseSign.toBeSigned(body, header, payload);
         await checks.signer(check => checks.match(check, [key], input, signature));
     }
     const result = checks.finish(false);
@@ -89,7 +96,7 @@ export async function signProof(purpose: Purpose, payload: Uint8Array, options: 
     const { body, protectedKeys } = headers(purpose, reviewers);
     if (signers.length !== protectedKeys.length) failure('Expected one signer per reviewer.');
     const byId = new Map(signers.map(({ id, key }) => [id, key]));
-    const signatures: CborValue[] = [];
+    const signatures: CoseSignature[] = [];
     let total = 0;
     for (const [i, pin] of reviewers.configuration.keys.entries()) {
         const key = byId.get(pin.id);
@@ -99,18 +106,16 @@ export async function signProof(purpose: Purpose, payload: Uint8Array, options: 
         let signature: Uint8Array;
         try {
             if (!equal(key.exportSubjectPublicKeyInfo(), expected.exportSubjectPublicKeyInfo())) failure('Reviewer key mismatch.');
-            const input = buildSigStructureBytes(body, header, new Uint8Array(), payload);
+            const input = CoseSign.toBeSigned(body, header, payload);
             signature = new Uint8Array(await key.sign(input));
         } catch (cause) {
             throw new DCCAuditError('ERR_AUDIT_SIGNATURE', 'Reviewer could not sign.', { cause });
         }
         total += signature.length;
         bound(total, PROOF_LIMIT);
-        signatures.push(cbor.array([cbor.bytes(header), cbor.map([]), cbor.bytes(signature)]));
+        signatures.push(new CoseSignature(header, null, signature));
     }
-    const proof = encodeDeterministic(cbor.tag(COSE_SIGN_TAG, cbor.array([
-        cbor.bytes(body), cbor.map([]), cbor.nullValue, cbor.array(signatures),
-    ])));
+    const proof = encodeDeterministic(new CoseSign(body, null, null, signatures).toCbor());
     await verifyProof(purpose, payload, proof, reviewers);
     return proof;
 }

@@ -1,7 +1,7 @@
 name: Nightly
 
 # Counterpart to ci.yml: checks everything that moves without a commit in this repository —
-# floating semver ranges, newest @vanaheimr/metrological-cbor releases beyond caret range,
+# floating semver ranges, newest COSE and Metrological CBOR releases beyond caret ranges,
 # deep rotating-seed fast-check fuzz corpora, v8 coverage artifacts, and npm security advisories.
 on:
   schedule:
@@ -54,8 +54,8 @@ jobs:
       - name: Run DC fast-charger calibration showcase
         run: npm run examples
 
-  newest-metrological-cbor:
-    name: Newest @vanaheimr/metrological-cbor (@latest)
+  newest-runtime-dependencies:
+    name: Newest COSE and Metrological CBOR (@latest)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     continue-on-error: true
@@ -68,18 +68,20 @@ jobs:
           node-version: '26'
           cache: npm
 
-      - name: Install lockfile and upgrade @vanaheimr/metrological-cbor to @latest
-        # Below 1.0.0 a caret range (^0.14.0) accepts patch updates only; this job detects
-        # upcoming 0.x minor changes in @vanaheimr/metrological-cbor early.
+      - name: Install lockfile and upgrade both runtime dependencies to @latest
+        # The ^0.19.0 and ^0.15.0 ranges accept patch updates only.
+        # Test new minor releases together because COSE also imports Metrological CBOR.
         run: |
           npm ci
-          npm install --no-save --no-package-lock @vanaheimr/metrological-cbor@latest
+          npm install --no-save --no-package-lock @vanaheimr/cose@latest @vanaheimr/metrological-cbor@latest
           node --input-type=commonjs -e '
-            const pkg = require("./node_modules/@vanaheimr/metrological-cbor/package.json");
-            console.log(`Tested against \`@vanaheimr/metrological-cbor@${pkg.version}\`.`);
+            for (const name of ["cose", "metrological-cbor"]) {
+              const pkg = require(`./node_modules/@vanaheimr/${name}/package.json`);
+              console.log(`- Tested against \`${pkg.name}@${pkg.version}\`.`);
+            }
           ' >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Verify against @vanaheimr/metrological-cbor@latest
+      - name: Verify against the newest runtime dependencies
         env:
           DCC_PROPERTY_SEED: ${{ github.run_number }}
         run: npm run verify

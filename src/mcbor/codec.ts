@@ -28,6 +28,8 @@ import {
     type UnitRegistry,
 } from '@vanaheimr/metrological-cbor';
 import { parseStandaloneSignatureBlock } from '../signatures/block.js';
+import { COSE_SIGN_TAG as signTag } from '@vanaheimr/cose';
+import { MCBOR_DCC_MEDIA_TYPE as mediaType, readEnvelope } from './cose.js';
 import { signatureLimit } from '../signatures/verification.js';
 import { checkInput, decodeBounded, type DCCMcborLimits } from './limits.js';
 export type { DCCMcborLimits } from './limits.js';
@@ -50,7 +52,6 @@ import {
     decodeXmlAstNode,
     encodeXmlAstNode,
     expectArray,
-    expectBytes,
     expectMap,
     expectText,
     invalidMcbor,
@@ -68,7 +69,7 @@ import {
 } from './measurementResults.js';
 
 /** IANA media type for binary mCBOR-DCC documents (`MCBOR-DCC.md` §2). */
-export const MCBOR_DCC_MEDIA_TYPE = 'application/vnd.ptb.dcc+cbor';
+export const MCBOR_DCC_MEDIA_TYPE = mediaType;
 
 /** Format discriminator string in `DccRootMap` (`MCBOR-DCC.md` §4.1). */
 export const MCBOR_DCC_FORMAT = 'mCBOR-DCC';
@@ -80,7 +81,7 @@ export const MCBOR_DCC_FORMAT_VERSION = 1;
 export const SELF_DESCRIBED_CBOR_TAG = 55799;
 
 /** RFC 9052 `COSE_Sign` CBOR Tag (`0xd862`). */
-export const COSE_SIGN_TAG = 98;
+export const COSE_SIGN_TAG = signTag;
 
 
 /**
@@ -234,36 +235,6 @@ export function decodeCertificateFromMcbor(
     }
 }
 
-function unwrapCoseSignPayloadBytes(coseSignTag: CborValue, options?: DCCMcborLimits): Uint8Array {
-    if (!cbor.isTagged(coseSignTag, COSE_SIGN_TAG)) {
-        throw invalidMcbor(`Expected COSE_Sign CBOR Tag ${COSE_SIGN_TAG}.`);
-    }
-    const items = expectArray(coseSignTag.value, 'COSE_Sign');
-    if (items.length !== 4) {
-        throw invalidMcbor(`COSE_Sign must be a 4-element CBOR array, got ${items.length}.`);
-    }
-    const bodyProtected = expectBytes(items[0], 'COSE_Sign.protected');
-    if (items[1]?.type !== 'map') {
-        throw invalidMcbor('COSE_Sign.unprotected must be a CBOR map.');
-    }
-    const payload = expectBytes(items[2], 'COSE_Sign.payload');
-    signatureLimit(expectArray(items[3], 'COSE_Sign.signatures').length, options?.maxSignatures);
-    const protVal = decodeBounded(bodyProtected, options);
-    if (protVal.type !== 'map') {
-        throw invalidMcbor('COSE_Sign body protected header must decode to a CBOR map.');
-    }
-    let contentType: string | undefined;
-    for (const [k, v] of protVal.entries) {
-        if (k.type === 'int' && k.value === 3n && v.type === 'text') {
-            contentType = v.value;
-        }
-    }
-    if (contentType !== MCBOR_DCC_MEDIA_TYPE) {
-        throw invalidMcbor(`Unexpected COSE_Sign content_type '${contentType ?? 'missing'}' (expected '${MCBOR_DCC_MEDIA_TYPE}').`);
-    }
-    return payload;
-}
-
 function looksLikeXmlBytes(bytes: Uint8Array): boolean {
     let i = 0;
     if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {
@@ -318,13 +289,13 @@ export function parseAutoCertificate(
     try {
         const top = decodeBounded(input, options);
         if (top.type === 'tag' && top.tag === BigInt(COSE_SIGN_TAG)) {
-            const payload = unwrapCoseSignPayloadBytes(top, options);
+            const payload = readEnvelope(top, options, 'inspect').payload;
             return decodeCertificateFromMcbor(payload, options);
         }
         if (top.type === 'tag' && top.tag === BigInt(SELF_DESCRIBED_CBOR_TAG)) {
             const inner = top.value;
             if (inner.type === 'tag' && inner.tag === BigInt(COSE_SIGN_TAG)) {
-                const payload = unwrapCoseSignPayloadBytes(inner, options);
+                const payload = readEnvelope(inner, options, 'inspect').payload;
                 return decodeCertificateFromMcbor(payload, options);
             }
             return decodeDccRootMap(inner, options);
@@ -380,7 +351,7 @@ export function certificateToMcborJson(
             }
             if (tagNum === BigInt(COSE_SIGN_TAG)) {
                 if (path.length) throw invalidMcbor('Nested COSE_Sign in mJSON-DCC.');
-                const payload = unwrapCoseSignPayloadBytes(cbor.tag(COSE_SIGN_TAG, taggedValue), options?.cbor);
+                const payload = readEnvelope(cbor.tag(COSE_SIGN_TAG, taggedValue), options?.cbor, 'inspect').payload;
                 const inner = decodeBounded(payload, options?.cbor);
                 if (!cbor.isTagged(inner, SELF_DESCRIBED_CBOR_TAG) || inner.value.type !== 'map') {
                     throw invalidMcbor('Expected a single unsigned mCBOR-DCC payload.');

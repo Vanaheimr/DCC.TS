@@ -15,63 +15,23 @@
  * limitations under the License.
  */
 
-import {
-    cbor,
-    type CborValue,
-} from '@vanaheimr/metrological-cbor';
-
-type CborArray = cbor.CborArray;
-type CborEntry = cbor.CborEntry;
-type CborMap   = cbor.CborMap;
+import { CoseHeaders, CoseSign, CoseSignature, HeaderLabel, bytesEqual } from '@vanaheimr/cose';
+import { cbor } from '@vanaheimr/metrological-cbor';
 import type { DigitalCalibrationCertificate } from '../dcc/certificate.js';
 import { DCCMcborError } from '../errors.js';
-import {
-    type DCCSignatureAlgorithm,
-    type DCCSigningKey,
-    type DCCVerificationKey,
-} from '../signatures/profiles.js';
-import { ALL_ALGORITHMS, INTEGER_ALG_BY_PROFILE, algorithmToCoseHeaderValue, buildSigStructureBytes, encodeDeterministic } from './cose.js';
+import { certificateSpki } from '../signatures/derReader.js';
+import type { DCCSignatureAlgorithm, DCCSigningKey, DCCVerificationKey } from '../signatures/profiles.js';
 import { Verification, signatureLimit } from '../signatures/verification.js';
-import { decodeBounded, type DCCMcborLimits } from './limits.js';
 import type { DCCSignatureResult, DCCVerifyOptions } from '../signatures/xml.js';
 import {
-    COSE_SIGN_TAG,
-    MCBOR_DCC_MEDIA_TYPE,
-    SELF_DESCRIBED_CBOR_TAG,
-    decodeCertificateFromMcbor,
-    encodeCertificateToMcbor,
-    type EncodeMcborOptions,
-    type DecodeMcborOptions,
+    COSE_SIGN_TAG, MCBOR_DCC_MEDIA_TYPE, SELF_DESCRIBED_CBOR_TAG,
+    decodeCertificateFromMcbor, encodeCertificateToMcbor, type EncodeMcborOptions, type DecodeMcborOptions,
 } from './codec.js';
+import { encodeDeterministic, readEnvelope, readSigner, signerHeader } from './cose.js';
+import { decodeBounded } from './limits.js';
 
-/** COSE Header Parameter Labels (RFC 9052 / RFC 9360). */
-const COSE_HEADER_ALG          = 1n;
-const COSE_HEADER_CRIT         = 2n;
-const COSE_HEADER_CONTENT_TYPE = 3n;
-const COSE_HEADER_KID          = 4n;
-const COSE_HEADER_X5CHAIN      = 33n;
-const COSE_HEADER_SPKI         = 'spki';
-
-const PROFILE_CANDIDATES_BY_INTEGER_ALG: ReadonlyMap<bigint, readonly DCCSignatureAlgorithm[]> = new Map<
-    bigint,
-    readonly DCCSignatureAlgorithm[]
->([
-    [-7n,   ['p256']],
-    [-35n,  ['p384']],
-    [-36n,  ['p521']],
-    [-8n,   ['ed25519', 'ed448']],
-    [-257n, ['rsa-sha256']],
-    [-258n, ['rsa-sha384']],
-    [-259n, ['rsa-sha512']],
-    [-37n,  ['sha256-rsa-MGF1']],
-    [-38n,  ['sha384-rsa-MGF1']],
-    [-39n,  ['sha512-rsa-MGF1']],
-    [-48n,  ['ml-dsa-44']],
-    [-49n,  ['ml-dsa-65']],
-    [-50n,  ['ml-dsa-87']],
-    // Provisional integer accepted on verify for interoperability (`MCBOR-DCC.md` §6.2):
-    [-58n,  ['mldsa44-ed25519-sha512']],
-]);
+const x5chain = cbor.int(HeaderLabel.x5Chain);
+const spki = cbor.text('spki');
 
 /**
  * Options for signing an mCBOR-DCC document via {@link DCCMcborSignature}.sign.
@@ -114,277 +74,49 @@ export interface DCCMcborSignatureResult extends DCCSignatureResult {
     readonly certificate?: DigitalCalibrationCertificate | undefined;
 }
 
-function coseHeaderValueToCandidates(algVal: CborValue): readonly DCCSignatureAlgorithm[] {
-    if (algVal.type === 'int') {
-        const candidates = PROFILE_CANDIDATES_BY_INTEGER_ALG.get(algVal.value);
-        if (candidates === undefined) {
-            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', `Unsupported COSE integer algorithm identifier '${algVal.value.toString()}'.`);
-        }
-        return candidates;
-    }
-    if (algVal.type === 'text') {
-        if (!ALL_ALGORITHMS.has(algVal.value)) {
-            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', `Unsupported COSE text algorithm identifier '${algVal.value}'.`);
-        }
-        const typedAlg = algVal.value as DCCSignatureAlgorithm;
-        if (INTEGER_ALG_BY_PROFILE[typedAlg] !== undefined) {
-            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', `Algorithm '${typedAlg}' must use integer COSE alg '${String(INTEGER_ALG_BY_PROFILE[typedAlg])}', not text.`);
-        }
-        return [typedAlg];
-    }
-    throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE protected header alg (1) must be an integer or text string.');
+function allowCertificates(algorithm: DCCSignatureAlgorithm | undefined): void {
+    if (algorithm?.startsWith('hash-ml-dsa-'))
+        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'HashML-DSA is excluded from X.509 / PKIX x5chain per RFC 9881 §8.3.');
 }
 
-function assertNoUnprotectedAlg(unprotectedMap: CborMap, where: string): void {
-    for (const [k] of unprotectedMap.entries) {
-        if ((k.type === 'int' && (k.value === COSE_HEADER_ALG || k.value === COSE_HEADER_CRIT)) ||
-            (k.type === 'text' && k.value === 'alg')) {
-            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', `Prohibited critical/alg header parameter in ${where} unprotected header.`);
-        }
+async function createSignature(
+    body: Uint8Array, payload: Uint8Array, options: DCCMcborSignOptions,
+): Promise<CoseSignature> {
+    const { signingKey: key, certificateDer, kid, externalAad, includeSpki = true } = options;
+    const header = signerHeader(key.algorithm, kid);
+    const entries: cbor.CborEntry[] = [];
+    if (includeSpki) entries.push([spki, cbor.bytes(key.exportSubjectPublicKeyInfo())]);
+    if (certificateDer !== undefined) {
+        allowCertificates(key.algorithm);
+        const chain = certificateDer instanceof Uint8Array ? [certificateDer] : certificateDer;
+        const leaf = chain[0];
+        if (!leaf) throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'certificateDer x5chain array must not be empty.');
+        entries.push([x5chain, chain.length === 1 ? cbor.bytes(leaf) : cbor.array(chain.map(cert => cbor.bytes(cert)))]);
     }
+    const extra = new CoseHeaders(entries);
+    const input = CoseSign.toBeSigned(body, header, payload, externalAad);
+    return new CoseSignature(header, extra, await key.sign(input));
 }
 
-function validateBodyProtectedBytes(bodyProtectedBytes: Uint8Array, options?: DCCMcborLimits): void {
-    if (bodyProtectedBytes.length === 0) {
-        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE_Sign body protected header must not be empty.');
+function extractEmbeddedSpki(headers: CoseHeaders): Uint8Array | undefined {
+    const embedded = headers.get(spki);
+    if (embedded && (embedded.type !== 'bytes' || !embedded.value.length))
+        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE unprotected "spki" header must be a non-empty byte string.');
+    const chain = headers.get(x5chain);
+    if (!chain) return embedded?.value;
+    const certificates = chain.type === 'array' ? chain.items : [chain];
+    const leaf = certificates[0];
+    if (leaf?.type !== 'bytes' || certificates.some(cert => cert.type !== 'bytes' || !cert.value.length))
+        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE unprotected x5chain (33) must contain non-empty byte strings.');
+    let subject: Uint8Array;
+    try {
+        subject = certificateSpki(leaf.value, 3).slice();
+    } catch (cause) {
+        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Invalid DER certificate in COSE x5chain.', { cause });
     }
-    const decoded = decodeBounded(bodyProtectedBytes, options);
-    if (decoded.type !== 'map') {
-        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE_Sign body protected header must decode to a CBOR map.');
-    }
-    let contentType: string | undefined;
-    for (const [k, v] of decoded.entries) {
-        if (k.type === 'int' && k.value === COSE_HEADER_CRIT) {
-            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Unsupported critical header (2) in COSE_Sign body protected header.');
-        }
-        if (k.type === 'int' && k.value === COSE_HEADER_ALG) {
-            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE_Sign alg (1) must appear in COSE_Signature protected header, not body protected header.');
-        }
-        if (k.type === 'int' && k.value === COSE_HEADER_CONTENT_TYPE) {
-            if (v.type !== 'text') {
-                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE_Sign content_type (3) must be a text string.');
-            }
-            contentType = v.value;
-        }
-    }
-    if (contentType !== MCBOR_DCC_MEDIA_TYPE) {
-        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', `Invalid COSE_Sign content_type '${contentType ?? 'missing'}' (expected '${MCBOR_DCC_MEDIA_TYPE}').`);
-    }
-}
-
-async function createCoseSignatureTuple(
-    bodyProtectedBytes: Uint8Array,
-    payloadBytes: Uint8Array,
-    options: {
-        readonly signingKey:      DCCSigningKey;
-        readonly kid?:            Uint8Array | string | undefined;
-        readonly certificateDer?: Uint8Array | readonly Uint8Array[] | undefined;
-        readonly externalAad?:    Uint8Array | undefined;
-        readonly includeSpki?:    boolean | undefined;
-    },
-): Promise<CborArray> {
-    const key = options.signingKey;
-    const signProtectedEntries: CborEntry[] = [
-        [cbor.int(COSE_HEADER_ALG), algorithmToCoseHeaderValue(key.algorithm)],
-    ];
-    if (options.kid !== undefined) {
-        const kidBytes = typeof options.kid === 'string'
-            ? new TextEncoder().encode(options.kid)
-            : new Uint8Array(options.kid);
-        signProtectedEntries.push([cbor.int(COSE_HEADER_KID), cbor.bytes(kidBytes)]);
-    }
-    const signProtectedBytes = encodeDeterministic(cbor.map(signProtectedEntries));
-
-    const unprotectedEntries: CborEntry[] = [];
-    if (options.includeSpki ?? true) {
-        unprotectedEntries.push([
-            cbor.text(COSE_HEADER_SPKI),
-            cbor.bytes(key.exportSubjectPublicKeyInfo()),
-        ]);
-    }
-    if (options.certificateDer !== undefined) {
-        if (key.algorithm.startsWith('hash-ml-dsa-')) {
-            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'HashML-DSA is excluded from X.509 / PKIX x5chain per RFC 9881 §8.3.');
-        }
-        if (options.certificateDer instanceof Uint8Array) {
-            unprotectedEntries.push([cbor.int(COSE_HEADER_X5CHAIN), cbor.bytes(options.certificateDer)]);
-        } else {
-            if (options.certificateDer.length === 0) {
-                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'certificateDer x5chain array must not be empty.');
-            }
-            const firstCert = options.certificateDer[0];
-            if (options.certificateDer.length === 1 && firstCert !== undefined) {
-                unprotectedEntries.push([cbor.int(COSE_HEADER_X5CHAIN), cbor.bytes(firstCert)]);
-            } else {
-                unprotectedEntries.push([
-                    cbor.int(COSE_HEADER_X5CHAIN),
-                    cbor.array(options.certificateDer.map(cert => cbor.bytes(cert))),
-                ]);
-            }
-        }
-    }
-
-    const sigStructureBytes = buildSigStructureBytes(
-        bodyProtectedBytes,
-        signProtectedBytes,
-        options.externalAad ?? new Uint8Array(),
-        payloadBytes,
-    );
-    const signatureBytes = await key.sign(sigStructureBytes);
-
-    return cbor.array([
-        cbor.bytes(signProtectedBytes),
-        cbor.map(unprotectedEntries),
-        cbor.bytes(signatureBytes),
-    ]);
-}
-
-/**
- * Pure zero-dependency ASN.1 DER SubjectPublicKeyInfo extractor for X.509 leaf certificates
- * (`33: x5chain` in COSE unprotected headers), safe in zero-Node-global browser bundles.
- */
-function extractCertificateSpki(derBytes: Uint8Array): Uint8Array {
-    const readElement = (
-        buf: Uint8Array,
-        offset: number,
-        expectedTag?: number,
-    ): { readonly tag: number; readonly contentOffset: number; readonly contentLength: number; readonly nextOffset: number } => {
-        const tag = buf[offset];
-        const lenByte = buf[offset + 1];
-        if (tag === undefined || lenByte === undefined) {
-            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Truncated DER X.509 certificate.');
-        }
-        if (expectedTag !== undefined && tag !== expectedTag) {
-            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', `Unexpected DER tag 0x${tag.toString(16)} in X.509 certificate.`);
-        }
-        let contentOffset: number;
-        let contentLength: number;
-        if (lenByte < 128) {
-            contentOffset = offset + 2;
-            contentLength = lenByte;
-        } else {
-            const numBytes = lenByte & 0x7f;
-            if (numBytes === 0 || numBytes > 3 || offset + 2 + numBytes > buf.length) {
-                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Invalid DER length in X.509 certificate.');
-            }
-            contentLength = 0;
-            for (let i = 0; i < numBytes; i++) {
-                contentLength = contentLength * 256 + (buf[offset + 2 + i] ?? 0);
-            }
-            if (contentLength < 128 || buf[offset + 2] === 0) {
-                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Non-minimal DER length in X.509 certificate.');
-            }
-            contentOffset = offset + 2 + numBytes;
-        }
-        const nextOffset = contentOffset + contentLength;
-        if (nextOffset > buf.length) {
-            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'DER element exceeds X.509 certificate bounds.');
-        }
-        return { tag, contentOffset, contentLength, nextOffset };
-    };
-
-    const cert = readElement(derBytes, 0, 0x30);
-    if (cert.nextOffset !== derBytes.length) {
-        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Trailing bytes after DER X.509 certificate.');
-    }
-    const tbs    = readElement(derBytes, cert.contentOffset, 0x30);
-    const sigAlg = readElement(derBytes, tbs.nextOffset, 0x30);
-    const sigBit = readElement(derBytes, sigAlg.nextOffset, 0x03);
-    if (sigBit.nextOffset !== cert.nextOffset) {
-        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Unexpected trailing fields in X.509 Certificate sequence.');
-    }
-
-    let pos = tbs.contentOffset;
-    if (derBytes[pos] === 0xa0) {
-        pos = readElement(derBytes, pos, 0xa0).nextOffset; // version [0] EXPLICIT
-    }
-    pos = readElement(derBytes, pos, 0x02).nextOffset; // serialNumber INTEGER
-    pos = readElement(derBytes, pos, 0x30).nextOffset; // signature AlgorithmIdentifier
-    pos = readElement(derBytes, pos, 0x30).nextOffset; // issuer Name
-    pos = readElement(derBytes, pos, 0x30).nextOffset; // validity Validity
-    pos = readElement(derBytes, pos, 0x30).nextOffset; // subject Name
-    const spkiEl = readElement(derBytes, pos, 0x30);   // subjectPublicKeyInfo
-    if (spkiEl.nextOffset > tbs.nextOffset) {
-        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'X.509 SubjectPublicKeyInfo exceeds TBSCertificate bounds.');
-    }
-    return derBytes.slice(pos, spkiEl.nextOffset);
-}
-
-function extractEmbeddedSpki(unprotectedMap: CborMap): Uint8Array | undefined {
-    let spkiBytes: Uint8Array | undefined;
-    let leafCertBytes: Uint8Array | undefined;
-
-    for (const [k, v] of unprotectedMap.entries) {
-        if (k.type === 'text' && k.value === COSE_HEADER_SPKI) {
-            if (v.type !== 'bytes' || v.value.length === 0) {
-                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE unprotected "spki" header must be a non-empty byte string.');
-            }
-            spkiBytes = v.value;
-        } else if (k.type === 'int' && k.value === COSE_HEADER_X5CHAIN) {
-            if (v.type === 'bytes') {
-                if (v.value.length === 0) {
-                    throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE unprotected x5chain (33) certificate must not be empty.');
-                }
-                leafCertBytes = v.value;
-            } else if (v.type === 'array') {
-                const first = v.items[0];
-                if (v.items.length === 0 || first?.type !== 'bytes' || v.items.some(i => i.type !== 'bytes' || i.value.length === 0)) {
-                    throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE unprotected x5chain (33) array must contain non-empty byte strings.');
-                }
-                leafCertBytes = first.value;
-            } else {
-                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE unprotected x5chain (33) must be bstr or [+ bstr].');
-            }
-        }
-    }
-
-    let certSpkiBytes: Uint8Array | undefined;
-    if (leafCertBytes !== undefined) {
-        certSpkiBytes = extractCertificateSpki(leafCertBytes);
-    }
-    if (spkiBytes !== undefined && certSpkiBytes !== undefined && !bytesEqual(spkiBytes, certSpkiBytes)) {
+    if (embedded && !bytesEqual(embedded.value, subject))
         throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE unprotected "x5chain" (33) leaf public key does not match unprotected "spki" header.');
-    }
-    return spkiBytes ?? certSpkiBytes;
-}
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-    if (a.length !== b.length) {
-        return false;
-    }
-    for (let i = 0; i < a.length; i++) {
-        if (a[i] !== b[i]) {
-            return false;
-        }
-    }
-    return true;
-}
-
-function parseSignProtectedHeader(signProtectedBytes: Uint8Array, options?: DCCMcborLimits): readonly DCCSignatureAlgorithm[] {
-    if (signProtectedBytes.length === 0) {
-        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE_Signature protected header must not be empty (alg is required).');
-    }
-    const decoded = decodeBounded(signProtectedBytes, options);
-    if (decoded.type !== 'map') {
-        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE_Signature protected header must decode to a CBOR map.');
-    }
-    let algVal: CborValue | undefined;
-    for (const [k, v] of decoded.entries) {
-        if (k.type === 'int' && k.value === COSE_HEADER_CRIT) {
-            throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Unsupported critical header (2) in COSE_Signature protected header.');
-        }
-        if (k.type === 'int' && k.value === COSE_HEADER_ALG) {
-            algVal = v;
-        } else if (k.type === 'int' && k.value === COSE_HEADER_KID) {
-            if (v.type !== 'bytes') {
-                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE_Signature kid (4) must be a byte string.');
-            }
-        }
-    }
-    if (algVal === undefined) {
-        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Missing required alg (1) in COSE_Signature protected header.');
-    }
-    return coseHeaderValueToCandidates(algVal);
+    return subject;
 }
 
 function narrowCandidatesForSignature(
@@ -411,112 +143,61 @@ function narrowCandidatesForSignature(
 }
 
 interface PreparedSignTarget {
-    readonly hasOuterSelfDescribedTag: boolean;
-    readonly bodyProtectedBytes:       Uint8Array;
-    readonly bodyUnprotectedMap:       CborMap;
-    readonly payloadBytes:             Uint8Array;
-    readonly existingSignatures:       readonly CborValue[];
+    readonly outerTag: boolean;
+    readonly body: Uint8Array;
+    readonly unprotected: CoseHeaders;
+    readonly payload: Uint8Array;
+    readonly signatures: CoseSignature[];
 }
 
 function prepareSignTarget(
     input: DigitalCalibrationCertificate | Uint8Array,
-    allowCoSigning: boolean,
-    encodeOptions?: EncodeMcborOptions & DecodeMcborOptions,
+    additional: number,
+    options: DCCMcborMultiSignOptions,
 ): PreparedSignTarget {
-    const defaultBodyProtected = encodeDeterministic(
-        cbor.map([[cbor.int(COSE_HEADER_CONTENT_TYPE), cbor.text(MCBOR_DCC_MEDIA_TYPE)]]),
-    );
-
-    if (!(input instanceof Uint8Array)) {
-        signatureLimit(input.xmlSignatures?.length ?? 0, encodeOptions?.maxSignatures);
-        const payloadBytes = encodeCertificateToMcbor(input, encodeOptions);
-        if (encodeOptions?.limits || encodeOptions?.xmlLimits || encodeOptions?.maxInputBytes !== undefined)
-            decodeCertificateFromMcbor(payloadBytes, encodeOptions);
-        return {
-            hasOuterSelfDescribedTag: false,
-            bodyProtectedBytes:       defaultBodyProtected,
-            bodyUnprotectedMap:       cbor.map([]),
-            payloadBytes,
-            existingSignatures:       [],
-        };
-    }
-
-    const top = decodeBounded(input, encodeOptions);
-
-    // Unsigned #6.55799(DccRootMap)
-    if (top.type === 'tag' && top.tag === BigInt(SELF_DESCRIBED_CBOR_TAG) &&
-        !(top.value.type === 'tag' && top.value.tag === BigInt(COSE_SIGN_TAG))) {
-        decodeCertificateFromMcbor(input, encodeOptions);
-        return {
-            hasOuterSelfDescribedTag: false,
-            bodyProtectedBytes:       defaultBodyProtected,
-            bodyUnprotectedMap:       cbor.map([]),
-            payloadBytes:             new Uint8Array(input),
-            existingSignatures:       [],
-        };
-    }
-
-    // Already-signed #6.98(...) or #6.55799(#6.98(...))
-    const hasOuterSelfDescribed = top.type === 'tag' && top.tag === BigInt(SELF_DESCRIBED_CBOR_TAG);
-    const coseNode              = top.type === 'tag' && top.tag === BigInt(SELF_DESCRIBED_CBOR_TAG) ? top.value : top;
-    if (coseNode.type !== 'tag' || coseNode.tag !== BigInt(COSE_SIGN_TAG)) {
-        throw new DCCMcborError(
-            'ERR_MCBOR_INVALID',
-            'Expected DigitalCalibrationCertificate, unsigned mCBOR-DCC (Tag 55799), or COSE_Sign (Tag 98).',
-        );
-    }
-
-    if (!allowCoSigning) {
-        throw new DCCMcborError(
-            'ERR_MCBOR_SIGNATURE',
-            'Input is already a signed COSE_Sign (Tag 98) document; pass { allowCoSigning: true } to append a co-signature.',
-        );
-    }
-
-    if (coseNode.value.type !== 'array' || coseNode.value.items.length !== 4) {
-        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE_Sign must be a 4-element CBOR array.');
-    }
-    const [protItem, unprotItem, payloadItem, sigsItem] = coseNode.value.items;
-    if (protItem?.type !== 'bytes' || unprotItem?.type !== 'map' || payloadItem?.type !== 'bytes' || sigsItem?.type !== 'array') {
-        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Malformed COSE_Sign envelope fields.');
-    }
-    if (sigsItem.items.length === 0) {
-        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Existing COSE_Sign signatures array must not be empty.');
-    }
-
-    signatureLimit(sigsItem.items.length + 1, encodeOptions?.maxSignatures);
-    try {
-        validateBodyProtectedBytes(protItem.value, encodeOptions);
-        assertNoUnprotectedAlg(unprotItem, 'COSE_Sign body');
-        for (const existingSig of sigsItem.items) {
-            if (existingSig.type !== 'array' || existingSig.items.length !== 3) {
-                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Existing COSE_Signature entry must be a 3-element array.');
-            }
-            const [sProt, sUnprot, sBytes] = existingSig.items;
-            if (sProt?.type !== 'bytes' || sUnprot?.type !== 'map' || sBytes?.type !== 'bytes') {
-                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Existing COSE_Signature entry has invalid element types.');
-            }
-            assertNoUnprotectedAlg(sUnprot, 'COSE_Signature');
-            parseSignProtectedHeader(sProt.value, encodeOptions);
-        }
-    } catch (err) {
-        if (err instanceof DCCMcborError && err.code === 'ERR_MCBOR_LIMIT_EXCEEDED') throw err;
-        throw new DCCMcborError(
-            'ERR_MCBOR_SIGNATURE',
-            err instanceof Error ? err.message : 'Invalid existing COSE_Sign envelope.',
-            { cause: err },
-        );
-    }
-
-    decodeCertificateFromMcbor(payloadItem.value, encodeOptions);
-
-    return {
-        hasOuterSelfDescribedTag: hasOuterSelfDescribed,
-        bodyProtectedBytes:       protItem.value,
-        bodyUnprotectedMap:       unprotItem,
-        payloadBytes:             payloadItem.value,
-        existingSignatures:       sigsItem.items,
+    signatureLimit(additional, options.maxSignatures);
+    const initial = {
+        outerTag: false,
+        body: encodeDeterministic(cbor.map([[cbor.int(HeaderLabel.contentType), cbor.text(MCBOR_DCC_MEDIA_TYPE)]])),
+        unprotected: CoseHeaders.empty,
+        signatures: [],
     };
+    if (!(input instanceof Uint8Array)) {
+        signatureLimit(input.xmlSignatures?.length ?? 0, options.maxSignatures);
+        const payload = encodeCertificateToMcbor(input, options);
+        if (options.limits || options.xmlLimits || options.maxInputBytes !== undefined)
+            decodeCertificateFromMcbor(payload, options);
+        return { ...initial, payload };
+    }
+    const top = decodeBounded(input, options);
+    const outerTag = cbor.isTagged(top, SELF_DESCRIBED_CBOR_TAG);
+    const node = outerTag ? top.value : top;
+    if (!cbor.isTagged(node, COSE_SIGN_TAG)) {
+        if (!outerTag) throw new DCCMcborError('ERR_MCBOR_INVALID', 'Expected unsigned mCBOR-DCC or COSE_Sign.');
+        decodeCertificateFromMcbor(input, options);
+        return { ...initial, payload: new Uint8Array(input) };
+    }
+    if (!options.allowCoSigning)
+        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Input is already signed. Pass { allowCoSigning: true } to append a co-signature.');
+
+    let target: PreparedSignTarget;
+    try {
+        const { body, payload, unprotected, slots } = readEnvelope(node, options);
+        if (!slots.length) throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Existing COSE_Sign signatures array must not be empty.');
+        signatureLimit(slots.length + additional, options.maxSignatures);
+        const signatures = slots.map(slot => readSigner(slot, options).signature);
+        target = { outerTag, body, payload, unprotected, signatures };
+    } catch (cause) {
+        if (!(cause instanceof DCCMcborError) || cause.code !== 'ERR_MCBOR_INVALID') throw cause;
+        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', cause.message, { cause });
+    }
+    decodeCertificateFromMcbor(target.payload, options);
+    return target;
+}
+
+function encodeTarget(target: PreparedSignTarget): Uint8Array {
+    const message = new CoseSign(target.body, target.unprotected, target.payload, target.signatures).toCbor();
+    return encodeDeterministic(target.outerTag ? cbor.tag(SELF_DESCRIBED_CBOR_TAG, message) : message);
 }
 
 /**
@@ -534,25 +215,9 @@ export const DCCMcborSignature = Object.freeze({
         input: DigitalCalibrationCertificate | Uint8Array,
         options: DCCMcborSignOptions,
     ): Promise<Uint8Array> {
-        signatureLimit(1, options.maxSignatures);
-        const target = prepareSignTarget(input, options.allowCoSigning ?? false, options);
-        const newSig = await createCoseSignatureTuple(target.bodyProtectedBytes, target.payloadBytes, options);
-
-        const coseSign = cbor.tag(
-            COSE_SIGN_TAG,
-            cbor.array([
-                cbor.bytes(target.bodyProtectedBytes),
-                target.bodyUnprotectedMap,
-                cbor.bytes(target.payloadBytes),
-                cbor.array([...target.existingSignatures, newSig]),
-            ]),
-        );
-
-        const framed = target.hasOuterSelfDescribedTag
-            ? cbor.tag(SELF_DESCRIBED_CBOR_TAG, coseSign)
-            : coseSign;
-
-        return encodeDeterministic(framed);
+        const target = prepareSignTarget(input, 1, options);
+        target.signatures.push(await createSignature(target.body, target.payload, options));
+        return encodeTarget(target);
     },
 
     /**
@@ -568,34 +233,15 @@ export const DCCMcborSignature = Object.freeze({
         }
 
         signatureLimit(keys.length, options?.maxSignatures);
-        const target = prepareSignTarget(input, options?.allowCoSigning ?? false, options);
-        signatureLimit(target.existingSignatures.length + keys.length, options?.maxSignatures);
-        const newSigs: CborValue[] = [];
-        for (const key of keys) {
-            newSigs.push(
-                await createCoseSignatureTuple(target.bodyProtectedBytes, target.payloadBytes, {
-                    signingKey:  key,
-                    externalAad: options?.externalAad,
-                    includeSpki: options?.includeSpki,
-                }),
-            );
+        const signingKeys = [...keys];
+        const target = prepareSignTarget(input, signingKeys.length, options ?? {});
+        const externalAad = options?.externalAad ? new Uint8Array(options.externalAad) : undefined;
+        for (const signingKey of signingKeys) {
+            target.signatures.push(await createSignature(target.body, target.payload, {
+                signingKey, externalAad, includeSpki: options?.includeSpki,
+            }));
         }
-
-        const coseSign = cbor.tag(
-            COSE_SIGN_TAG,
-            cbor.array([
-                cbor.bytes(target.bodyProtectedBytes),
-                target.bodyUnprotectedMap,
-                cbor.bytes(target.payloadBytes),
-                cbor.array([...target.existingSignatures, ...newSigs]),
-            ]),
-        );
-
-        const framed = target.hasOuterSelfDescribedTag
-            ? cbor.tag(SELF_DESCRIBED_CBOR_TAG, coseSign)
-            : coseSign;
-
-        return encodeDeterministic(framed);
+        return encodeTarget(target);
     },
 
     /**
@@ -621,64 +267,31 @@ export const DCCMcborSignature = Object.freeze({
                 }
                 throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Unsigned or non-COSE_Sign mCBOR-DCC (expected CBOR Tag 98).');
             }
-            if (coseNode.value.type !== 'array' || coseNode.value.items.length !== 4) {
-                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE_Sign must be a 4-element CBOR array.');
-            }
+            const { body, payload, slots } = readEnvelope(coseNode, options);
+            report.begin(slots.length, options.maxSignatures);
+            if (!slots.length) throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE_Sign contains zero signatures.');
 
-            const [bodyProtItem, bodyUnprotItem, payloadItem, sigsItem] = coseNode.value.items;
-            if (bodyProtItem?.type !== 'bytes' ||
-                bodyUnprotItem?.type !== 'map' ||
-                payloadItem?.type !== 'bytes' ||
-                sigsItem?.type !== 'array') {
-                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Malformed COSE_Sign structure.');
-            }
-
-            validateBodyProtectedBytes(bodyProtItem.value, options);
-            assertNoUnprotectedAlg(bodyUnprotItem, 'COSE_Sign body');
-
-            report.begin(sigsItem.items.length, options.maxSignatures);
-            if (sigsItem.items.length === 0) {
-                throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE_Sign contains zero signatures.');
-            }
-
-            certificate = decodeCertificateFromMcbor(payloadItem.value, options);
+            certificate = decodeCertificateFromMcbor(payload, options);
             if (profile || options.validateSchema) report.validation = certificate.validate({ schematron: profile });
 
-            const externalAad = options.externalAad ?? new Uint8Array();
+            const externalAad = options.externalAad ? new Uint8Array(options.externalAad) : new Uint8Array();
             if (report.audit) {
-                report.audit.payload = await report.audit.bytes(payloadItem.value);
-                report.audit.bodyProtected = await report.audit.bytes(bodyProtItem.value);
+                report.audit.payload = await report.audit.bytes(payload);
+                report.audit.bodyProtected = await report.audit.bytes(body);
                 report.audit.externalAad = await report.audit.bytes(externalAad);
             }
 
-            for (const sigEntry of sigsItem.items) await report.signer(async check => {
-                if (sigEntry.type !== 'array' || sigEntry.items.length !== 3) {
-                    throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Each COSE_Signature must be a 3-element CBOR array.');
-                }
-                const [signProtItem, signUnprotItem, sigBytesItem] = sigEntry.items;
-                if (signProtItem?.type !== 'bytes' || signUnprotItem?.type !== 'map' || sigBytesItem?.type !== 'bytes') {
-                    throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Malformed COSE_Signature tuple.');
-                }
-
-                assertNoUnprotectedAlg(signUnprotItem, 'COSE_Signature');
-                const rawCandidates = parseSignProtectedHeader(signProtItem.value, options);
-                const hasX5Chain    = signUnprotItem.entries.some(([k]) => k.type === 'int' && k.value === COSE_HEADER_X5CHAIN);
-                if (rawCandidates[0]?.startsWith('hash-ml-dsa-') && hasX5Chain) {
-                    throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'HashML-DSA is excluded from X.509 / PKIX x5chain per RFC 9881 §8.3.');
-                }
-                const embeddedSpki  = extractEmbeddedSpki(signUnprotItem);
-                const candidates    = narrowCandidatesForSignature(rawCandidates, sigBytesItem.value, embeddedSpki);
-
+            for (const slot of slots) await report.signer(async check => {
+                const { signature, algorithms } = readSigner(slot, options);
+                const { protectedHeaderBytes, unprotectedHeader, signature: bytes } = signature;
+                const hasX5Chain = unprotectedHeader.has(x5chain);
+                if (hasX5Chain) allowCertificates(algorithms[0]);
+                const embeddedSpki = extractEmbeddedSpki(unprotectedHeader);
+                const candidates = narrowCandidatesForSignature(algorithms, bytes, embeddedSpki);
                 check.algorithm = candidates[0];
-                const sigStructureBytes = buildSigStructureBytes(
-                    bodyProtItem.value,
-                    signProtItem.value,
-                    externalAad,
-                    payloadItem.value,
-                );
-
-                if (report.audit) await report.audit.signed(sigStructureBytes, sigBytesItem.value, {
-                    signerProtected: await report.audit.bytes(signProtItem.value),
+                const input = CoseSign.toBeSigned(body, protectedHeaderBytes, payload, externalAad);
+                if (report.audit) await report.audit.signed(input, bytes, {
+                    signerProtected: await report.audit.bytes(protectedHeaderBytes),
                 });
                 let candidateKeys: readonly DCCVerificationKey[] | undefined = report.keys;
                 if (candidateKeys === undefined && report.importer !== undefined) {
@@ -699,7 +312,7 @@ export const DCCMcborSignature = Object.freeze({
                       ]
                     : matchingAlgKeys;
 
-                const matchedKey = await report.match(check, orderedKeys, sigStructureBytes, sigBytesItem.value);
+                const matchedKey = await report.match(check, orderedKeys, input, bytes);
                 if (hasX5Chain && embeddedSpki !== undefined && !bytesEqual(matchedKey.exportSubjectPublicKeyInfo(), embeddedSpki)) {
                     throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE unprotected "x5chain" (33) leaf public key does not match the verified signing key.');
                 }

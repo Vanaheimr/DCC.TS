@@ -1,0 +1,356 @@
+[
+  {
+    "profile": "p256",
+    "alg": -7,
+    "signingInputSha256": "d3f944e145170089a257cf004dbb9e16e167dc30fdeafec093a6a71059d2b736",
+    "envelopeSha256": "209772bf0129f8f437c3779ffbaa5064e5a062a1a03ca6f92baf5bf545d36a0f"
+  },
+  {
+    "profile": "p384",
+    "alg": -35,
+    "signingInputSha256": "099825e8af73f71a1e28ac0b0adf76b2b0a9f7f90f7ee11a7bb71bd6ed9cc6d4",
+    "envelopeSha256": "f59ce3ec80784f5ee7e16bba2f65642deb63be49e715298c877983fd3ad14ce5"
+  },
+  {
+    "profile": "p521",
+    "alg": -36,
+    "signingInputSha256": "5c42aed850eb5db333044d2f2c72418c4d6b92e0b12ec58b77c874be765c83ef",
+    "envelopeSha256": "0c098d337690110520e7692caf831712613d4bd72106e41ce8c00ff3f9c3a5cc"
+  },
+  {
+    "profile": "ed25519",
+    "alg": -8,
+    "signingInputSha256": "cc29ae23a9e6ffaddcdb056ad85b31db774f95b573a713c507f798deb06b822d",
+    "envelopeSha256": "eddcf63ec73e07a0dbbb530697b3f0740a41d0eca2b068bb6d1da90ede980c43"
+  },
+  {
+    "profile": "ed448",
+    "alg": -8,
+    "signingInputSha256": "cc29ae23a9e6ffaddcdb056ad85b31db774f95b573a713c507f798deb06b822d",
+    "envelopeSha256": "a72be0492dee68de1a0922105ed511ab3bdec0c046a80544d6e4617ec09864ad"
+  },
+  {
+    "profile": "rsa-sha256",
+    "alg": -257,
+    "signingInputSha256": "17a870c0e1d9a8a6865fc4a8117f96bf59a739b09d76b273db9515de61f1bc68",
+    "envelopeSha256": "64899b7edacff23ec8488bebd5a966f68989a7b18af2ef32ef0c14d1a5ebd563"
+  },
+  {
+    "profile": "rsa-sha384",
+    "alg": -258,
+    "signingInputSha256": "cec8650ea51c66483906aa34a6de96dad743cc82487d0eaa2630a602493c5925",
+    "envelopeSha256": "2599dc33b1cd6b8ba246c129a0d151d61883caa6cfd69b1def8da4ba57d34270"
+  },
+  {
+    "profile": "rsa-sha512",
+    "alg": -259,
+    "signingInputSha256": "01377d948d013eb9ee2623ef6644e0279d8eb29778c894b1373d2b5a11be9408",
+    "envelopeSha256": "31d7dbd088875756d0446501a8e3e9ccf102be7c94e86e5227943dedc6a31108"
+  },
+  {
+    "profile": "sha256-rsa-MGF1",
+    "alg": -37,
+    "signingInputSha256": "7248d96d095230601ed7ff927dff896eb5980ac11e800de02392baf10dcc7dbe",
+    "envelopeSha256": "048514cf7483c17cec08c376f788a1edbaefaa00f4cf25f32842d5be081d7e44"
+  },
+  {
+    "profile": "sha384-rsa-MGF1",
+    "alg": -38,
+    "signingInputSha256": "73998c09b8800bc613bd3d324b5cad125c4cb7dc98e2c0b51ef99230f7be786e",
+    "envelopeSha256": "7feead63e456d7125feda2133a5b4c7d2c10583af9b1712f9954245dccba5d48"
+  },
+  {
+    "profile": "sha512-rsa-MGF1",
+    "alg": -39,
+    "signingInputSha256": "264d71cadacd566049e6b7d460a2c885b6313423bf0e1f1ff56653f95eeee49e",
+    "envelopeSha256": "7dafca47aace17061e9d2da7c2e9f0150873d6261e82d78a2a0f8470e35bfd6f"
+  },
+  {
+    "profile": "ml-dsa-44",
+    "alg": -48,
+    "signingInputSha256": "0901d5217110adb1cc84d5424f7197237b33cfc00f252b39547907ef2b35a2a2",
+    "envelopeSha256": "d8d684f72ff4c683203ca2f37403a79c815fb0b0c7a210f2b8c582338de732ea"
+  },
+  {
+    "profile": "ml-dsa-65",
+    "alg": -49,
+    "signingInputSha256": "80e6014b68657ae4f7fc09dbf2b494e694277288c41fba9268cceef466e53cf5",
+    "envelopeSha256": "fc0b0e2de64ecf0b2317a3ecbe9f91383b4dad6a790c30dbf522c1581a7fbefe"
+  },
+  {
+    "profile": "ml-dsa-87",
+    "alg": -50,
+    "signingInputSha256": "b724fc5332212fab99293eca24281a59a8b0d0008d370229aa5d4652c4eacee0",
+    "envelopeSha256": "6ba4a8672224256addd2d4b66d32005eb6d9790f2807dbfd8c787114f767c5a8"
+  },
+  {
+    "profile": "slh-dsa-sha2-128s",
+    "alg": "slh-dsa-sha2-128s",
+    "signingInputSha256": "4a425d86f12864dd43dac97e8bd8e2134f9e33ccaf2f16b8be9029ada9e74a5b",
+    "envelopeSha256": "fc6b80b6ac349d4f41ca4953b4d4c6334afad46506ac166302c1edb7bb9bc054"
+  },
+  {
+    "profile": "slh-dsa-sha2-128f",
+    "alg": "slh-dsa-sha2-128f",
+    "signingInputSha256": "ecf6733f28a093e468d1705ea0779f1200b5116cc188c12bb9da619a2fb2770a",
+    "envelopeSha256": "dcb7a59fa7cafd67c424af17ede6ec00ff2b54d1d1ff20dff57d5dee547edc8a"
+  },
+  {
+    "profile": "slh-dsa-sha2-192s",
+    "alg": "slh-dsa-sha2-192s",
+    "signingInputSha256": "ca4fb6f89dfbac86596d3b697c6e6eceab83f21fe2907496fffa2947d466691c",
+    "envelopeSha256": "127d856460386e467d4118d1bcca6e0e1775102c789cd3cd7f5f35b6e94ba2cb"
+  },
+  {
+    "profile": "slh-dsa-sha2-192f",
+    "alg": "slh-dsa-sha2-192f",
+    "signingInputSha256": "bd77c0239c4d8048b00509181d5e783d5f48830624ac76b4ea1ad4c51fb39c90",
+    "envelopeSha256": "35a97426319123d9065059b66c97a3747ba1a903a82f191296694d56c63558a7"
+  },
+  {
+    "profile": "slh-dsa-sha2-256s",
+    "alg": "slh-dsa-sha2-256s",
+    "signingInputSha256": "f94df0bf48c819aaa13edeb6a20031ea8ee611b628ea07e52db872afb45a8a3b",
+    "envelopeSha256": "408d430b5ccda2b26e63ea5d7707d90cfb5d5688a2bc8d952e907053329b2e3d"
+  },
+  {
+    "profile": "slh-dsa-sha2-256f",
+    "alg": "slh-dsa-sha2-256f",
+    "signingInputSha256": "f8c4e69921ae14a87cd7f1834c1359277b568bd956e9e4237694b1625133b980",
+    "envelopeSha256": "e10be3673016094280d1afcb7994c9ffa3ed79890e45b79bd2952942126cc9dc"
+  },
+  {
+    "profile": "slh-dsa-shake-128s",
+    "alg": "slh-dsa-shake-128s",
+    "signingInputSha256": "b49010c3d4328fdc9eeccf54406f0b36069644662aa57b96ca6b932be24cfab1",
+    "envelopeSha256": "97881027a92c7477521f19e16823489fd21673610f39f31104926630e51e3582"
+  },
+  {
+    "profile": "slh-dsa-shake-128f",
+    "alg": "slh-dsa-shake-128f",
+    "signingInputSha256": "10cad9514206dfd8474b667d9047e7f97b942bd6a84705a75883a57310a8d60e",
+    "envelopeSha256": "1885b8aad7ae116893e397bdec46253c4ba521d5a6b0414d28d1a6d6f4d078eb"
+  },
+  {
+    "profile": "slh-dsa-shake-192s",
+    "alg": "slh-dsa-shake-192s",
+    "signingInputSha256": "741176460b887e8f5bdab024b63d1d724d6e22e06d5ea5149931e1acccd37ab3",
+    "envelopeSha256": "a39568e0fc080df35367095ebbfd635e0243f0d63aa3a2da414ffbd3ecb634ef"
+  },
+  {
+    "profile": "slh-dsa-shake-192f",
+    "alg": "slh-dsa-shake-192f",
+    "signingInputSha256": "71c8f12490fff535228d7bb964540ea5cc28a247f12ca3543b740d10399cb9df",
+    "envelopeSha256": "9a6229011c7565ab644afe9a2e6e394984ff0329b071c1ad92fd5b10a702af18"
+  },
+  {
+    "profile": "slh-dsa-shake-256s",
+    "alg": "slh-dsa-shake-256s",
+    "signingInputSha256": "7c7aa40c489be1170fddfa2e920954d0855f248bb857ae746626a52de957f038",
+    "envelopeSha256": "205195b5daccf42a2217fdf6e9821783b34e3ff5c7c0298fe3a231b6d55fd038"
+  },
+  {
+    "profile": "slh-dsa-shake-256f",
+    "alg": "slh-dsa-shake-256f",
+    "signingInputSha256": "190d26f484b86ee2a24375c3a1da47463d3d8875017223dcc3d728f8db27a660",
+    "envelopeSha256": "49375aff722fb89468ff621a9b43153255c1ca1c82231ffb57d0bacdd2e07b8a"
+  },
+  {
+    "profile": "hash-ml-dsa-44-with-sha512",
+    "alg": "hash-ml-dsa-44-with-sha512",
+    "signingInputSha256": "caf597cf1a5d2ad21fcd0005bee3f0ed732703da615ccc81c836fd8f1ffaf4f6",
+    "envelopeSha256": "f4d9c8db439be3cc4bde38c98780093b24eb91cb55896a77e1ded17266dd8726"
+  },
+  {
+    "profile": "hash-ml-dsa-65-with-sha512",
+    "alg": "hash-ml-dsa-65-with-sha512",
+    "signingInputSha256": "db5167ca140d9fa854abd65369fef44ffcb81158b4b41ef4e724e673d3a8ce9b",
+    "envelopeSha256": "c259cc8b3ded7f5e1f7bd0867c8f6a16e3060f60e9bb2923b4ae68ad01a44e2a"
+  },
+  {
+    "profile": "hash-ml-dsa-87-with-sha512",
+    "alg": "hash-ml-dsa-87-with-sha512",
+    "signingInputSha256": "a4707e2c8a9e5c56d1b0174d1afabe1894b5ae940fe3789711cf4879e3d65643",
+    "envelopeSha256": "91d0d50d0ff96b049cb04f2fc94b65d57f734fe828ee03609513822789588fbf"
+  },
+  {
+    "profile": "hash-slh-dsa-sha2-128s-with-sha256",
+    "alg": "hash-slh-dsa-sha2-128s-with-sha256",
+    "signingInputSha256": "69b7e2760478988f61ed27ba017721ee79147f4f1c79df64de5d2242c85293d6",
+    "envelopeSha256": "1a98f2a55c3a403354434903b1614369d4a7b4ff8b0b7b839155042a5aed93b5"
+  },
+  {
+    "profile": "hash-slh-dsa-sha2-128f-with-sha256",
+    "alg": "hash-slh-dsa-sha2-128f-with-sha256",
+    "signingInputSha256": "5281101f8b7a1accff5a67399238da489d9872f96917d59239853d5a59b263e6",
+    "envelopeSha256": "f66a005a1c28f5ca11d3d3547597849d45e248f4aeb3815883d3c4c2fbcdb08b"
+  },
+  {
+    "profile": "hash-slh-dsa-sha2-192s-with-sha512",
+    "alg": "hash-slh-dsa-sha2-192s-with-sha512",
+    "signingInputSha256": "9c8abe94224318007591e79033bbf6bbbb02933c5d29b44efa79c2c197b1149e",
+    "envelopeSha256": "b690b1354725ab1aafe734a01110f673ee6f367b3a4a2b354c586940fa33b448"
+  },
+  {
+    "profile": "hash-slh-dsa-sha2-192f-with-sha512",
+    "alg": "hash-slh-dsa-sha2-192f-with-sha512",
+    "signingInputSha256": "d4c6d18e278a3964768bd7f0f690b234a5f9e73f6a3ea6d88cd789779f970a39",
+    "envelopeSha256": "8c08f40adf3ea8d8e5fd756d4489508701fb1366916bed02d9362be02eb723eb"
+  },
+  {
+    "profile": "hash-slh-dsa-sha2-256s-with-sha512",
+    "alg": "hash-slh-dsa-sha2-256s-with-sha512",
+    "signingInputSha256": "63ff2576caf1551a1bfd5ab5cff7c310890be14592865b53ebc4758a1863a5ef",
+    "envelopeSha256": "403f3afc62e4e31f24115b4eca424073deb410ab598c7ea7cb30f937806f6a4f"
+  },
+  {
+    "profile": "hash-slh-dsa-sha2-256f-with-sha512",
+    "alg": "hash-slh-dsa-sha2-256f-with-sha512",
+    "signingInputSha256": "7af2bd596800d03db673644260a3176a2be725b3c1d64c7fd2cee32f1b8e862e",
+    "envelopeSha256": "9272a36f6e578eed9fa4b230f04cbb544c5bba2953a3c99077719db57a39c932"
+  },
+  {
+    "profile": "hash-slh-dsa-shake-128s-with-shake128",
+    "alg": "hash-slh-dsa-shake-128s-with-shake128",
+    "signingInputSha256": "8fa8edd4c2183522a1ab801dd4168b76eaa8b2011a083dd0d0e65379f21beeac",
+    "envelopeSha256": "2b7c7860179c29c1b651faacb4b7e2d3a33bb5dfe167e9845537037781578234"
+  },
+  {
+    "profile": "hash-slh-dsa-shake-128f-with-shake128",
+    "alg": "hash-slh-dsa-shake-128f-with-shake128",
+    "signingInputSha256": "91137c346d25cea7ddc0eddeeadedb56f58abe084ba817d61ba72b984daeace9",
+    "envelopeSha256": "7dc4082e7637f2b0b446ff940a1219dc1ab950acc880ece2a57698e71d8d0401"
+  },
+  {
+    "profile": "hash-slh-dsa-shake-192s-with-shake256",
+    "alg": "hash-slh-dsa-shake-192s-with-shake256",
+    "signingInputSha256": "00fe20eea3419b38e5237ff65f65449484c85a9a816d73261db06097786c71ba",
+    "envelopeSha256": "825b864d196d885d082f43bad7c98cd10fcfaeeff7751d91b3042654b8ab2f8f"
+  },
+  {
+    "profile": "hash-slh-dsa-shake-192f-with-shake256",
+    "alg": "hash-slh-dsa-shake-192f-with-shake256",
+    "signingInputSha256": "ffff40c9a1873cc69eb1910e08123466630c7875f9c4efa3e31dfabfb2a2bc03",
+    "envelopeSha256": "fe6689fb2451ff0204bf65ce098f3d338d04f8950e1e60942e960fa1f9ac1d41"
+  },
+  {
+    "profile": "hash-slh-dsa-shake-256s-with-shake256",
+    "alg": "hash-slh-dsa-shake-256s-with-shake256",
+    "signingInputSha256": "1ef10fcd9443556a2dfed37690f5c68a1b1ff425f0d1979b107177a50ff67d3c",
+    "envelopeSha256": "dbce7074b019e9fa08a985bb1c78c1edd111ca2a1ea63fd60a6995f8ca5ff88a"
+  },
+  {
+    "profile": "hash-slh-dsa-shake-256f-with-shake256",
+    "alg": "hash-slh-dsa-shake-256f-with-shake256",
+    "signingInputSha256": "9063dd4b5b8fe94a56290549c798880f3281d4509522f76d88568310245bdf6d",
+    "envelopeSha256": "f3bfa024cfe46b190845bb970859a1b3f41a922660c7864d1f87e7dba6f383a4"
+  },
+  {
+    "profile": "mldsa44-rsa2048-pss-sha256",
+    "alg": "mldsa44-rsa2048-pss-sha256",
+    "signingInputSha256": "2d70925526d098d666edf845103b3fc97da98eb4954bc9749e642c89e5aabd65",
+    "envelopeSha256": "c47065fb098efdf2c52c7205b58cbdaef3a0bd45bed46783ddaf8663b607faa7"
+  },
+  {
+    "profile": "mldsa44-rsa2048-pkcs15-sha256",
+    "alg": "mldsa44-rsa2048-pkcs15-sha256",
+    "signingInputSha256": "42e96e7a9aa5807525e4c98eef0edeaea7d6de6c675516fc591e9809250b7a95",
+    "envelopeSha256": "545c7aac20db93ac70bb21b909ac0bc0b8cad36289496d9ae967724c5fddb749"
+  },
+  {
+    "profile": "mldsa44-ed25519-sha512",
+    "alg": "mldsa44-ed25519-sha512",
+    "signingInputSha256": "d3e236ba73d587cb5a2511e5b905abd2be86810efeadbb19aadd453515f20baf",
+    "envelopeSha256": "f56ee6344eeb7e29936855cf7a1bf76d7c750a99fa65b77e4c0d48e5c6ace5d3"
+  },
+  {
+    "profile": "mldsa44-ecdsa-p256-sha256",
+    "alg": "mldsa44-ecdsa-p256-sha256",
+    "signingInputSha256": "e262e75e62c9d5f8ad140c6576112f93399a647158b317bd0b6494339c674d50",
+    "envelopeSha256": "6e04213835792bcb3aca79ca24d6b5a5cc62d9c4b21cb8dbdb718038e57deb59"
+  },
+  {
+    "profile": "mldsa65-rsa3072-pss-sha512",
+    "alg": "mldsa65-rsa3072-pss-sha512",
+    "signingInputSha256": "41ba7b77d6bc758b3c3c88a14e7091f16b86fab260852292212cdee7c958e3dd",
+    "envelopeSha256": "a9e86ea46c201a03c845dcd059f2f9de8eb9958af7e4121f2af12dded55afe3f"
+  },
+  {
+    "profile": "mldsa65-rsa3072-pkcs15-sha512",
+    "alg": "mldsa65-rsa3072-pkcs15-sha512",
+    "signingInputSha256": "3a2457bff08c7e658b67deead665dd46353bc7a4ced5fd5ce10ce734c61ce883",
+    "envelopeSha256": "6cdbecadc21e4c8a90cec4f9aba2e0a4427c4fc59c729269fd5a3778744b36ff"
+  },
+  {
+    "profile": "mldsa65-rsa4096-pss-sha512",
+    "alg": "mldsa65-rsa4096-pss-sha512",
+    "signingInputSha256": "baefd0ecbb26d28a6ae853774a6537cedc343e7995ba3c30cf40424dc650c8b5",
+    "envelopeSha256": "3fc5f5182b9d7537a292258aed71ead5190a9ba19f8ae8a48f5c9a90c0dafb52"
+  },
+  {
+    "profile": "mldsa65-rsa4096-pkcs15-sha512",
+    "alg": "mldsa65-rsa4096-pkcs15-sha512",
+    "signingInputSha256": "830b4688b8534107699ece7659a6bc69d10a315b7a0384de018b4cba1fd1be5f",
+    "envelopeSha256": "1963789be569b247a7778341fd2d05f20e9c2e1da47e3fbc395d28f6230d42c6"
+  },
+  {
+    "profile": "mldsa65-ecdsa-p256-sha512",
+    "alg": "mldsa65-ecdsa-p256-sha512",
+    "signingInputSha256": "b67f3b5f96b4a87eeda5200b8e4f8c86f8d7edcd56ea6bd958edfeddd7daebd5",
+    "envelopeSha256": "e44ac0eeb734660d5e599231730e1691075a6d46d1bc7a5b8e030f724079f487"
+  },
+  {
+    "profile": "mldsa65-ecdsa-p384-sha512",
+    "alg": "mldsa65-ecdsa-p384-sha512",
+    "signingInputSha256": "4d57ce937e59753238d440ce97033c5cf6f289bcca1721cdb9ceeca993a39a3a",
+    "envelopeSha256": "53a70e4fd9b6655205081bb6d2120270b2968894c0bbf9fd8ba7cc3aa145eed9"
+  },
+  {
+    "profile": "mldsa65-ecdsa-brainpoolp256r1-sha512",
+    "alg": "mldsa65-ecdsa-brainpoolp256r1-sha512",
+    "signingInputSha256": "860ef495e1f623e1a1290f8dc9d1f6b2fc1bec807aa14e32fe178b6c6fa5c19d",
+    "envelopeSha256": "f0d4cb209f89fa273fc212d98fa07af1465a4c13f3248c3ffd5a7a637241ddf8"
+  },
+  {
+    "profile": "mldsa65-ed25519-sha512",
+    "alg": "mldsa65-ed25519-sha512",
+    "signingInputSha256": "d354b0b2252510945b7cae078ad9e217295c44dea2246b36855957f56f882c68",
+    "envelopeSha256": "a91a0a2f7205e54b81502f3cabf75d472319738db2cbbc0435dcbfe24eee35e2"
+  },
+  {
+    "profile": "mldsa87-ecdsa-p384-sha512",
+    "alg": "mldsa87-ecdsa-p384-sha512",
+    "signingInputSha256": "d5aa10f9ac8664180d4b72ccde7e442f61ba9b640e6424f28ba8cbe9d5bc185b",
+    "envelopeSha256": "0348072f4a229dc1c2f5fd7d4ba92ab6cfa21c738c4f4c59cb7face1a979f15b"
+  },
+  {
+    "profile": "mldsa87-ecdsa-brainpoolp384r1-sha512",
+    "alg": "mldsa87-ecdsa-brainpoolp384r1-sha512",
+    "signingInputSha256": "67e537d382862a69bf0543ed1f8042e2faa66cd6e83a18a723c7fbc54b6c8b0d",
+    "envelopeSha256": "ae07d6b5abe4d9baad5462fc29f82b849e2671de503122a91f0e40de06fda934"
+  },
+  {
+    "profile": "mldsa87-ed448-shake256",
+    "alg": "mldsa87-ed448-shake256",
+    "signingInputSha256": "e9d71f7e0f6be62cfd75ecd72e301d9a57ae061a94a52ee87f7e32dda04fdae9",
+    "envelopeSha256": "3fd839428f82c114757704e0b6a1915dbf5895e5a65102fed9a4a2b6f3b3189e"
+  },
+  {
+    "profile": "mldsa87-rsa3072-pss-sha512",
+    "alg": "mldsa87-rsa3072-pss-sha512",
+    "signingInputSha256": "c2c657187532bccf93fc4750548ebc8c457a67443e13f5bdf8a32f69948109be",
+    "envelopeSha256": "d505aec54b4a8cac0b9758f2de7a92624b8ae299a17ec99132af630d45e43f14"
+  },
+  {
+    "profile": "mldsa87-rsa4096-pss-sha512",
+    "alg": "mldsa87-rsa4096-pss-sha512",
+    "signingInputSha256": "cb42ff8e2bd27933e2b7f26bd7080a27fe0819ea2c1d7865e5ce528415813655",
+    "envelopeSha256": "d6f33d7eaddf7fcc42f8d24db550e6ea2e15df1ae2e86a9f807ef972c42e1988"
+  },
+  {
+    "profile": "mldsa87-ecdsa-p521-sha512",
+    "alg": "mldsa87-ecdsa-p521-sha512",
+    "signingInputSha256": "c9c191b73310da6d10724078b3cb23e484445be69d88a9755d676dbcdf98a529",
+    "envelopeSha256": "9d066273ea44f6db3a3e94c8c7663b0a99f06c06abc12de64345a320b2ce3bc9"
+  }
+]

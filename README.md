@@ -96,7 +96,7 @@ npm install @vanaheimr/dcc @vanaheimr/metrological-cbor
 ```
 
 - **Entry points:**
-  - `@vanaheimr/dcc` — core DCC/D-SI domain model, XML/XSD/Schematron validators, `DCCXmlSignature` & `DCCMcborSignature` signers/verifiers, `mCBOR-DCC` codec, and GUM/Monte Carlo/calibration/conformity/Eichrecht metrology (`@vanaheimr/metrological-cbor` `^0.14.0` is the **only** runtime dependency).
+  - `@vanaheimr/dcc` — core DCC/D-SI domain model, XML/XSD/Schematron validators, `DCCXmlSignature` & `DCCMcborSignature` signers/verifiers, `mCBOR-DCC` codec, and GUM/Monte Carlo/calibration/conformity/Eichrecht metrology (direct dependencies `@vanaheimr/metrological-cbor` `^0.15.0` and `@vanaheimr/cose` `^0.19.0`).
   - `@vanaheimr/dcc/crypto` — optional key generation, SPKI/PKCS#8/encrypted PEM import & export, and cryptographic providers (`DCCKey`) backed by standard WebCrypto and bundled `@noble/curves`, `@noble/hashes`, and `@noble/post-quantum`.
 - **Module format:** ESM (`dist/index.js`, `dist/crypto.js`) with TypeScript declarations. CommonJS code can load it with `require()`. TypeScript projects that compile to CommonJS need `module: node20` or `nodenext`.
 - **Environments:** Node.js `>= 24.11.0`, Browsers, Web Workers, Deno, Cloudflare Workers (`platform: "neutral"`).
@@ -390,6 +390,8 @@ instructions are unsupported.
 ---
 
 ### 4. Lossless `mCBOR-DCC (v1)`, `COSE_Sign` (Tag `98`), and XMLDSig Preservation
+
+[`@vanaheimr/cose`](https://github.com/Vanaheimr/COSE.TS) handles COSE headers, envelopes and `Sig_structure` for certificates and detached audit proofs. DCC keeps its [59 signature profiles](https://github.com/Vanaheimr/DCC.TS/blob/master/docs/cose.md), asynchronous key providers and trust policies. Browser builds must resolve both direct dependencies and the transitive `@noble/*` imports of COSE.TS.
 
 ```ts
 import { DCCMcborSignature, DCCXmlSignature, DigitalCalibrationCertificate } from '@vanaheimr/dcc';
@@ -1013,7 +1015,7 @@ before rounding. It supplies neither a confidence bound nor a new status.
 | `src/dsi/` | Complete PTB D-SI `v2.3.0` domain model (`DSIUnit`, `DSIUnitPid`, `DSIQuantityKindPid`, all 7 GUM uncertainty classes including exact `DSICovarianceMatrix.isPositiveSemidefinite()`, arbitrary-exponent decimal helpers, and all 11 D-SI quantity/list classes). |
 | `src/dcc/` | Complete PTB DCC `v3.4.0` certificate domain model (`DigitalCalibrationCertificate`, `DCCAdministrativeData`, `DCCMeasurementResultList`, formulas, lists, uncertainties, contacts, hashes, binary documents). |
 | `src/signatures/` & `src/crypto.ts` | W3C XMLDSig canonicalization, signing, co-signing, and verification (`DCCXmlSignature`), plus Node + Browser WebCrypto/Noble key providers (`DCCKey`) across all 59 standalone/composite `DCCSignatureAlgorithm` identifiers. |
-| `src/mcbor/` | Modular RFC 8949 deterministic `mCBOR-DCC (v1)` codec (`toMcborBytes`, `fromMcborBytes`, `parseAuto`, `toMcborJson`) and RFC 9052 `COSE_Sign` (Tag `98`) multi-signatures (`DCCMcborSignature`) with zero-duplication XMLDSig preservation. |
+| `src/mcbor/` | Modular RFC 8949 deterministic `mCBOR-DCC (v1)` codec (`toMcborBytes`, `fromMcborBytes`, `parseAuto`, `toMcborJson`) and RFC 9052 `COSE_Sign` (Tag `98`) multi-signatures (`DCCMcborSignature` via `@vanaheimr/cose`) with zero-duplication XMLDSig preservation. |
 | `src/audit/` | Versioned XMLDSig and COSE audit reports, trust profiles, detached reviewer signatures, portable evidence packages and acceptance policies (`DCCAuditReport`, `DCCTrustProfile`, `DCCAuditSignature`, `DCCAuditPackage`, `DCCAuditPolicy`). |
 | `src/metrology/` | `@vanaheimr/metrological-cbor` (IANA CBOR Tag 44252) bridges, Eichrecht `<si:hybrid>` builders, pure `bigint` Type A sample statistics, calibration curves & MPE (`DCCCalibrationCurve`), GUM & Supplements 1/2 Monte Carlo propagation (`DCCGum`, `DCCMonteCarlo`), JCGM 106 / ILAC-G8 conformity & decision rules (`DCCConformity`, `DCCDecisionRule`, `DCCJointConformity`), and schema-aware JSON/mCBOR certificate projections. |
 
