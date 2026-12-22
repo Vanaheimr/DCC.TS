@@ -55,7 +55,8 @@ security issues, not merely bugs:
   use.** `parseXml` strictly prohibits `<!DOCTYPE` and `<!ENTITY` declarations
   (`ERR_XML_DTD_PROHIBITED`, zero external entity resolution) and bounds
   document size, nesting depth, and attribute counts. `DCCSchema.validate`
-  operates completely offline with zero network requests. Any bypass of these
+  operates completely offline with zero network requests. Processing cost must
+  stay proportionate to the input within the default limits. Any bypass of these
   guards or algorithmic complexity blowup (ReDoS, billion-laughs-style
   amplification, infinite recursion) is a vulnerability.
 - **Schema-validation bypasses.** Accepting an XML document as XSD-valid when
@@ -74,6 +75,19 @@ security issues, not merely bugs:
   policies, mishandling exclusive canonicalization or enveloped/XPath Filter
   2.0 subtraction, or unsafe DER / SPKI / PKCS#8 key parsing in
   `@vanaheimr/dcc/crypto`.
+- **`COSE_Sign` verification bypasses.** Accepting a modified or untrusted
+  `COSE_Sign` (CBOR Tag 98) envelope in `DCCMcborSignature.verify`, ignoring
+  external AAD, honoring algorithm or critical headers from the unprotected
+  bucket, or accepting an `x5chain` leaf key that differs from the signing key.
+- **mCBOR-DCC decoding defects.** Accepting non-deterministic or malformed CBOR
+  as a valid certificate, exceeding `maxInputBytes`, `maxSignatures` or the
+  decoder limits, or losing data between DCC-XML and mCBOR-DCC.
+- **Confusing evidence with trust.** Reporting `authenticated` without a
+  caller-supplied trusted key, or reporting a skipped check as `valid`.
+- **Audit report, package, and policy bypasses.** Loading keys, trust profiles
+  or policies from the evidence under review, accepting a package whose replay
+  differs from the signed report, missing a required reviewer, or returning
+  `accepted: true` in `DCCAuditPolicy` despite a failed check or decision rule.
 - **Misencoding free text as metrological readings.** Projecting prose strings
   (such as `"1 h"` in a comment or description) into CBOR Tag 44252 readings
   during JSON/CBOR certificate projection.

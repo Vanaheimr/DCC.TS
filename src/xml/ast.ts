@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 
+import { namespaceRecord } from './scope.js';
+
 export const XML_NAMESPACE_URI   = 'http://www.w3.org/XML/1998/namespace';
 export const XMLNS_NAMESPACE_URI = 'http://www.w3.org/2000/xmlns/';
 
@@ -149,9 +151,9 @@ export interface CreateXmlElementOptions {
     readonly location?:              XmlLocation | undefined;
 }
 
-const DEFAULT_IN_SCOPE: Readonly<Record<string, string>> = Object.freeze({
+const DEFAULT_IN_SCOPE: Readonly<Record<string, string>> = Object.freeze(namespaceRecord({
     xml: XML_NAMESPACE_URI,
-});
+}));
 
 /**
  * Constructs a frozen {@link XmlText} node.
@@ -196,7 +198,7 @@ export function createXmlElement(name: QName, options?: CreateXmlElementOptions)
 
     const needsElementBinding = name.namespaceUri.length > 0 && scope[name.prefix] !== name.namespaceUri;
     if (nsDecls.length > 0 || needsElementBinding) {
-        const nextScope: Record<string, string> = { ...scope };
+        const nextScope = namespaceRecord(scope);
         if (needsElementBinding) {
             nextScope[name.prefix] = name.namespaceUri;
         }
@@ -375,7 +377,8 @@ export function resolveLexicalQName(
     if (prefix.length === 0 || localName.length === 0 || localName.includes(':')) {
         return undefined;
     }
-    const ns = contextElement.inScopeNamespaces[prefix];
+    const scope = contextElement.inScopeNamespaces;
+    const ns    = Object.hasOwn(scope, prefix) ? scope[prefix] : undefined;
     if (ns === undefined) {
         return undefined;
     }

@@ -18,7 +18,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-    DCCSchema, DCCSchemaError, DCCValidationError, DCCValidationResult, DCCXmlError,
+    DCCSchema, DCCSchemaError, DCCValidationError, DCCValidationResult, DCCXmlError, DCCXmlSignature,
     DigitalCalibrationCertificate as Certificate, isValidXsdDateTime, parseXml,
 } from '../../src/index.js';
 import { DCCKey } from '../../src/crypto.js';
@@ -64,6 +64,7 @@ describe('source validation before model construction', () => {
         ['unknown element', xml.replace('<dcc:items>', '<dcc:unknown/><dcc:items>')],
         ['duplicate xs:all member', xml.replace('<dcc:items>', '<dcc:items/><dcc:items>')],
         ['out of order', reading.replace(value, '').replace('</si:unit>', '</si:unit>' + value)],
+        ['non-XML whitespace between elements', xml.replace('<dcc:items>', '\u00A0<dcc:items>')],
         ['unknown attribute', xml.replace('<dcc:items>', '<dcc:items extra="test">')],
     ])('rejects %s through every strict XML entry point', (_, input) => {
         const document = parseXml(input);
@@ -74,6 +75,14 @@ describe('source validation before model construction', () => {
         }
         expect(() => Certificate.parseAuto(new TextEncoder().encode(input), { xml: { strict: true } }))
             .toThrow(DCCValidationError);
+    });
+
+    it('refuses to sign text that only JavaScript treats as whitespace', async () => {
+        const signingKey = await DCCKey.generateKey('ed25519');
+        const input = xml.replace('<dcc:items>', '\u3000<dcc:items>');
+        expect(DCCSchema.validate(input).findings[0]).toMatchObject({ source: 'XSD', code: 'XSD_UNEXPECTED_TEXT' });
+        await expect(DCCXmlSignature.sign(input, { signingKey })).rejects.toMatchObject({ code: 'ERR_SIGNATURE_INVALID' });
+        await expect(DCCXmlSignature.sign(xml, { signingKey })).resolves.toContain('Signature');
     });
 
     it('preserves parser errors and resource limits', () => {

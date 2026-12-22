@@ -62,8 +62,15 @@ Until 1.0.0 the public API may change in minor releases.
   for the bundled Vanaheimr 3.4.0-rc.4 profile, with rule IDs, roles, XML paths
   and messages in Node and browsers.
 
+### Security
+
+- Share namespace scopes between XML elements during parsing, exclusive canonicalization, serialization and mCBOR conversion. A document of less than 500 kB could previously exhaust a 2 GB heap within the default limits and before signature verification.
+- Match repeated XSD content models and remove indentation in linear time. 5,000 repeated elements previously took more than 30 seconds to validate.
+
 ### Fixed
 
+- Treat only space, tab, carriage return and line feed as XML whitespace. Other Unicode spaces such as U+00A0 between elements are now XSD errors, and a syntax error outside the root element.
+- Reject undeclared namespace prefixes that match `Object.prototype` members, such as `constructor`, and accept a declared `__proto__` prefix.
 - Apply the same XSD 1.0 calendar checks in DCC, D-SI and XSD validation. Reject year zero, padded extended years, impossible dates, invalid offsets and non-zero fractions at 24:00:00.
 
 ### Changed
@@ -76,6 +83,7 @@ Until 1.0.0 the public API may change in minor releases.
 ### Documentation
 
 - Restructure `README.md` with a table of contents, consistent lifecycle vs. metrology/conformity chapters, absolute repository links for npm rendering, and complete coverage of Schematron, `@vanaheimr/dcc/crypto`, `mCBOR-DCC (v1)`, GUM/Monte Carlo, calibration curves, and JCGM 106 / ILAC-G8 conformity; update `AGENTS.md` module map and invariants.
+- Describe `src/audit/` and the release status in `README.md`, add COSE, mCBOR-DCC and audit evidence to the scope in `SECURITY.md`, and document the typed error and XML lexical rules in `CONTRIBUTING.md`.
 
 ## [0.3.0] - 2026-12-21
 

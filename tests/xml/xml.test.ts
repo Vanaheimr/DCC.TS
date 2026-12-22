@@ -177,4 +177,40 @@ describe('Safe XML parser and deterministic writer', () => {
             expect.objectContaining({ code: 'ERR_XML_LIMIT_EXCEEDED' }),
         );
     });
+
+    it('treats only the four XML whitespace characters as blank', () => {
+        const nbsp = '\u00A0';
+        expect(() => parseXml(`<a/>${nbsp}`)).toThrow(expect.objectContaining({ code: 'ERR_XML_SYNTAX' }));
+        expect(parseXml('<a> \t\r\n<b/>\n</a>').root.children).toHaveLength(1);
+        for (const text of [nbsp, '&#xA0;', '\u3000', '\u2028']) {
+            expect(parseXml(`<a>${text}<b/></a>`).root.children).toHaveLength(2);
+        }
+    });
+
+    it('never resolves namespace prefixes through Object.prototype', () => {
+        const unbound = expect.objectContaining({ code: 'ERR_XML_NAMESPACE_UNBOUND' }) as Error;
+        for (const name of ['constructor', 'toString', '__proto__']) {
+            expect(() => parseXml(`<${name}:a/>`)).toThrow(unbound);
+            expect(() => parseXml(`<a ${name}:b="1"/>`)).toThrow(unbound);
+            expect(resolveLexicalQName(createXmlElement(qname('', 'a')), `${name}:b`)).toBeUndefined();
+
+            const source = `<${name}:a xmlns:${name}="urn:x"><${name}:b/></${name}:a>`;
+            const { root: declared } = parseXml(source);
+            expect(declared.name.namespaceUri).toBe('urn:x');
+            expect(resolveLexicalQName(declared, `${name}:b`)?.namespaceUri).toBe('urn:x');
+            expect(serializeXml(declared, { pretty: false })).toBe(source);
+        }
+    });
+
+    it('restores shadowed and reset namespace bindings after each element', () => {
+        const source = '<a xmlns="urn:1" xmlns:p="urn:1"><b xmlns="" xmlns:p="urn:2"><p:c/></b><p:d/><e/></a>';
+        const { root: outer } = parseXml(source);
+        const [b, d, e] = childElements(outer);
+        expect(b?.inScopeNamespaces).toEqual({ xml: 'http://www.w3.org/XML/1998/namespace', p: 'urn:2' });
+        expect(b && childElements(b)[0]?.name.namespaceUri).toBe('urn:2');
+        expect(d?.name.namespaceUri).toBe('urn:1');
+        expect(e?.name.namespaceUri).toBe('urn:1');
+        expect(e?.inScopeNamespaces).toBe(outer.inScopeNamespaces);
+        expect(serializeXml(outer, { pretty: false })).toBe(source);
+    });
 });

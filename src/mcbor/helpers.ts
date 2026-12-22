@@ -34,7 +34,6 @@ import type {
 import { DCCMcborError } from '../errors.js';
 import {
     XML_NAMESPACE_URI,
-    createXmlElement,
     qname,
     xmlAttribute,
     xmlComment,
@@ -44,6 +43,7 @@ import {
     type XmlNamespaceDeclaration,
     type XmlNode,
 } from '../xml/ast.js';
+import { NamespaceBindings, NamespaceScope, scopedElement } from '../xml/scope.js';
 
 export type CborEntry = cbor.CborEntry;
 export type CborMap   = cbor.CborMap;
@@ -391,13 +391,13 @@ const ROOT_XML_PREFIX_SCOPE: Readonly<Record<string, string>> = Object.freeze({
 });
 
 export function encodeXmlAstNode(el: XmlElement): CborMap {
-    return encodeXmlAstNodeScoped(el, '', ROOT_XML_PREFIX_SCOPE);
+    return encodeXmlAstNodeScoped(el, '', new NamespaceBindings(ROOT_XML_PREFIX_SCOPE));
 }
 
 function encodeXmlAstNodeScoped(
     el: XmlElement,
     inheritedDefaultNs: string,
-    inheritedPrefixes: Readonly<Record<string, string>>,
+    prefixes: NamespaceBindings,
 ): CborMap {
     const entries: CborEntry[] = [
         [cbor.text('name'), cbor.text(el.name.localName)],
@@ -406,14 +406,14 @@ function encodeXmlAstNodeScoped(
     pushOptNonEmptyText(entries, 'prefix', el.name.prefix);
 
     let nextDefault = inheritedDefaultNs;
-    const nextPrefixes: Record<string, string>      = { ...inheritedPrefixes };
+    const mark      = prefixes.mark();
     const nsDecls: Array<readonly [string, string]> = [];
 
     for (const d of el.namespaceDeclarations) {
         if (d.prefix === '') {
             nextDefault = d.namespaceUri;
         } else {
-            nextPrefixes[d.prefix] = d.namespaceUri;
+            prefixes.set(d.prefix, d.namespaceUri);
         }
         nsDecls.push([d.prefix, d.namespaceUri]);
     }
@@ -424,17 +424,17 @@ function encodeXmlAstNodeScoped(
                 nsDecls.push(['', el.name.namespaceUri]);
                 nextDefault = el.name.namespaceUri;
             }
-        } else if (nextPrefixes[el.name.prefix] !== el.name.namespaceUri) {
+        } else if (prefixes.get(el.name.prefix) !== el.name.namespaceUri) {
             nsDecls.push([el.name.prefix, el.name.namespaceUri]);
-            nextPrefixes[el.name.prefix] = el.name.namespaceUri;
+            prefixes.set(el.name.prefix, el.name.namespaceUri);
         }
     }
 
     for (const a of el.attributes) {
         if (a.name.namespaceUri.length > 0 && a.name.prefix.length > 0 && a.name.prefix !== 'xml') {
-            if (nextPrefixes[a.name.prefix] !== a.name.namespaceUri) {
+            if (prefixes.get(a.name.prefix) !== a.name.namespaceUri) {
                 nsDecls.push([a.name.prefix, a.name.namespaceUri]);
-                nextPrefixes[a.name.prefix] = a.name.namespaceUri;
+                prefixes.set(a.name.prefix, a.name.namespaceUri);
             }
         }
     }
@@ -464,7 +464,7 @@ function encodeXmlAstNodeScoped(
         const childItems: CborValue[] = el.children.map(child => {
             switch (child.kind) {
                 case 'element':
-                    return encodeXmlAstNodeScoped(child, nextDefault, nextPrefixes);
+                    return encodeXmlAstNodeScoped(child, nextDefault, prefixes);
                 case 'text':
                     if (child.isCData === true) {
                         return cbor.map([[cbor.text('cdata'), cbor.text(child.value)]]);
@@ -477,20 +477,22 @@ function encodeXmlAstNodeScoped(
         entries.push([cbor.text('children'), cbor.array(childItems)]);
     }
 
+    prefixes.restore(mark);
     return cbor.map(entries);
 }
 
-export function decodeXmlAstNode(
-    val: CborValue,
-    parentScope: Readonly<Record<string, string>> = ROOT_XML_PREFIX_SCOPE,
-): XmlElement {
+// A new root scope for every tree, since the scope carries the copy budget.
+const rootXmlScope = (): NamespaceScope => new NamespaceScope(
+    Object.entries(ROOT_XML_PREFIX_SCOPE).map(([prefix, namespaceUri]) => ({ prefix, namespaceUri })),
+);
+
+export function decodeXmlAstNode(val: CborValue, parentScope: NamespaceScope = rootXmlScope()): XmlElement {
     const map    = expectMap(val, 'XmlAstNode');
     const name   = reqText(map, 'name', 'XmlAstNode');
     const ns     = optText(map, 'ns', 'XmlAstNode') ?? '';
     const prefix = optText(map, 'prefix', 'XmlAstNode') ?? '';
 
     const nsDecls: XmlNamespaceDeclaration[] = [];
-    const nextScope: Record<string, string>  = { ...parentScope };
     const nsDeclsVal = map.get('nsDecls');
     if (nsDeclsVal !== undefined) {
         if (nsDeclsVal.type !== 'map' || nsDeclsVal.entries.length === 0) {
@@ -500,17 +502,10 @@ export function decodeXmlAstNode(
             const p = expectText(k, 'XmlAstNode.nsDecls key');
             const u = expectText(v, 'XmlAstNode.nsDecls value');
             nsDecls.push(Object.freeze({ prefix: p, namespaceUri: u }));
-            if (p === '' && u === '') {
-                delete nextScope[''];
-            } else {
-                nextScope[p] = u;
-            }
         }
     }
-    if (ns.length > 0) {
-        nextScope[prefix] = ns;
-    }
-    const frozenScope = Object.freeze(nextScope);
+    const added = ns.length > 0 ? [...nsDecls, { prefix, namespaceUri: ns }] : nsDecls;
+    const scope = added.length > 0 ? new NamespaceScope(added, parentScope) : parentScope;
 
     const attrs: XmlAttribute[] = [];
     const attrsVal = map.get('attrs');
@@ -538,7 +533,7 @@ export function decodeXmlAstNode(
                 } else if (cMap.size === 1 && cMap.has('comment')) {
                     children.push(xmlComment(reqText(cMap, 'comment', 'XmlAstChild')));
                 } else {
-                    children.push(decodeXmlAstNode(childItem, frozenScope));
+                    children.push(decodeXmlAstNode(childItem, scope));
                 }
             } else {
                 throw invalidMcbor(`Invalid XmlAstChild CBOR type '${childItem.type}'.`);
@@ -546,10 +541,10 @@ export function decodeXmlAstNode(
         }
     }
 
-    return createXmlElement(qname(ns, name, prefix), {
-        attributes:            attrs,
-        namespaceDeclarations: nsDecls,
-        inScopeNamespaces:     frozenScope,
-        children,
-    });
+    return scopedElement({
+        name:                  qname(ns, name, prefix),
+        attributes:            Object.freeze(attrs),
+        namespaceDeclarations: Object.freeze(nsDecls),
+        children:              Object.freeze(children),
+    }, scope);
 }

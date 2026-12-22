@@ -19,7 +19,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import {
     DCCConformity, DCCGum, DCCMcborSignature, DCCMonteCarlo, DCCSchema, DCCSchematron, DCCXmlSignature,
-    DigitalCalibrationCertificate as Certificate, certificateToMcborJson, parseXml,
+    DigitalCalibrationCertificate as Certificate, certificateToMcborJson, childElements, parseXml,
 } from '../src/index.js';
 import { DCCKey } from '../src/crypto.js';
 
@@ -80,6 +80,45 @@ describe('document budgets', () => {
         const signed = await doc.signToMcborBytes({ signingKey });
         expect((await DCCMcborSignature.verify(signed, { xmlLimits: { maxDepth: 1 } })).errorCodes).toEqual([xmlLimit.code]);
     });
+});
+
+// Documents within the default limits. Quadratic or cubic processing exceeds these timeouts by far.
+describe('processing cost within the default XML limits', () => {
+    const extend = (content: string): string => xml.replace('</dcc:digitalCalibrationCertificate>',
+        `<dcc:comment>${content}</dcc:comment></dcc:digitalCalibrationCertificate>`);
+
+    it('shares inherited namespace scopes between elements', async () => {
+        const depth = 50;
+        let content = '';
+        for (let d = 0; d < depth; d++) {
+            const names = Array.from({ length: 60 }, (_, k) => `p${d}_${k}`);
+            content += `<a ${names.map(p => `xmlns:${p}="u:${p}" ${p}:x="1"`).join(' ')}>`;
+        }
+        const source = extend(content + '<b xmlns:q="u:q" q:x="1"/>'.repeat(20_000) + '</a>'.repeat(depth));
+        let last = parseXml(source).root;
+        for (let child = childElements(last).at(-1); child !== undefined; child = childElements(last).at(-1)) {
+            last = child;
+        }
+        expect(last.name.localName).toBe('b');
+        expect(last.inScopeNamespaces).toMatchObject({ q: 'u:q', p0_0: 'u:p0_0', p49_59: 'u:p49_59' });
+        expect(Object.keys({ ...last })).toContain('inScopeNamespaces');
+        const parsed = Certificate.parseValidated(source);
+        expect(parsed.toXmlString().length).toBeGreaterThan(source.length);
+        expect(parsed.toMcborBytes().length).toBeGreaterThan(0);
+        expect((await DCCXmlSignature.verify(source)).schema).toBe('valid');
+    }, 30_000);
+
+    it('removes indentation between many siblings in linear time', () => {
+        expect(parseXml(`<a>${'<b/>\n'.repeat(200_000)}</a>`).root.children).toHaveLength(200_000);
+    }, 10_000);
+
+    it('matches long repeated content models in linear time', () => {
+        const content = '<dcc:content>Text</dcc:content>';
+        const repeated = xml.replace(content, content.repeat(20_000));
+        expect(repeated).not.toBe(xml);
+        expect(DCCSchema.validate(repeated).isValid).toBe(true);
+        expect(DCCSchema.validate(repeated.replace(content, content + '<dcc:unknown/>')).findings[0]?.code).toBe('XSD_CHILD_SEQUENCE');
+    }, 15_000);
 });
 
 describe('metrology budgets', () => {

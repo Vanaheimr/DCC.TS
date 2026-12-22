@@ -68,7 +68,7 @@ export default tseslint.config(
                 'error',
                 {
                     selector: "ThrowStatement > :matches(NewExpression, CallExpression)[callee.name=/^(Error|RangeError|TypeError)$/]",
-                    message:  'Throw a typed DCCError subclass (DCCXmlError, DCCSchemaError, DSIError, DCCModelError, DCCMcborError, DCCSignatureError, DCCMetrologyError) instead of a bare Error.',
+                    message:  'Throw a typed DCCError subclass (DCCXmlError, DCCSchemaError, DSIError, DCCModelError, DCCMcborError, DCCSignatureError, DCCAuditError, DCCMetrologyError) instead of a bare Error.',
                 },
             ],
         },

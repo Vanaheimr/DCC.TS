@@ -22,7 +22,7 @@ npm run examples
 
 `npm run verify` runs the embedded schema and traceability checks, both TypeScript checks
 (Node and browser with DOM types and no Node globals), ESLint, the dual ESM/CJS build, all
-unit, XSD conformance, fuzzing and browser-VM bundle tests, and the TypeDoc API
+unit, XSD and Schematron conformance, fuzzing and browser-VM bundle tests, and the TypeDoc API
 reference build — the same sequence as CI. Run it before opening a pull request.
 
 ## Maintaining the audit matrix
@@ -47,7 +47,7 @@ documentation, commit messages, issues and pull requests.
 ## Non-negotiable rules
 
 1. **No binary floating point in metrological values (`src/dsi/`,
-   `src/metrology/`).** Never use `parseFloat`, `Number.parseFloat`, `Math.*`,
+   `src/metrology/`, `src/schemas/schematron*.ts`).** Never use `parseFloat`, `Number.parseFloat`, `Math.*`,
    `Number.EPSILON`, or lossy IEEE-754 `number` conversions for measurement
    values, interval bounds, covariance entries, uncertainties, or unit scaling
    (enforced by `eslint.config.js`). Every numeric quantity is represented with
@@ -82,6 +82,17 @@ documentation, commit messages, issues and pull requests.
    detection across free-text certificate fields. Keep path predicates (such as
    `isProjectedReadingPath` in `src/metrology/cborJson.ts`) schema-aware so
    prose strings like `"1 h"` are never misencoded as CBOR Tag 44252 readings.
+
+6. **Typed errors only.** Never throw a bare `Error`, `RangeError` or `TypeError`
+   inside `src/` (enforced by `eslint.config.js`). Throw the matching `DCCError`
+   subclass (`DCCXmlError`, `DCCSchemaError`, `DSIError`, `DCCModelError`,
+   `DCCMcborError`, `DCCSignatureError`, `DCCAuditError`, `DCCMetrologyError`)
+   with a machine-readable `DCCErrorCode`.
+
+7. **XML lexical rules, not JavaScript ones.** `trim()` and `\s` also match
+   characters such as U+00A0 that XML treats as text. Use the helpers in
+   `src/xml/scope.ts` for blank text and namespace bindings, and never copy the
+   complete namespace scope for each element.
 
 ## Tests and cross-implementation conformance
 

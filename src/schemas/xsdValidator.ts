@@ -23,6 +23,7 @@ import {
     attributeValue,
     childElements,
     elementText,
+    equalsQName,
     formatClarkName,
     qname,
     resolveLexicalQName,
@@ -32,6 +33,7 @@ import {
     type XmlLocation,
 } from '../xml/ast.js';
 import { isValidNcName } from '../xml/parser.js';
+import { isXmlBlank } from '../xml/scope.js';
 
 export const XS_NAMESPACE_URI  = 'http://www.w3.org/2001/XMLSchema';
 export const XSI_NAMESPACE_URI = 'http://www.w3.org/2001/XMLSchema-instance';
@@ -1195,42 +1197,44 @@ interface ChildMatchBinding {
     readonly wildcard?: CompiledWildcard | undefined;
 }
 
+/**
+ * Matches one occurrence of `particle` from every start position and returns all end positions.
+ * Working on the whole set keeps nested unbounded particles from rescanning the same children.
+ */
 function matchParticleOnce(
     schemaSet: CompiledXsdSchemaSet,
     particle: CompiledParticle,
-    startPos: number,
+    startPositions: ReadonlySet<number>,
     children: readonly XmlElement[],
     bindingsByChildIndex: Map<number, ChildMatchBinding>,
-): Set<number> {
+): ReadonlySet<number> {
     switch (particle.kind) {
         case 'element': {
-            if (startPos >= children.length) {
-                return new Set();
-            }
-            const child      = children[startPos];
+            const ends       = new Set<number>();
             const candidates = resolveCandidateElementDecls(schemaSet, particle.refKey, particle.localDecl);
-            for (const cand of candidates) {
-                if (cand.name.namespaceUri === child?.name.namespaceUri &&
-                    cand.name.localName === child.name.localName) {
-                    bindingsByChildIndex.set(startPos, { decl: cand });
-                    return new Set([startPos + 1]);
+            for (const pos of startPositions) {
+                const child = children[pos];
+                const decl  = child && candidates.find(cand => equalsQName(cand.name, child.name));
+                if (decl !== undefined) {
+                    bindingsByChildIndex.set(pos, { decl });
+                    ends.add(pos + 1);
                 }
             }
-            return new Set();
+            return ends;
         }
 
         case 'any': {
-            if (startPos >= children.length) {
-                return new Set();
-            }
-            const child = children[startPos];
-            if (child !== undefined && matchesWildcard(child, particle.wildcard)) {
-                if (!bindingsByChildIndex.has(startPos)) {
-                    bindingsByChildIndex.set(startPos, { wildcard: particle.wildcard });
+            const ends = new Set<number>();
+            for (const pos of startPositions) {
+                const child = children[pos];
+                if (child !== undefined && matchesWildcard(child, particle.wildcard)) {
+                    if (!bindingsByChildIndex.has(pos)) {
+                        bindingsByChildIndex.set(pos, { wildcard: particle.wildcard });
+                    }
+                    ends.add(pos + 1);
                 }
-                return new Set([startPos + 1]);
             }
-            return new Set();
+            return ends;
         }
 
         case 'groupRef': {
@@ -1238,11 +1242,11 @@ function matchParticleOnce(
             if (group === undefined) {
                 throw new DCCSchemaError('ERR_SCHEMA_COMPILE', `Referenced XSD model group '${particle.groupKey}' was not found.`);
             }
-            return matchParticle(schemaSet, group.particle, new Set([startPos]), children, bindingsByChildIndex);
+            return matchParticle(schemaSet, group.particle, startPositions, children, bindingsByChildIndex);
         }
 
         case 'sequence': {
-            let current = new Set([startPos]);
+            let current = startPositions;
             for (const sub of particle.particles) {
                 current = matchParticle(schemaSet, sub, current, children, bindingsByChildIndex);
                 if (current.size === 0) {
@@ -1255,8 +1259,7 @@ function matchParticleOnce(
         case 'choice': {
             const union = new Set<number>();
             for (const branch of particle.particles) {
-                const branchOut = matchParticle(schemaSet, branch, new Set([startPos]), children, bindingsByChildIndex);
-                for (const p of branchOut) {
+                for (const p of matchParticle(schemaSet, branch, startPositions, children, bindingsByChildIndex)) {
                     union.add(p);
                 }
             }
@@ -1271,59 +1274,31 @@ function matchParticle(
     startPositions: ReadonlySet<number>,
     children: readonly XmlElement[],
     bindingsByChildIndex: Map<number, ChildMatchBinding>,
-): Set<number> {
+): ReadonlySet<number> {
     if (startPositions.size === 0 || particle.maxOccurs === 0) {
-        return particle.minOccurs === 0 ? new Set(startPositions) : new Set();
+        return particle.minOccurs === 0 ? startPositions : new Set();
     }
-
-    let current = new Set(startPositions);
 
     // 1. Satisfy mandatory minOccurs iterations
-    for (let i = 0; i < particle.minOccurs; i++) {
-        const next = new Set<number>();
-        for (const pos of current) {
-            for (const p of matchParticleOnce(schemaSet, particle, pos, children, bindingsByChildIndex)) {
-                next.add(p);
-            }
-        }
-        if (next.size === 0) {
-            return new Set();
-        }
-        current = next;
+    let current = startPositions;
+    for (let i = 0; i < particle.minOccurs && current.size > 0; i++) {
+        current = matchParticleOnce(schemaSet, particle, current, children, bindingsByChildIndex);
     }
 
-    const result = new Set(current);
-
-    // 2. Satisfy optional extra occurrences up to maxOccurs without cycling on empty matches
-    if (particle.maxOccurs === 'unbounded') {
-        let frontier = current;
-        while (frontier.size > 0) {
-            const newlyDiscovered = new Set<number>();
-            for (const pos of frontier) {
-                for (const p of matchParticleOnce(schemaSet, particle, pos, children, bindingsByChildIndex)) {
-                    if (!result.has(p)) {
-                        result.add(p);
-                        newlyDiscovered.add(p);
-                    }
-                }
+    // 2. Extend up to maxOccurs. A position seen before was reached with at least as many occurrences
+    //    left, so only new positions need another step. This also stops cycles on empty matches.
+    const result   = new Set(current);
+    const extra    = particle.maxOccurs === 'unbounded' ? Infinity : particle.maxOccurs - particle.minOccurs;
+    let   frontier = current;
+    for (let step = 0; step < extra && frontier.size > 0; step++) {
+        const discovered = new Set<number>();
+        for (const p of matchParticleOnce(schemaSet, particle, frontier, children, bindingsByChildIndex)) {
+            if (!result.has(p)) {
+                result.add(p);
+                discovered.add(p);
             }
-            frontier = newlyDiscovered;
         }
-    } else {
-        const extra = particle.maxOccurs - particle.minOccurs;
-        let frontier = current;
-        for (let step = 0; step < extra && frontier.size > 0; step++) {
-            const nextFrontier = new Set<number>();
-            for (const pos of frontier) {
-                for (const p of matchParticleOnce(schemaSet, particle, pos, children, bindingsByChildIndex)) {
-                    result.add(p);
-                    if (p > pos) {
-                        nextFrontier.add(p);
-                    }
-                }
-            }
-            frontier = nextFrontier;
-        }
+        frontier = discovered;
     }
 
     return result;
@@ -1379,7 +1354,7 @@ function validateIntrinsicAttributes(ctx: ValidationContext, element: XmlElement
                            `xsi:schemaLocation must contain pairs of namespace URI and schema URI.`,
                            { actual: attr.value });
                 }
-            } else if (attr.name.localName === 'nil' && (attr.value.trim() === 'true' || attr.value.trim() === '1')) {
+            } else if (attr.name.localName === 'nil' && ['true', '1'].includes(collapseXmlWhitespace(attr.value))) {
                 report(attributeContext(ctx, attr.name), 'XSD_NOT_NILLABLE', attr.location,
                        `Element '${formatClarkName(element.name)}' is not nillable.`,
                        { actual: attr.value });
@@ -1468,7 +1443,7 @@ function validateElementWithComplexType(ctx: ValidationContext, element: XmlElem
                        `Element '${formatClarkName(element.name)}' must be empty.`);
             }
             for (const node of element.children) {
-                if (node.kind === 'text' && node.value.trim().length > 0) {
+                if (node.kind === 'text' && !isXmlBlank(node.value)) {
                     report(ctx, 'XSD_UNEXPECTED_TEXT', node.location ?? element.location,
                            `Element '${formatClarkName(element.name)}' cannot contain character data.`);
                     break;
@@ -1496,7 +1471,7 @@ function validateElementWithComplexType(ctx: ValidationContext, element: XmlElem
         case 'all': {
             if (!ct.content.mixed) {
                 for (const node of element.children) {
-                    if (node.kind === 'text' && node.value.trim().length > 0) {
+                    if (node.kind === 'text' && !isXmlBlank(node.value)) {
                         report(ctx, 'XSD_UNEXPECTED_TEXT', node.location ?? element.location,
                                `Unexpected text content inside element-only '${formatClarkName(element.name)}'.`);
                         break;
@@ -1547,7 +1522,7 @@ function validateElementWithComplexType(ctx: ValidationContext, element: XmlElem
         case 'particle': {
             if (!ct.content.mixed) {
                 for (const node of element.children) {
-                    if (node.kind === 'text' && node.value.trim().length > 0) {
+                    if (node.kind === 'text' && !isXmlBlank(node.value)) {
                         report(ctx, 'XSD_UNEXPECTED_TEXT', node.location ?? element.location,
                                `Unexpected text content inside element-only '${formatClarkName(element.name)}'.`);
                         break;

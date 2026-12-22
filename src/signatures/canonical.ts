@@ -17,6 +17,7 @@
 
 import { DCCSignatureError } from '../errors.js';
 import { formatQName, type XmlElement } from '../xml/ast.js';
+import { NamespaceBindings } from '../xml/scope.js';
 
 function escapeText(value: string): string {
     return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('\r', '&#xD;');
@@ -39,19 +40,19 @@ function compare(a: string, b: string): number {
 }
 
 // Exclusive C14N without comments or an InclusiveNamespaces list, on the DCC XML AST.
-export function canonical(element: XmlElement, rendered = new Map([['', '']])): string {
+export function canonical(element: XmlElement, rendered = new NamespaceBindings({ '': '' })): string {
     const {name, attributes, children} = element;
     const visible = new Map([[name.prefix, name.namespaceUri]]);
     for (const a of attributes) {
         if (a.name.prefix && a.name.prefix !== 'xml') visible.set(a.name.prefix, a.name.namespaceUri);
     }
-    const scope = new Map(rendered);
+    const mark = rendered.mark();
     let result = '<' + formatQName(name);
     for (const [prefix, uri] of [...visible].sort(([a],[b]) => compare(a,b))) {
-        if (scope.get(prefix) === uri) continue;
+        if (rendered.get(prefix) === uri) continue;
         if (uri && !/^[a-z][a-z0-9+.-]*:/i.test(uri)) throw new DCCSignatureError('ERR_SIGNATURE_INVALID', 'Relative XML namespace');
         result += ' xmlns' + (prefix ? ':' + prefix : '') + '="' + attribute(uri) + '"';
-        scope.set(prefix, uri);
+        rendered.set(prefix, uri);
     }
     for (const a of [...attributes].sort((a,b) => compare(a.name.namespaceUri, b.name.namespaceUri)
         || compare(a.name.localName, b.name.localName))) {
@@ -59,8 +60,9 @@ export function canonical(element: XmlElement, rendered = new Map([['', '']])): 
     }
     result += '>';
     for (const child of children) {
-        if (child.kind === 'element') result += canonical(child, scope);
+        if (child.kind === 'element') result += canonical(child, rendered);
         if (child.kind === 'text') result += escapeText(child.value);
     }
+    rendered.restore(mark);
     return result + '</' + formatQName(name) + '>';
 }

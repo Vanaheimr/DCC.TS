@@ -57,7 +57,8 @@ heading and update the comparison links at the bottom of the file. Until
 
 **3. Read the README as a stranger holding only the tarball.** It is the page
 npm renders, and it is frozen at whatever it said when it was published. Every
-link in it must be absolute.
+link in it must be absolute. Update the release status note above the contents,
+so that it no longer lists shipped features as unreleased.
 
 **4. Rehearse the tarball, then build it.**
 
@@ -81,9 +82,16 @@ declarations), `schemas/v3.4.0/` (PTB XSDs plus `COPYING.LESSER`), `LICENSE`,
 ```bash
 git commit -s -m "Release vX.Y.Z"
 git tag -s vX.Y.Z -m "vX.Y.Z"
-git push origin master && git push git1 master && git push git2 master
-git push origin vX.Y.Z && git push git1 vX.Y.Z && git push git2 vX.Y.Z
+git push origin master
+git push git1 master
+git push git2 master
+git push origin vX.Y.Z
+git push git1 vX.Y.Z
+git push git2 vX.Y.Z
 ```
+
+Each command stands alone, so the block also works in Windows PowerShell 5.1.
+Check that all six pushes succeeded.
 
 A signed tag, because the release is identified by it — and "npm carries the
 bytes of this commit" is only a checkable claim while the tag still points

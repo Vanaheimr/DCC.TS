@@ -12,6 +12,12 @@ This package is the TypeScript counterpart of [`Vanaheimr/DCC.NET`](https://gith
 
 Cross-implementation interoperability is checked continuously by [`Vanaheimr/DCCConformanceTests`](https://github.com/Vanaheimr/DCCConformanceTests): `@vanaheimr/dcc`, [`DCC.NET`](https://github.com/Vanaheimr/DCC.NET), PTB [`dcclib`](https://gitlab1.ptb.de/d-ptb/dcc/dcclib) (lxml XSD validation), and PTB [`dcc-js`](https://gitlab1.ptb.de/d-ptb/dcc/development/dcc-js) validate shared positive and negative DCC 3.4.0-rc.4 test vectors, and every writer's serialized certificates are read back by the other implementations and re-validated against the PTB XSD.
 
+> **Release status:** This README describes the `master` branch. Schematron validation, GUM and Monte Carlo
+> propagation, conformity decisions, audit reports, packages and policies, `parseValidated` and the separate
+> verification evidence are listed under [`[Unreleased]`](https://github.com/Vanaheimr/DCC.TS/blob/master/CHANGELOG.md) and are not part of npm `0.3.0`.
+> That version requires Node.js `>= 22.18`. The next release requires Node.js `>= 24.11.0`.
+> The bundled PTB schema is the release candidate `3.4.0-rc.4`.
+
 ## Contents
 
 - [Highlights](#highlights)
@@ -68,6 +74,10 @@ Cross-implementation interoperability is checked continuously by [`Vanaheimr/DCC
   - Byte-for-byte wire-identical with `DCC.NET` using RFC 8949 §4.2.1 deterministic CBOR (`#6.55799(DccRootMap)`), descriptive `camelCase` text keys (`toMcborJson` / `toMcborJsonText`), and native **CBOR Tag `44252`** scalar readings (`toMcborBytes`, `fromMcborBytes`, `parseAuto`, `toCanonicalXmlString`).
   - Native **RFC 9052 `COSE_Sign` (CBOR Tag `98`)** multi-signatures (`signToMcborBytes`, `signHybridDualToMcborBytes`, `DCCMcborSignature.sign`, `signMulti`, `appendSignature`, `verify`) across all 59 standalone/composite signature algorithms and dual classical + PQ hybrids in Node.js and Browsers.
   - Zero-duplication W3C XMLDSig preservation (`"xmlSignatures"`): `Signed Canonical XML -> COSE_Sign mCBOR -> Standard XML` preserves and re-validates all original XMLDSig signatures without duplicating XML payload bytes.
+- **Reproducible Audit Reports, Signed Packages & Acceptance Policies (`src/audit/`)**
+  - Deterministic JSON and CBOR verification reports with source and schema hashes, per-signer evidence and exact replay comparison (`DCCAuditReport`), bound to pinned keys (`DCCTrustProfile`).
+  - Detached reviewer signatures (`DCCAuditSignature`) and portable evidence packages (`DCCAuditPackage`, [wire format v1](https://github.com/Vanaheimr/DCC.TS/blob/master/docs/audit/package-v1.md)).
+  - Independently approved policies that recompute decision rules from the signed readings before accepting a certificate (`DCCAuditPolicy`, [policy v1](https://github.com/Vanaheimr/DCC.TS/blob/master/docs/audit/policy-v1.md)).
 - **GUM, Monte Carlo (Supplements 1 & 2), Calibration Curves & Conformity Assessment (`src/metrology/`)**
   - Correlated first-order GUM propagation (`DCCGum`, JCGM 100 & JCGM 102), fixed and adaptive scalar/multivariate Monte Carlo propagation (`DCCMonteCarlo`, JCGM 101 & JCGM 102), and adaptive scalar GUM validation (`DCCGum.validateWithMonteCarlo`, JCGM 101 §8).
   - Piecewise-linear calibration curve interpolation, correlated curve evaluation, and maximum permissible error (MPE) checks (`DCCCalibrationCurve`).
@@ -265,6 +275,11 @@ const mcborBytes = encodeCertificateProjectionToMcbor(cert);
 const liveVoltage = volts('800.01', { uncertainty: uncertainty({ magnitude: parseDecimal('0.01') }) });
 console.log(certifiedVoltage.isCompatibleWith(liveVoltage)); // true
 ```
+
+This short example is XSD-valid. It does not satisfy the stricter Vanaheimr
+Schematron profile, which also expects a software release such as `v0.3.0`
+and `usedMethods` and `influenceConditions` for each quantity. Call
+`cert.validate({ schematron: true })` to list the findings.
 
 ---
 
@@ -982,13 +997,14 @@ before rounding. It supplies neither a confidence bound nor a new status.
 
 | Module | Responsibility |
 | --- | --- |
-| `src/errors.ts` | Typed error hierarchy (`DCCError`, `DCCXmlError`, `DCCSchemaError`, `DSIError`, `DCCModelError`, `DCCMcborError`, `DCCSignatureError`, `DCCMetrologyError`) with machine-readable `code`, `line`, `column`, and `path`. |
+| `src/errors.ts` | Typed error hierarchy (`DCCError`, `DCCXmlError`, `DCCSchemaError`, `DSIError`, `DCCModelError`, `DCCMcborError`, `DCCSignatureError`, `DCCAuditError`, `DCCMetrologyError`) with machine-readable `code`, `line`, `column`, and `path`. |
 | `src/xml/` | Security-hardened, zero-dependency XML 1.0 parser (`parseXml`) and deterministic namespace-aware serializer (`serializeXml`). |
 | `src/schemas/` | Bundled PTB DCC `v3.4.0-rc.4` + D-SI `v2.3.0` + W3C XMLDSig XSDs and 98-rule Vanaheimr Schematron profile (`dcc-3.4.0-rc.4.sch`), structural XSD 1.0 compiler/validator (`DCCSchema`), semantic validator (`DCCSchematron`), and validation result types. |
 | `src/dsi/` | Complete PTB D-SI `v2.3.0` domain model (`DSIUnit`, `DSIUnitPid`, `DSIQuantityKindPid`, all 7 GUM uncertainty classes including exact `DSICovarianceMatrix.isPositiveSemidefinite()`, arbitrary-exponent decimal helpers, and all 11 D-SI quantity/list classes). |
 | `src/dcc/` | Complete PTB DCC `v3.4.0` certificate domain model (`DigitalCalibrationCertificate`, `DCCAdministrativeData`, `DCCMeasurementResultList`, formulas, lists, uncertainties, contacts, hashes, binary documents). |
 | `src/signatures/` & `src/crypto.ts` | W3C XMLDSig canonicalization, signing, co-signing, and verification (`DCCXmlSignature`), plus Node + Browser WebCrypto/Noble key providers (`DCCKey`) across all 59 standalone/composite `DCCSignatureAlgorithm` identifiers. |
 | `src/mcbor/` | Modular RFC 8949 deterministic `mCBOR-DCC (v1)` codec (`toMcborBytes`, `fromMcborBytes`, `parseAuto`, `toMcborJson`) and RFC 9052 `COSE_Sign` (Tag `98`) multi-signatures (`DCCMcborSignature`) with zero-duplication XMLDSig preservation. |
+| `src/audit/` | Versioned XMLDSig and COSE audit reports, trust profiles, detached reviewer signatures, portable evidence packages and acceptance policies (`DCCAuditReport`, `DCCTrustProfile`, `DCCAuditSignature`, `DCCAuditPackage`, `DCCAuditPolicy`). |
 | `src/metrology/` | `@vanaheimr/metrological-cbor` (IANA CBOR Tag 44252) bridges, Eichrecht `<si:hybrid>` builders, pure `bigint` Type A sample statistics, calibration curves & MPE (`DCCCalibrationCurve`), GUM & Supplements 1/2 Monte Carlo propagation (`DCCGum`, `DCCMonteCarlo`), JCGM 106 / ILAC-G8 conformity & decision rules (`DCCConformity`, `DCCDecisionRule`, `DCCJointConformity`), and schema-aware JSON/mCBOR certificate projections. |
 
 ---

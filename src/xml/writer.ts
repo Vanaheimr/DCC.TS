@@ -23,6 +23,7 @@ import {
     type XmlElement,
     type XmlNode,
 } from './ast.js';
+import { NamespaceBindings } from './scope.js';
 
 /**
  * Options controlling XML serialization.
@@ -57,37 +58,49 @@ function escapeXmlAttribute(value: string): string {
 
 function renderElement(
     element: XmlElement,
-    inheritedBindings: Readonly<Record<string, string>>,
+    activeBindings: NamespaceBindings,
     depth: number,
     pretty: boolean,
     indentUnit: string,
 ): string {
-    const activeBindings: Record<string, string> = { ...inheritedBindings };
+    const mark     = activeBindings.mark();
+    const rendered = renderBoundElement(element, activeBindings, depth, pretty, indentUnit);
+    activeBindings.restore(mark);
+    return rendered;
+}
+
+function renderBoundElement(
+    element: XmlElement,
+    activeBindings: NamespaceBindings,
+    depth: number,
+    pretty: boolean,
+    indentUnit: string,
+): string {
     const emittedNsDecls: string[]               = [];
     const declaredPrefixes                       = new Set<string>();
 
     // 1. Honor explicit namespaceDeclarations on the element
     for (const decl of element.namespaceDeclarations) {
-        if (activeBindings[decl.prefix] === decl.namespaceUri && !(decl.prefix === '' && decl.namespaceUri === '' && activeBindings[''] === undefined)) {
+        if (activeBindings.get(decl.prefix) === decl.namespaceUri && !(decl.prefix === '' && decl.namespaceUri === '' && activeBindings.get('') === undefined)) {
             continue;
         }
         declaredPrefixes.add(decl.prefix);
         if (decl.prefix === '') {
             if (decl.namespaceUri === '') {
-                delete activeBindings[''];
+                activeBindings.set('', undefined);
             } else {
-                activeBindings[''] = decl.namespaceUri;
+                activeBindings.set('', decl.namespaceUri);
             }
             emittedNsDecls.push(`xmlns="${escapeXmlAttribute(decl.namespaceUri)}"`);
         } else {
-            activeBindings[decl.prefix] = decl.namespaceUri;
+            activeBindings.set(decl.prefix, decl.namespaceUri);
             emittedNsDecls.push(`xmlns:${decl.prefix}="${escapeXmlAttribute(decl.namespaceUri)}"`);
         }
     }
 
     // 2. Ensure the element's own namespace binding is declared
     if (element.name.prefix.length > 0) {
-        const current = activeBindings[element.name.prefix];
+        const current = activeBindings.get(element.name.prefix);
         if (current !== element.name.namespaceUri) {
             if (declaredPrefixes.has(element.name.prefix)) {
                 throw new DCCXmlError(
@@ -96,26 +109,26 @@ function renderElement(
                 );
             }
             declaredPrefixes.add(element.name.prefix);
-            activeBindings[element.name.prefix] = element.name.namespaceUri;
+            activeBindings.set(element.name.prefix, element.name.namespaceUri);
             emittedNsDecls.push(`xmlns:${element.name.prefix}="${escapeXmlAttribute(element.name.namespaceUri)}"`);
         }
     } else if (element.name.namespaceUri.length > 0) {
-        if (activeBindings[''] !== element.name.namespaceUri) {
+        if (activeBindings.get('') !== element.name.namespaceUri) {
             declaredPrefixes.add('');
-            activeBindings[''] = element.name.namespaceUri;
+            activeBindings.set('', element.name.namespaceUri);
             emittedNsDecls.push(`xmlns="${escapeXmlAttribute(element.name.namespaceUri)}"`);
         }
-    } else if ((activeBindings[''] ?? '').length > 0) {
+    } else if ((activeBindings.get('') ?? '').length > 0) {
         // Element is in no namespace while an ancestor set a default namespace -> reset xmlns=""
         declaredPrefixes.add('');
-        delete activeBindings[''];
+        activeBindings.set('', undefined);
         emittedNsDecls.push('xmlns=""');
     }
 
     // 3. Ensure every prefixed attribute's namespace binding is declared
     for (const attr of element.attributes) {
         if (attr.name.prefix.length > 0 && attr.name.prefix !== 'xml') {
-            const current = activeBindings[attr.name.prefix];
+            const current = activeBindings.get(attr.name.prefix);
             if (current !== attr.name.namespaceUri) {
                 if (declaredPrefixes.has(attr.name.prefix)) {
                     throw new DCCXmlError(
@@ -124,7 +137,7 @@ function renderElement(
                     );
                 }
                 declaredPrefixes.add(attr.name.prefix);
-                activeBindings[attr.name.prefix] = attr.name.namespaceUri;
+                activeBindings.set(attr.name.prefix, attr.name.namespaceUri);
                 emittedNsDecls.push(`xmlns:${attr.name.prefix}="${escapeXmlAttribute(attr.name.namespaceUri)}"`);
             }
         }
@@ -171,7 +184,7 @@ function renderElement(
     return lines.join('\n');
 }
 
-function renderNodeInline(node: XmlNode, bindings: Readonly<Record<string, string>>): string {
+function renderNodeInline(node: XmlNode, bindings: NamespaceBindings): string {
     switch (node.kind) {
         case 'text':
             if (node.isCData === true && !node.value.includes(']]>')) {
@@ -187,7 +200,7 @@ function renderNodeInline(node: XmlNode, bindings: Readonly<Record<string, strin
 
 function renderNode(
     node: XmlNode,
-    bindings: Readonly<Record<string, string>>,
+    bindings: NamespaceBindings,
     depth: number,
     pretty: boolean,
     indentUnit: string,
@@ -210,7 +223,7 @@ function renderNode(
 export function serializeXmlElement(element: XmlElement, options?: XmlWriteOptions): string {
     const pretty     = options?.pretty ?? true;
     const indentUnit = options?.indent ?? '  ';
-    return renderElement(element, { xml: XML_NAMESPACE_URI }, 0, pretty, indentUnit);
+    return renderElement(element, new NamespaceBindings({ xml: XML_NAMESPACE_URI }), 0, pretty, indentUnit);
 }
 
 /**
@@ -238,7 +251,7 @@ export function serializeXml(documentOrElement: XmlDocument | XmlElement, option
         parts.push(`<!--${comment.value}-->`);
     }
 
-    parts.push(renderElement(documentOrElement.root, { xml: XML_NAMESPACE_URI }, 0, pretty, indentUnit));
+    parts.push(renderElement(documentOrElement.root, new NamespaceBindings({ xml: XML_NAMESPACE_URI }), 0, pretty, indentUnit));
 
     for (const comment of documentOrElement.trailingComments) {
         parts.push(`<!--${comment.value}-->`);

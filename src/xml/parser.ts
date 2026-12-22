@@ -32,6 +32,7 @@ import {
     type XmlNamespaceDeclaration,
     type XmlNode,
 } from './ast.js';
+import { NamespaceBindings, NamespaceScope, isXmlBlank, scopedElement } from './scope.js';
 
 /**
  * Resource bounds enforced while parsing XML input.
@@ -161,7 +162,8 @@ interface OpenElementFrame {
     readonly name:                  QName;
     readonly attributes:            readonly XmlAttribute[];
     readonly namespaceDeclarations: readonly XmlNamespaceDeclaration[];
-    readonly inScopeNamespaces:     Readonly<Record<string, string>>;
+    readonly scope:                 NamespaceScope;
+    readonly bindingsMark:          number;
     readonly children:              XmlNode[];
     readonly location:              XmlLocation;
 }
@@ -449,20 +451,14 @@ export function parseXml(xmlSource: string, options?: XmlParseOptions): XmlDocum
     let root:               XmlElement | undefined;
     let elementCount = 0;
 
-    const rootScope: Readonly<Record<string, string>> = Object.freeze({
-        xml: XML_NAMESPACE_URI,
-    });
+    const rootScope = new NamespaceScope([{ prefix: 'xml', namespaceUri: XML_NAMESPACE_URI }]);
+    const bindings  = new NamespaceBindings({ xml: XML_NAMESPACE_URI });
 
-    const finalizeFrame = (frame: OpenElementFrame): XmlElement =>
-        Object.freeze({
-            kind:                  'element',
-            name:                  frame.name,
-            attributes:            frame.attributes,
-            namespaceDeclarations: frame.namespaceDeclarations,
-            inScopeNamespaces:     frame.inScopeNamespaces,
-            children:              Object.freeze(frame.children),
-            location:              frame.location,
-        });
+    const finalizeFrame = (frame: OpenElementFrame, children: XmlNode[]): XmlElement => {
+        const { name, attributes, namespaceDeclarations, scope, location } = frame;
+        bindings.restore(frame.bindingsMark);
+        return scopedElement({ name, attributes, namespaceDeclarations, children: Object.freeze(children), location }, scope);
+    };
 
     while (pos < input.length) {
         if (input[pos] !== '<') {
@@ -472,7 +468,7 @@ export function parseXml(xmlSource: string, options?: XmlParseOptions): XmlDocum
             advance(rawSlice.length);
 
             if (stack.length === 0) {
-                if (rawSlice.trim().length > 0) {
+                if (!isXmlBlank(rawSlice)) {
                     throw new DCCXmlError(
                         'ERR_XML_SYNTAX',
                         `Unexpected character data outside root element at line ${textLoc.line}, column ${textLoc.column}.`,
@@ -482,16 +478,9 @@ export function parseXml(xmlSource: string, options?: XmlParseOptions): XmlDocum
                 continue;
             }
 
+            // Keep all text here. Indentation between child elements is dropped when the parent closes.
             const decoded = decodeEntities(rawSlice, textLoc, false);
-            if (preserveWhitespace || decoded.trim().length > 0 || !/^[\s]+$/.test(rawSlice)) {
-                // Note: even when preserveWhitespace is false, keep text inside leaf elements (e.g. `<si:value>1.0</si:value>`
-                // or `<dcc:fileName> </dcc:fileName>`). We filter inter-element formatting whitespace only when an element also has element children, or keep all text and trim at consumer/mixed check.
-                // Wait: keeping ALL non-empty text nodes when an element has no element children, and dropping pure-indentation text nodes around element children?
-                // Let's keep decoded text nodes here and strip pure-indentation whitespace ONLY on elements that contain child elements when `!preserveWhitespace`!
-                stack[stack.length - 1]?.children.push(xmlText(decoded, false, textLoc));
-            } else {
-                stack[stack.length - 1]?.children.push(xmlText(decoded, false, textLoc));
-            }
+            stack[stack.length - 1]?.children.push(xmlText(decoded, false, textLoc));
             continue;
         }
 
@@ -565,21 +554,17 @@ export function parseXml(xmlSource: string, options?: XmlParseOptions): XmlDocum
                 );
             }
 
-            if (!preserveWhitespace && openFrame.children.some(c => c.kind === 'element')) {
+            let children = openFrame.children;
+            if (!preserveWhitespace && children.some(c => c.kind === 'element')) {
                 // Strip indentation-only whitespace text nodes inside element-bearing containers,
                 // while leaving mixed-content text intact if non-whitespace characters appear.
-                const hasNonWhitespaceText = openFrame.children.some(c => c.kind === 'text' && !c.isCData && c.value.trim().length > 0);
+                const hasNonWhitespaceText = children.some(c => c.kind === 'text' && !c.isCData && !isXmlBlank(c.value));
                 if (!hasNonWhitespaceText) {
-                    for (let i = openFrame.children.length - 1; i >= 0; i--) {
-                        const child = openFrame.children[i];
-                        if (child?.kind === 'text' && !child.isCData && child.value.trim().length === 0) {
-                            openFrame.children.splice(i, 1);
-                        }
-                    }
+                    children = children.filter(c => c.kind !== 'text' || c.isCData);
                 }
             }
 
-            const completed = finalizeFrame(openFrame);
+            const completed = finalizeFrame(openFrame, children);
             if (stack.length > 0) {
                 stack[stack.length - 1]?.children.push(completed);
             } else {
@@ -666,23 +651,17 @@ export function parseXml(xmlSource: string, options?: XmlParseOptions): XmlDocum
         }
 
         // First pass: collect xmlns declarations and build element scope
-        const parentScope: Readonly<Record<string, string>> =
-            stack.length > 0 ? (stack[stack.length - 1]?.inScopeNamespaces ?? rootScope) : rootScope;
+        const parentScope  = stack[stack.length - 1]?.scope ?? rootScope;
+        const bindingsMark = bindings.mark();
 
         const nsDeclarations: XmlNamespaceDeclaration[] = [];
-        let scopeCopy: Record<string, string> | undefined;
 
         for (const attr of rawAttrs) {
             if (attr.rawName === 'xmlns') {
                 if (attr.value === XML_NAMESPACE_URI || attr.value === XMLNS_NAMESPACE_URI) {
                     throw new DCCXmlError('ERR_XML_NAMESPACE_UNBOUND', `Reserved namespace URI '${attr.value}' cannot be bound as default namespace.`, attr.location);
                 }
-                scopeCopy ??= { ...parentScope };
-                if (attr.value.length === 0) {
-                    delete scopeCopy[''];
-                } else {
-                    scopeCopy[''] = attr.value;
-                }
+                bindings.set('', attr.value.length === 0 ? undefined : attr.value);
                 nsDeclarations.push(Object.freeze({ prefix: '', namespaceUri: attr.value, location: attr.location }));
             } else if (attr.rawName.startsWith('xmlns:')) {
                 const declaredPrefix = attr.rawName.slice('xmlns:'.length);
@@ -698,19 +677,17 @@ export function parseXml(xmlSource: string, options?: XmlParseOptions): XmlDocum
                 if (attr.value.length === 0) {
                     throw new DCCXmlError('ERR_XML_NAMESPACE_UNBOUND', `Prefixed namespace declaration 'xmlns:${declaredPrefix}' must not be empty in XML 1.0.`, attr.location);
                 }
-                scopeCopy ??= { ...parentScope };
-                scopeCopy[declaredPrefix] = attr.value;
+                bindings.set(declaredPrefix, attr.value);
                 nsDeclarations.push(Object.freeze({ prefix: declaredPrefix, namespaceUri: attr.value, location: attr.location }));
             }
         }
 
-        const activeScope: Readonly<Record<string, string>> =
-            scopeCopy !== undefined ? Object.freeze(scopeCopy) : parentScope;
+        const scope = nsDeclarations.length > 0 ? new NamespaceScope(nsDeclarations, parentScope) : parentScope;
 
         // Resolve element QName
         let elementNs: string;
         if (tagParts.prefix.length > 0) {
-            const bound = activeScope[tagParts.prefix];
+            const bound = bindings.get(tagParts.prefix);
             if (bound === undefined) {
                 throw new DCCXmlError(
                     'ERR_XML_NAMESPACE_UNBOUND',
@@ -720,7 +697,7 @@ export function parseXml(xmlSource: string, options?: XmlParseOptions): XmlDocum
             }
             elementNs = bound;
         } else {
-            elementNs = activeScope[''] ?? '';
+            elementNs = bindings.get('') ?? '';
         }
         const elementQName = qname(elementNs, tagParts.localName, tagParts.prefix);
 
@@ -735,7 +712,7 @@ export function parseXml(xmlSource: string, options?: XmlParseOptions): XmlDocum
             const parts = splitQName(attr.rawName, attr.location);
             let attrNs  = '';
             if (parts.prefix.length > 0) {
-                const bound = activeScope[parts.prefix];
+                const bound = bindings.get(parts.prefix);
                 if (bound === undefined) {
                     throw new DCCXmlError(
                         'ERR_XML_NAMESPACE_UNBOUND',
@@ -767,13 +744,14 @@ export function parseXml(xmlSource: string, options?: XmlParseOptions): XmlDocum
             name:                  elementQName,
             attributes:            Object.freeze(resolvedAttrs),
             namespaceDeclarations: Object.freeze(nsDeclarations),
-            inScopeNamespaces:     activeScope,
+            scope,
+            bindingsMark,
             children:              [],
             location:              openLoc,
         };
 
         if (selfClosing) {
-            const completed = finalizeFrame(frame);
+            const completed = finalizeFrame(frame, frame.children);
             if (stack.length > 0) {
                 stack[stack.length - 1]?.children.push(completed);
             } else {

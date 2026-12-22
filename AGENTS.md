@@ -18,7 +18,7 @@ Guidelines and invariants for AI coding agents working in this repository.
   | Directory / File | Scope |
   | --- | --- |
   | `src/errors.ts` | Typed `DCCError` hierarchy (`DCCXmlError`, `DCCSchemaError`, `DSIError`, `DCCModelError`, `DCCMcborError`, `DCCSignatureError`, `DCCAuditError`, `DCCMetrologyError`) and `DCCErrorCode` union. |
-  | `src/xml/` | Zero-dependency, DTD-prohibiting XML 1.0 parser (`parseXml`) and deterministic serializer (`serializeXml`). |
+  | `src/xml/` | Zero-dependency, DTD-prohibiting XML 1.0 parser (`parseXml`), deterministic serializer (`serializeXml`), and internal XML whitespace and namespace scope helpers (`scope.ts`). |
   | `src/schemas/` | Embedded XSD + Schematron payloads (`v3.4.0.generated.ts`), structural XSD 1.0 validator (`DCCSchema`), and 98-rule offline semantic/metrological Schematron validator (`DCCSchematron`). |
   | `src/dsi/` | D-SI `v2.3.0` units, PIDs, 11 quantity/list classes, 7 GUM uncertainty classes, and arbitrary-exponent exact decimal & matrix PSD elimination (`exact.ts`). |
   | `src/dcc/` | DCC `v3.4.0` certificate domain model (`certificate.ts`, `administrativeData.ts`, `measurementResults.ts`, `common.ts`). |
@@ -42,6 +42,7 @@ Guidelines and invariants for AI coding agents working in this repository.
 4. **Hardened Offline XML, XSD & Schematron Validation:**
    - `parseXml` must strictly prohibit `<!DOCTYPE` and `<!ENTITY` declarations (`ERR_XML_DTD_PROHIBITED`, zero external entity resolution).
    - Use `DigitalCalibrationCertificate.parseValidated(xml)` or check `DCCSchema.validate(xml)` before parsing incoming XML into the domain model. Model validation checks reserialized data. Include duplicate singleton fields such as two `si:value` children of one `si:real` in negative tests, since parsing can discard the second value.
+   - Use `isXmlBlank` and `NamespaceBindings` (`src/xml/scope.ts`) instead of `trim()` or `\s` and per-element copies of the namespace scope. Processing cost must stay near linear within the default limits (`tests/resourceLimits.test.ts`). New XML limits would alter the pinned v1 audit report.
    - `DCCSchema.validate` and `DCCSchematron.validate` must operate completely offline using `src/schemas/v3.4.0.generated.ts` and must never evaluate untrusted XPath expressions. Whenever files in `schemas/v3.4.0/` (`*.xsd`, `*.sch`) change, run `npm run generate:schemas` (verified by `npm run check:schemas`).
 5. **Schema-Aware mCBOR JSON Projection:**
    - Never rely on blind `'auto'` reading detection across free-text certificate fields; use schema-aware path predicates (such as `isProjectedReadingPath` in `src/metrology/cborJson.ts`) so prose strings like `"1 h"` are never misencoded as CBOR Tag 44252 readings.

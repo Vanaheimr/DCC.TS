@@ -21,7 +21,27 @@
     ],
     "tests": [
       "tests/xml/xml.test.ts#enforces resource limits and strict XML 1.0 syntax checks",
-      "tests/resourceLimits.test.ts#applies XML limits to both input types, signing and verification"
+      "tests/resourceLimits.test.ts#applies XML limits to both input types, signing and verification",
+      "tests/resourceLimits.test.ts#shares inherited namespace scopes between elements",
+      "tests/resourceLimits.test.ts#removes indentation between many siblings in linear time",
+      "tests/resourceLimits.test.ts#matches long repeated content models in linear time"
+    ]
+  },
+  {
+    "id": "XML-03",
+    "source": "XML 1.0 / Namespaces in XML 1.0",
+    "requirement": "Treat only XML whitespace as blank and reject undeclared namespace prefixes.",
+    "support": "full",
+    "implementation": [
+      "src/xml/parser.ts#parseXml",
+      "src/xml/scope.ts#isXmlBlank",
+      "src/xml/scope.ts#NamespaceBindings"
+    ],
+    "tests": [
+      "tests/xml/xml.test.ts#treats only the four XML whitespace characters as blank",
+      "tests/xml/xml.test.ts#never resolves namespace prefixes through Object.prototype",
+      "tests/xml/xml.test.ts#restores shadowed and reset namespace bindings after each element",
+      "tests/schemas/sourceValidation.test.ts#refuses to sign text that only JavaScript treats as whitespace"
     ]
   },
   {
