@@ -114,7 +114,23 @@ Keep the approved reviewer profile independent of the laboratory profile.
 also reproduces the certificate decision with locally supplied settings and
 calculations. A reviewer may attest to a negative result. Check both verdicts.
 
-## 5. Trace the implementation and record limits
+## 5. Apply an independent acceptance policy
+
+The offline script loads [voltage.policy.json](../../tests/assets/audit/voltage.policy.json)
+and checks its normalized SHA-256 against
+`46f9a2d76c4f6ab4973a0141f2a10e4cb068c4ef798f1e50253c86c7f618a430`.
+It prints a local decision for each package. Both examples require a separate
+reviewer, successful schema and semantic checks and at least one authorized
+Ed25519 laboratory key. The policy explicitly accepts the conditional pass
+at 0.900 V. A policy with `acceptConditionalPass` set to false and a new
+revision rejects the same report with `DECISION_DENIED`.
+
+Use an independently approved policy and digest in your own deployment.
+Check `decision.accepted` and retain `decision.reasons` alongside the original
+evidence. The decision is outside the signed report. See the [v1 profile](policy-v1.md)
+for the configuration, transaction AAD and error handling.
+
+## 6. Trace the implementation and record limits
 
 ```sh
 npm run check:traceability

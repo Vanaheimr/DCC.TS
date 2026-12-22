@@ -90,7 +90,7 @@ export interface DCCAuditData {
 
 let bundledSchemas: DCCAuditData['schemas'] | undefined;
 
-async function schemaIdentity(): Promise<DCCAuditData['schemas']> {
+export async function schemaIdentity(): Promise<DCCAuditData['schemas']> {
     if (bundledSchemas) return bundledSchemas;
     bundledSchemas = Object.freeze({
         dccVersion: DCCSchema.SCHEMA_VERSION, siVersion: DCCSchema.SI_SCHEMA_VERSION,
@@ -132,6 +132,13 @@ function settings(options: DCCAuditOptions, xml: boolean): DCCAuditData['checks'
     };
 }
 
+function calculationRecords(records: readonly DCCCalculation[]): readonly DCCCalculation[] {
+    const calculations = snapshot(records);
+    if (new Set(calculations.map(c => c.id)).size !== calculations.length)
+        throw new DCCAuditError('ERR_AUDIT_INVALID', 'Duplicate calculation ID.');
+    return calculations;
+}
+
 /** A deterministic snapshot. Re-run verification with independent trust to check a stored report. */
 export class DCCAuditReport {
     private constructor(readonly data: DCCAuditData) {
@@ -141,6 +148,12 @@ export class DCCAuditReport {
     toJSON(): DCCAuditData { return this.data; }
     toJsonText(): string { return JSON.stringify(this.data); }
     toCbor(): Uint8Array { return deterministicCbor(this.data); }
+
+    /** Return a new report with local calculation records. Verification evidence stays unchanged.
+     * Detached reviewer signatures must be checked against the exact resulting report. */
+    withCalculations(records: readonly DCCCalculation[]): DCCAuditReport {
+        return new DCCAuditReport(Object.freeze({ ...this.data, calculations: calculationRecords(records) }));
+    }
 
     /** Compare a freshly computed report with an exact stored JSON text or deterministic CBOR byte sequence. */
     matches(stored: string | Uint8Array): boolean {
@@ -172,9 +185,7 @@ export class DCCAuditReport {
         const bytes = typeof input === 'string' ? utf8(input) : new Uint8Array(input);
         if (bytes.length > checks.maxInputBytes) throw new DCCAuditError('ERR_AUDIT_LIMIT_EXCEEDED', 'Audit byte limit exceeded.');
         const externalAad = aad ? new Uint8Array(aad) : new Uint8Array();
-        const calculations = snapshot(options.calculations ?? []);
-        if (new Set(calculations.map(c => c.id)).size !== calculations.length)
-            throw new DCCAuditError('ERR_AUDIT_INVALID', 'Duplicate calculation ID.');
+        const calculations = calculationRecords(options.calculations ?? []);
         const trace = new AuditCapture(evidence === 'full', checks.maxEvidenceBytes);
         const verifyOptions = {
             ...checks, [capture]: trace, externalAad, limits: checks.cborLimits,

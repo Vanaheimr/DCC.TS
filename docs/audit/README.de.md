@@ -130,7 +130,25 @@ vorgegebenen Einstellungen und neu ermittelten Rechenprotokollen geprüft.
 Auch ein negatives Ergebnis darf signiert werden. Deshalb beide Urteile
 getrennt auswerten.
 
-## 5. Implementierung nachverfolgen und Grenzen dokumentieren
+## 5. Unabhängige Akzeptanzrichtlinie anwenden
+
+Das Offline-Skript lädt [voltage.policy.json](../../tests/assets/audit/voltage.policy.json)
+und vergleicht den SHA-256-Wert der normalisierten Richtlinie mit
+`46f9a2d76c4f6ab4973a0141f2a10e4cb068c4ef798f1e50253c86c7f618a430`.
+Pro Paket gibt es eine lokale Entscheidung aus. Beide Beispiele verlangen
+einen unabhängigen Prüfer, erfolgreich geprüfte XSD- und Schematron-Regeln
+sowie mindestens einen zugelassenen Ed25519-Schlüssel des Labors.
+Die Richtlinie akzeptiert das bedingte Bestehen bei 0,900 V ausdrücklich.
+Eine neue Revision mit `acceptConditionalPass` auf `false` lehnt denselben
+Bericht mit `DECISION_DENIED` ab.
+
+Im eigenen Betrieb Richtlinie und Fingerabdruck unabhängig freigeben.
+`decision.accepted` prüfen und `decision.reasons` zusammen mit den
+Originalnachweisen aufbewahren. Die lokale Entscheidung bleibt vom signierten
+Bericht getrennt. Das [Profil v1](policy-v1.md) beschreibt die Felder,
+den extern vorzugebenden Transaktionskontext und die Fehlerbehandlung.
+
+## 6. Implementierung nachverfolgen und Grenzen dokumentieren
 
 ```sh
 npm run check:traceability

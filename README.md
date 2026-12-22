@@ -536,6 +536,29 @@ entire report byte for byte. Supply your own matching settings and recomputed
 calculations. A reviewer can sign a negative result. Package verification does
 not convert that result into a positive certificate verdict.
 
+**Versioned verification and acceptance.** `DCCAuditPolicy` takes an independently
+approved configuration, JSON text or canonical CBOR. It verifies the original bytes,
+selects signed D-SI readings and evaluates the specified decision rules. The
+[example policy](https://github.com/Vanaheimr/DCC.TS/blob/master/tests/assets/audit/voltage.policy.json)
+accepts a conditional pass at the guard boundary. A stricter revision can reject
+the same signed report. The local decision includes the policy, source, report
+and optional package fingerprints. See the [policy v1 profile](https://github.com/Vanaheimr/DCC.TS/blob/master/docs/audit/policy-v1.md).
+
+```ts
+import { DCCAuditPolicy, type DCCAuditPackageOptions } from '@vanaheimr/dcc';
+
+async function evaluatePackage(packet: Uint8Array, profiles: DCCAuditPackageOptions,
+                               policyJson: string, approvedDigest: string) {
+    const policy = await DCCAuditPolicy.create(policyJson, approvedDigest);
+    const { report, decision } = await policy.verifyPackage(packet, profiles);
+    return { accepted: decision.accepted, reasons: decision.reasons, certificate: report.data.result };
+}
+```
+
+A policy requiring reviewers returns `REVIEW_REQUIRED` for direct `verifyXml`
+or `verifyMcbor` calls. Trust, parsing and replay errors throw. Treat these
+as incomplete checks and never accept on an exception.
+
 **Application calculations.** The example uses illustrative samples.
 For a real audit derive the inputs from the verified certificate or the
 retained measurement data and use unique trace IDs linked to those inputs.

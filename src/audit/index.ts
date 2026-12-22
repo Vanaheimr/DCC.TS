@@ -15,6 +15,9 @@
  * limitations under the License.
  */
 
+export { DCCAuditPolicy, type DCCAuditPolicyDecision, type DCCAuditPolicyEvaluation } from './policy.js';
+export type { DCCAuditPolicyConfiguration, DCCAuditDecisionRule } from './policyConfiguration.js';
+export type { DCCAuditPolicyReason, DCCAuditPolicyReasonCode } from './policyEvaluation.js';
 export { DCCAuditSignature, type DCCAuditSigningOptions } from './signature.js';
 export {
     DCCAuditPackage, type DCCAuditManifest, type DCCAuditEvidence, type DCCAuditReplay,

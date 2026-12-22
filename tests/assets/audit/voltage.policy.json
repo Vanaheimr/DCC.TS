@@ -1,0 +1,38 @@
+{
+  "algorithms": [
+    "ed25519"
+  ],
+  "decisions": [
+    {
+      "acceptConditionalPass": true,
+      "expandedMultiplier": "0.5",
+      "id": "voltage",
+      "lower": null,
+      "mode": "nonBinary",
+      "quantityId": null,
+      "unit": "\\volt",
+      "upper": "1.000"
+    }
+  ],
+  "evidence": "full",
+  "formats": [
+    "DCC-XML",
+    "mCBOR-DCC"
+  ],
+  "id": "voltage-audit",
+  "minimumSigners": 1,
+  "rejectWarnings": true,
+  "reviewersSha256": "de91a7e18f9aba72d4a0c074fa153e093df859220623ef5a94930741d8086015",
+  "revision": "1",
+  "schemas": {
+    "dccSha256": "ad2b407bff8226348c208207c85c58fe8923ab44e76bd02c1bd5c76ec0b04737",
+    "dccVersion": "3.4.0-rc.4",
+    "schematronSha256": "7a7c35fb2ba080a8ffd680514f2a27d23bb41eac6e119469fee2d37ee51ed3ce",
+    "siSha256": "1cfb62be21d6bfdd67f0735f20b9c17e2a1e8c428ab2d86d2544f745f4243522",
+    "siVersion": "2.3.0",
+    "xmlDsigSha256": "b44ee18f3cbf818c09b07f9e1fecd2009d1a580b9fc62776dc5ad6ce7eccedcf"
+  },
+  "trustSha256": "e7fe1c637e3ecf03b6dbbeac574ca5315b12ea3c334a10d14c6239d6873efb49",
+  "validateSchematron": true,
+  "version": 1
+}

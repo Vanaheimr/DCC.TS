@@ -11,6 +11,9 @@ Until 1.0.0 the public API may change in minor releases.
 
 ### Added
 
+- Versioned audit policies for independent XML, COSE and package verification.
+  Pin schemas and trust profiles, enforce signer and warning requirements and
+  recompute exact decision rules before issuing a separate acceptance verdict.
 - Detached COSE_Sign reviewer signatures over deterministic audit reports and
   portable audit packages with original inputs, AAD, public trust configurations,
   a separately signed manifest and independent certificate replay.

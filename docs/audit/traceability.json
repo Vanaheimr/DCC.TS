@@ -382,6 +382,50 @@
       ]
     },
     {
+      "id": "POLICY-01",
+      "source": "DCC audit policy v1 / configuration",
+      "requirement": "Enforce a closed versioned configuration, exact decimal inputs and a stable policy fingerprint across JSON and CBOR.",
+      "support": "full",
+      "implementation": [
+        "src/audit/policyConfiguration.ts#readPolicy",
+        "src/audit/policy.ts#DCCAuditPolicy"
+      ],
+      "tests": [
+        "tests/auditPolicy.test.ts#pins normalized JSON, deterministic CBOR and immutable configuration across encodings",
+        "tests/auditPolicy.test.ts#rejects duplicate or unknown fields, malformed rules, unsupported versions and resource excess"
+      ]
+    },
+    {
+      "id": "POLICY-02",
+      "source": "DCC audit policy v1 / verification",
+      "requirement": "Check approved trust, disjoint reviewer keys, signer quorum, schemas, algorithms and transaction AAD independently of supplied evidence.",
+      "support": "full",
+      "implementation": [
+        "src/audit/policy.ts#DCCAuditPolicy",
+        "src/audit/policyEvaluation.ts#documentChecks"
+      ],
+      "tests": [
+        "tests/auditPolicy.test.ts#requires independent trust, a complete package and exact replay when reviewers are pinned",
+        "tests/auditPolicy.test.ts#checks formats, algorithms, distinct pins, schema digests and failed signatures independently",
+        "tests/auditPolicy.test.ts#checks independent transaction AAD and snapshots mutable input before verification"
+      ]
+    },
+    {
+      "id": "POLICY-03",
+      "source": "DCC audit policy v1 / acceptance",
+      "requirement": "Select unambiguous authenticated readings, recompute decisions, require exact replay and keep acceptance separate from the signed result.",
+      "support": "full",
+      "implementation": [
+        "src/audit/policyEvaluation.ts#calculate",
+        "src/audit/policyEvaluation.ts#evaluate"
+      ],
+      "tests": [
+        "tests/auditPolicy.test.ts#changes acceptance at the guard boundary without changing either signed report",
+        "tests/auditPolicy.test.ts#selects only unique real quantities and handles warnings, units and missing uncertainty",
+        "tests/auditPolicy.test.ts#retains the original evidence and never accepts a caller-edited trace in a package"
+      ]
+    },
+    {
       "id": "GUM-01",
       "source": "GUM / Type A",
       "requirement": "Use exact sample statistics and record the Bessel denominator and rounding.",

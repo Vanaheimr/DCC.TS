@@ -39,6 +39,7 @@ describe.runIf(existsSync('dist/index.js'))('offline audit with the public bundl
             expect(run('--write').match(/conditionalPass/g)).toHaveLength(2);
             const replay = run('--check');
             expect(replay).toContain('authenticated');
+            expect(replay.match(/"accepted":true/g)).toHaveLength(2);
             expect(replay.match(/reviewer signatures and package replay verified/g)).toHaveLength(2);
             expect(() => run('--write')).toThrow('EEXIST');
             for (const [file, hash] of Object.entries(hashes)) {

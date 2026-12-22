@@ -23,7 +23,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import {
-    DCCAuditPackage, DCCAuditReport, DCCConformity, DCCDecisionRule, DCCMetrologyAudit,
+    DCCAuditPolicy, DCCAuditReport, DCCConformity, DCCDecisionRule, DCCMetrologyAudit,
     DCCTrustProfile, DigitalCalibrationCertificate, DSIReal,
 } from '@vanaheimr/dcc';
 import { DCCKey } from '@vanaheimr/dcc/crypto';
@@ -89,6 +89,8 @@ function decide(certificate) {
     return trace;
 }
 
+const policy = await DCCAuditPolicy.create(fixture('voltage.policy.json').toString('utf8'),
+    '46f9a2d76c4f6ab4973a0141f2a10e4cb068c4ef798f1e50253c86c7f618a430');
 const files = new Map();
 for (const extension of ['xml', 'cbor']) {
     const bytes = fixture('voltage.' + extension);
@@ -103,12 +105,11 @@ for (const extension of ['xml', 'cbor']) {
     const report = await replay({ ...options, calculations: [trace] });
     checkEvidence(report.data, bytes);
     const packet = fixture('voltage.' + extension + '.audit.cbor');
-    const replayed = await DCCAuditPackage.verify(packet, { trust, reviewers }, {
-        validateSchema: true, validateSchematron: true, evidence: 'full', calculations: [trace],
-    });
-    assert.equal(replayed.review.authenticated, true);
-    assert.deepEqual(Buffer.from(replayed.source), bytes);
-    assert.ok(report.matches(replayed.reportBytes));
+    const replayed = await policy.verifyPackage(packet, { trust, reviewers });
+    assert.equal(replayed.decision.accepted, true);
+    assert.equal(replayed.decision.sourceSha256, sha256(bytes));
+    assert.ok(report.matches(replayed.report.toCbor()));
+    process.stdout.write(JSON.stringify(replayed.decision) + '\n');
     process.stdout.write(report.data.format + ' reviewer signatures and package replay verified\n');
     for (const [encoding, contents] of [['json', report.toJsonText()], ['cbor', report.toCbor()]]) {
         const name = extension + '.report.' + encoding;

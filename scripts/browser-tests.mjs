@@ -54,7 +54,7 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
             }
             const {
                 DigitalCalibrationCertificate, DCCXmlSignature, DCCMcborSignature, DCCSchema,
-                DCCAuditPackage, DCCAuditReport, DCCMetrologyAudit, DCCTrustProfile,
+                DCCAuditPackage, DCCAuditPolicy, DCCAuditReport, DCCMetrologyAudit, DCCTrustProfile,
                 kilowattHours, toDSIReal, encodeDSIRealToMcbor, decodeDSIRealFromMcbor, formatDSIDecimal,
             } = await import('/index.js');
             const { DCCKey } = await import('/crypto.js');
@@ -77,6 +77,13 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
                 const calculations = [DCCMetrologyAudit.typeA('voltage', '\\volt', ['1.00', '1.02'], 2)];
                 const signers = [{ id: 'alice', key: reviewer }];
                 const reviewers = await DCCTrustProfile.create({ id: 'audit', revision: '1', keys: signers });
+                const policy = await DCCAuditPolicy.create({
+                    version: 1, id: 'browser', revision: '1', formats: ['DCC-XML', 'mCBOR-DCC'],
+                    schemas: await DCCAuditPolicy.bundledSchemas(), trustSha256: trust.sha256, reviewersSha256: null,
+                    algorithms: ['p384', 'ml-dsa-44'], minimumSigners: 2, validateSchematron: true,
+                    rejectWarnings: false, evidence: 'digests', decisions: [],
+                });
+                const approval = await DCCAuditPolicy.create(policy.toCbor(), policy.sha256);
                 const reports = [];
                 for (const [verifier, data] of [[DCCXmlSignature, signed], [DCCMcborSignature, bytes]]) {
                     const auditOptions = { trust, calculations, validateSchematron: true };
@@ -86,6 +93,9 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
                     assert(audit.data.result.authenticated && audit.data.signers.map(s => s.keyId).join() === 'ec,pq' &&
                         audit.data.calculations[0].outputs.mean === '1.01', 'Audit failed');
                     const input = typeof data === 'string' ? new globalThis.TextEncoder().encode(data) : data;
+                    const checked = typeof data === 'string' ? await approval.verifyXml(input, trust)
+                        : await approval.verifyMcbor(input, trust);
+                    assert(checked.decision.accepted, 'Hybrid policy decision failed');
                     const packet = await DCCAuditPackage.create(audit, input, { reviewers, signers });
                     const replay = await DCCAuditPackage.verify(packet, { trust, reviewers }, { calculations, validateSchematron: true });
                     assert(replay.review.authenticated && replay.report.data.result.authenticated, 'Package replay failed');
