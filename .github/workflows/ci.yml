@@ -5,19 +5,24 @@ on:
     branches: [master, main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      macos:
+        description: Leave empty. Set by the macos job, the commit to build on macOS only.
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
   # Pull requests: one run per branch, newest wins. Pushes: one run per commit SHA so every pushed commit gets its own verdict.
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  group: ci-${{ inputs.macos && format('macos-{0}', inputs.macos) || github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
 
   browsers:
     name: Browser ${{ matrix.browser }}
+    if: ${{ !inputs.macos }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -36,28 +41,29 @@ jobs:
       - run: npm run test:browser -- ${{ matrix.browser }}
 
   verify:
+    # macOS is not part of a normal run. The macos job starts it as a run of its
+    # own, with the commit in inputs.macos.
     name: Node ${{ matrix.node }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Minimum Node.js version for the package and build.
-          - os:   ubuntu-latest
-            node: '24.11.0'
-          - os:   ubuntu-latest
-            node: '24'
-          - os:   ubuntu-latest
-            node: '26'
-          # Cross-OS legs verifying Windows paths, line-ending preservation (.gitattributes), and macOS.
-          - os:   windows-latest
-            node: '24'
-          - os:   macos-latest
-            node: '24'
+        # 24.11.0 is the minimum Node.js version for the package and build. Windows and
+        # macOS verify paths and line-ending preservation (.gitattributes).
+        include: >-
+          ${{ fromJSON(inputs.macos
+          && '[{ "os": "macos-latest",   "node": "24"      }]'
+          || '[{ "os": "ubuntu-latest",  "node": "24.11.0" },
+               { "os": "ubuntu-latest",  "node": "24"      },
+               { "os": "ubuntu-latest",  "node": "26"      },
+               { "os": "windows-latest", "node": "24"      }]') }}
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Empty in a normal run, which means the commit of the run.
+          ref: ${{ inputs.macos }}
 
       - uses: actions/setup-node@v7
         with:
@@ -75,6 +81,7 @@ jobs:
 
   package:
     name: Package smoke test on Node 24.11.0
+    if: ${{ !inputs.macos }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -123,3 +130,13 @@ jobs:
             if (hybrid.representations.length !== 2) throw new Error("unexpected hybrid representations");
             console.log("require ok");
           '
+
+  macos:
+    # GitHub does not always have a macOS runner free. Then macOS is skipped with
+    # a warning; a macOS job that ran and failed fails this one.
+    if: ${{ !inputs.macos }}
+    permissions:
+      actions: write
+    uses: ./.github/workflows/macos-if-available.yml
+    with:
+      workflow: ci.yml
