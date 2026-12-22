@@ -85,6 +85,11 @@ klären, bevor Referenzwerte geändert werden.
    Die geschützten Header der Nachricht und des Signierenden, `externalAad`
    (hier leer), Nutzdaten und die daraus gebildete `Sig_structure` in
    `signedInput` prüfen. Eingebettete XML-Signaturen erfordern eine eigene Prüfung.
+   Bei einer mitgelieferten X.509-Kette verlangt das Audit im geschützten Header
+   des Signierenden entweder `x5chain` oder ein passendes `x5t`. Letzteres bindet
+   nur das DER-Blattzertifikat. Das Audit prüft den Signaturschlüssel anhand des
+   Vertrauensprofils. Eine Zertifikatspfadprüfung erfolgt separat.
+   Siehe [X.509-Bindung](../cose.md#x509-signer-binding).
 5. Das Skript prüft beide Signaturwerte zusätzlich mit Node crypto, dem festgelegten
    öffentlichen Schlüssel und den aufgezeichneten Bytes. Diese unabhängige
    Gegenprüfung betrifft die Signaturoperation. Kanonisierung und COSE-Aufbereitung

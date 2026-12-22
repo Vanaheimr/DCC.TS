@@ -19,7 +19,6 @@ import { CoseHeaders, CoseSign, CoseSignature, HeaderLabel, bytesEqual } from '@
 import { cbor } from '@vanaheimr/metrological-cbor';
 import type { DigitalCalibrationCertificate } from '../dcc/certificate.js';
 import { DCCMcborError } from '../errors.js';
-import { certificateSpki } from '../signatures/derReader.js';
 import type { DCCSignatureAlgorithm, DCCSigningKey, DCCVerificationKey } from '../signatures/profiles.js';
 import { Verification, signatureLimit } from '../signatures/verification.js';
 import type { DCCSignatureResult, DCCVerifyOptions } from '../signatures/xml.js';
@@ -27,11 +26,9 @@ import {
     COSE_SIGN_TAG, MCBOR_DCC_MEDIA_TYPE, SELF_DESCRIBED_CBOR_TAG,
     decodeCertificateFromMcbor, encodeCertificateToMcbor, type EncodeMcborOptions, type DecodeMcborOptions,
 } from './codec.js';
+import { certificateHeaders, readCertificate } from './certificates.js';
 import { encodeDeterministic, readEnvelope, readSigner, signerHeader } from './cose.js';
 import { decodeBounded } from './limits.js';
-
-const x5chain = cbor.int(HeaderLabel.x5Chain);
-const spki = cbor.text('spki');
 
 /**
  * Options for signing an mCBOR-DCC document via {@link DCCMcborSignature}.sign.
@@ -43,8 +40,10 @@ export interface DCCMcborSignOptions extends EncodeMcborOptions, DecodeMcborOpti
     readonly allowCoSigning?: boolean | undefined;
     /** Optional COSE key identifier (`4: kid`, UTF-8 string or raw bytes) placed in the signer protected header. */
     readonly kid?:            Uint8Array | string | undefined;
-    /** Optional DER X.509 certificate or certificate chain (`33: x5chain`) placed in the signer unprotected header. */
+    /** Optional DER X.509 certificate or ordered chain, leaf first. The leaf key must match signingKey. */
     readonly certificateDer?: Uint8Array | readonly Uint8Array[] | undefined;
+    /** Sign the complete chain (default) or a SHA-256 leaf thumbprint with the chain in the unprotected header. */
+    readonly certificateBinding?: 'x5chain' | 'x5t' | undefined;
     /** Optional external additional authenticated data (`external_aad`, defaults to `h''`). */
     readonly externalAad?:    Uint8Array | undefined;
     /** Whether to embed `"spki": signingKey.exportSubjectPublicKeyInfo()` in the unprotected header (default: `true`). */
@@ -54,7 +53,7 @@ export interface DCCMcborSignOptions extends EncodeMcborOptions, DecodeMcborOpti
 /**
  * Options for {@link DCCMcborSignature}.signMulti.
  */
-export type DCCMcborMultiSignOptions = Omit<DCCMcborSignOptions, 'signingKey' | 'kid' | 'certificateDer'> & {
+export type DCCMcborMultiSignOptions = Omit<DCCMcborSignOptions, 'signingKey' | 'kid' | 'certificateDer' | 'certificateBinding'> & {
     readonly allowCoSigning?: boolean | undefined;
 };
 
@@ -62,6 +61,10 @@ export type DCCMcborMultiSignOptions = Omit<DCCMcborSignOptions, 'signingKey' | 
  * Options for verifying a signed mCBOR-DCC `COSE_Sign` document via {@link DCCMcborSignature}.verify.
  */
 export interface DCCMcborVerifyOptions extends DCCVerifyOptions, DecodeMcborOptions {
+    /** Require an inline certificate with a protected binding on every signer, including SPKI-only signers. */
+    readonly requireProtectedCertificate?: boolean | undefined;
+    /** Allow pre-binding x5chain as a key hint only. Ignored when requireProtectedCertificate is true. */
+    readonly allowLegacyUnprotectedCertificate?: boolean | undefined;
     /** Optional external additional authenticated data (`external_aad`, defaults to `h''`). */
     readonly externalAad?: Uint8Array | undefined;
 }
@@ -74,49 +77,16 @@ export interface DCCMcborSignatureResult extends DCCSignatureResult {
     readonly certificate?: DigitalCalibrationCertificate | undefined;
 }
 
-function allowCertificates(algorithm: DCCSignatureAlgorithm | undefined): void {
-    if (algorithm?.startsWith('hash-ml-dsa-'))
-        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'HashML-DSA is excluded from X.509 / PKIX x5chain per RFC 9881 §8.3.');
-}
-
 async function createSignature(
     body: Uint8Array, payload: Uint8Array, options: DCCMcborSignOptions,
 ): Promise<CoseSignature> {
-    const { signingKey: key, certificateDer, kid, externalAad, includeSpki = true } = options;
-    const header = signerHeader(key.algorithm, kid);
-    const entries: cbor.CborEntry[] = [];
-    if (includeSpki) entries.push([spki, cbor.bytes(key.exportSubjectPublicKeyInfo())]);
-    if (certificateDer !== undefined) {
-        allowCertificates(key.algorithm);
-        const chain = certificateDer instanceof Uint8Array ? [certificateDer] : certificateDer;
-        const leaf = chain[0];
-        if (!leaf) throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'certificateDer x5chain array must not be empty.');
-        entries.push([x5chain, chain.length === 1 ? cbor.bytes(leaf) : cbor.array(chain.map(cert => cbor.bytes(cert)))]);
-    }
+    const { signingKey: key, kid, externalAad } = options;
+    const { protectedEntry, extra: entries } = certificateHeaders(options);
+    const header = signerHeader(key.algorithm, kid, protectedEntry);
+    if (protectedEntry && (options.limits || options.maxInputBytes !== undefined)) decodeBounded(header, options);
     const extra = new CoseHeaders(entries);
     const input = CoseSign.toBeSigned(body, header, payload, externalAad);
     return new CoseSignature(header, extra, await key.sign(input));
-}
-
-function extractEmbeddedSpki(headers: CoseHeaders): Uint8Array | undefined {
-    const embedded = headers.get(spki);
-    if (embedded && (embedded.type !== 'bytes' || !embedded.value.length))
-        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE unprotected "spki" header must be a non-empty byte string.');
-    const chain = headers.get(x5chain);
-    if (!chain) return embedded?.value;
-    const certificates = chain.type === 'array' ? chain.items : [chain];
-    const leaf = certificates[0];
-    if (leaf?.type !== 'bytes' || certificates.some(cert => cert.type !== 'bytes' || !cert.value.length))
-        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE unprotected x5chain (33) must contain non-empty byte strings.');
-    let subject: Uint8Array;
-    try {
-        subject = certificateSpki(leaf.value, 3).slice();
-    } catch (cause) {
-        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Invalid DER certificate in COSE x5chain.', { cause });
-    }
-    if (embedded && !bytesEqual(embedded.value, subject))
-        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE unprotected "x5chain" (33) leaf public key does not match unprotected "spki" header.');
-    return subject;
 }
 
 function narrowCandidatesForSignature(
@@ -185,7 +155,11 @@ function prepareSignTarget(
         const { body, payload, unprotected, slots } = readEnvelope(node, options);
         if (!slots.length) throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Existing COSE_Sign signatures array must not be empty.');
         signatureLimit(slots.length + additional, options.maxSignatures);
-        const signatures = slots.map(slot => readSigner(slot, options).signature);
+        const signatures = slots.map(slot => {
+            const { signature, algorithms } = readSigner(slot, options);
+            readCertificate(signature, algorithms[0]);
+            return signature;
+        });
         target = { outerTag, body, payload, unprotected, signatures };
     } catch (cause) {
         if (!(cause instanceof DCCMcborError) || cause.code !== 'ERR_MCBOR_INVALID') throw cause;
@@ -253,6 +227,8 @@ export const DCCMcborSignature = Object.freeze({
         options: DCCMcborVerifyOptions = {},
     ): Promise<DCCMcborSignatureResult> {
         const report = new Verification(options);
+        const { requireProtectedCertificate = false, allowLegacyUnprotectedCertificate = false } = options;
+        const certificatePolicy = { requireProtectedCertificate, allowLegacyUnprotectedCertificate };
         const profile = options.validateSchematron === true;
         let certificate: DigitalCalibrationCertificate | undefined;
 
@@ -283,10 +259,8 @@ export const DCCMcborSignature = Object.freeze({
 
             for (const slot of slots) await report.signer(async check => {
                 const { signature, algorithms } = readSigner(slot, options);
-                const { protectedHeaderBytes, unprotectedHeader, signature: bytes } = signature;
-                const hasX5Chain = unprotectedHeader.has(x5chain);
-                if (hasX5Chain) allowCertificates(algorithms[0]);
-                const embeddedSpki = extractEmbeddedSpki(unprotectedHeader);
+                const { protectedHeaderBytes, signature: bytes } = signature;
+                const { embedded: embeddedSpki, leafSpki } = readCertificate(signature, algorithms[0], certificatePolicy);
                 const candidates = narrowCandidatesForSignature(algorithms, bytes, embeddedSpki);
                 check.algorithm = candidates[0];
                 const input = CoseSign.toBeSigned(body, protectedHeaderBytes, payload, externalAad);
@@ -298,9 +272,9 @@ export const DCCMcborSignature = Object.freeze({
                     const resolvedAlg = candidates[0];
                     if (embeddedSpki === undefined || resolvedAlg === undefined) {
                         check.unavailable = true;
-                        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Missing embedded SPKI/x5chain key material in COSE_Signature unprotected header.');
+                        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'Missing SPKI/x5chain key material in COSE signer headers.');
                     }
-                    candidateKeys = [await report.importer(resolvedAlg, embeddedSpki)];
+                    candidateKeys = [await report.importer(resolvedAlg, embeddedSpki.slice())];
                 }
 
                 const matchingAlgKeys = (candidateKeys ?? []).filter(k => candidates.includes(k.algorithm));
@@ -313,8 +287,8 @@ export const DCCMcborSignature = Object.freeze({
                     : matchingAlgKeys;
 
                 const matchedKey = await report.match(check, orderedKeys, input, bytes);
-                if (hasX5Chain && embeddedSpki !== undefined && !bytesEqual(matchedKey.exportSubjectPublicKeyInfo(), embeddedSpki)) {
-                    throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE unprotected "x5chain" (33) leaf public key does not match the verified signing key.');
+                if (leafSpki && !bytesEqual(matchedKey.exportSubjectPublicKeyInfo(), leafSpki)) {
+                    throw new DCCMcborError('ERR_MCBOR_SIGNATURE', 'COSE x5chain (33) leaf public key does not match the verified signing key.');
                 }
                 return matchedKey;
             });

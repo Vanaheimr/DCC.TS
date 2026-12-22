@@ -9,6 +9,19 @@ Until 1.0.0 the public API may change in minor releases.
 
 ## [Unreleased]
 
+### Changed
+
+- Update `@vanaheimr/cose` to `^0.20.0`.
+- **Breaking for X.509 users:** Sign `x5chain` in the protected signer header by
+  default. Use `certificateBinding: 'x5t'` for a signed SHA-256 leaf thumbprint.
+  Verification rejects unbound chains unless `allowLegacyUnprotectedCertificate`
+  is explicitly enabled. Set `requireProtectedCertificate` to require a bound
+  certificate on every signer. Audit and co-signing reject unbound chains.
+  Signatures without certificates retain their encoding.
+- Signing rejects a `certificateDer` whose leaf key does not match the signing key.
+- Update the bundled `@noble/curves` to 2.5.2 and `@noble/post-quantum` to 0.8.1.
+  The `./crypto` bundle no longer contains a second copy of the Noble hash code.
+
 ## [0.4.0] - 2026-12-22
 
 To upgrade from 0.3.0 you need Node.js 24.11.0 or newer. The package is ESM only,

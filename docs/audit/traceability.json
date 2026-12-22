@@ -320,6 +320,28 @@
       ]
     },
     {
+      "id": "COSE-02",
+      "source": "RFC 9360 section 2 / DCC X.509 signer binding",
+      "requirement": "Bind the ordered x5chain or DER leaf thumbprint to its signer, check the leaf key and reject substitutions or missing required bindings. Trust remains a separate decision.",
+      "support": "full",
+      "implementation": [
+        "src/mcbor/certificates.ts#certificateHeaders",
+        "src/mcbor/certificates.ts#readCertificate",
+        "src/mcbor/certificates.ts#checkBodyCertificates",
+        "src/mcbor/signatures.ts#DCCMcborSignature"
+      ],
+      "tests": [
+        "tests/coseCertificates.test.ts#verifies both binding modes independently with the COSE.TS certificate chain API",
+        "tests/coseCertificates.test.ts#binds the complete ordered chain by default and rejects same-key DER substitution",
+        "tests/coseCertificates.test.ts#binds the exact DER leaf by protected x5t and rejects same-key replacement before key import",
+        "tests/coseCertificates.test.ts#requires explicit legacy opt-in and enforces a certificate on each signer when requested",
+        "tests/coseCertificates.test.ts#refuses malformed or mismatched certificates before signing and checks the verified key independently",
+        "tests/coseCertificates.test.ts#rejects ambiguous certificate headers and invalid thumbprints even on correctly signed inputs",
+        "tests/coseCertificates.test.ts#rejects shared body bindings and applies CBOR limits to a protected chain",
+        "tests/coseCertificates.test.ts#records protected certificate bytes in audit evidence and refuses unbound chains during audit verification"
+      ]
+    },
+    {
       "id": "TRUST-01",
       "source": "DCC verification policy",
       "requirement": "Distinguish integrity, authentication, signer attempts and schema outcome.",

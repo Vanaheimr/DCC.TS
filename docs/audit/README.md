@@ -76,6 +76,10 @@ accepting a new baseline.
    Inspect the original body and signer protected headers, `externalAad`
    (empty here), payload and resulting `Sig_structure` in `signedInput`.
    An embedded XML signature would need a separate XML verification.
+   For an inline X.509 chain the audit requires a protected signer `x5chain`
+   or a protected `x5t` matching the DER leaf. The latter covers only the leaf.
+   The audit checks the signing key against the trust profile. It does not
+   validate certificate paths. See [X.509 binding](../cose.md#x509-signer-binding).
 5. The script rechecks both signature values with Node crypto against the pinned
    key and the evidence bytes. This independently checks the signature operation.
    The library supplies the canonicalization and COSE reconstruction.

@@ -57,7 +57,7 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
             return path ? route.fulfill({ path, contentType: 'text/javascript' }) : route.abort();
         });
         await page.goto('https://dcc.test/');
-        const fixtures = await page.evaluate(async source => {
+        const fixtures = await page.evaluate(async ({ source, leaf }) => {
             function assert(value, label) {
                 if (!value) throw new Error(label);
             }
@@ -74,6 +74,19 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
             const encoded = encodeDSIRealToMcbor(toDSIReal(kilowattHours(value)));
             assert(formatDSIDecimal(decodeDSIRealFromMcbor(encoded).value) === value, 'D-SI decimal scale');
             const cert = DigitalCalibrationCertificate.parseValidated(source, { schematron: true });
+            const lab = await DCCKey.importRawPrivateKey('ed25519', new Uint8Array(32).fill(42), 'noble');
+            try {
+                const certificateDer = Uint8Array.from(globalThis.atob(leaf), c => c.charCodeAt(0));
+                for (const certificateBinding of ['x5chain', 'x5t']) {
+                    const document = await cert.signToMcborBytes({ signingKey: lab, certificateDer, certificateBinding });
+                    const result = await DCCMcborSignature.verify(document, {
+                        trustedKeys: [lab], requireProtectedCertificate: true,
+                    });
+                    assert(result.authenticated && result.allValid, 'X.509 binding ' + certificateBinding);
+                }
+            } finally {
+                lab.destroy();
+            }
             const ec = await DCCKey.generateKey('p384', 'webcrypto');
             const pq = await DCCKey.generateKey('ml-dsa-44', 'noble');
             const reviewer = await DCCKey.generateKey('p384', 'webcrypto');
@@ -131,7 +144,7 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
                 pq.destroy();
                 reviewer.destroy();
             }
-        }, xml);
+        }, { source: xml, leaf: JSON.parse(readFileSync('tests/assets/cose-x509.json', 'utf8')).leaf });
         // Compare both encodings from the same signed fixtures using Node's independent runtime.
         const trust = await Trust.create({ id: 'lab', revision: '1', policy: 'RequireHybrid', keys: [
             { id: 'ec', key: await Key.importSubjectPublicKeyInfo('p384', new Uint8Array(fixtures.ec)) },

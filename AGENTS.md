@@ -56,9 +56,9 @@ Guidelines and invariants for AI coding agents working in this repository.
 
 ## 3. Verification Pipeline
 
-For COSE changes run `tests/cose.test.ts` and `tests/auditPackage.test.ts`. Preserve the protected bytes and all 59 algorithm encodings in [the compatibility matrix](docs/cose.md). Do not regenerate the pre-migration hashes from the implementation under test.
+For COSE changes run `tests/cose.test.ts`, `tests/coseCertificates.test.ts` and `tests/auditPackage.test.ts`. Preserve the protected bytes and all 59 algorithm encodings in [the compatibility matrix](docs/cose.md). Do not regenerate the pre-migration hashes from the implementation under test.
 
-Use `npm ci` with Node.js 24.11.0+ in the 24.x line or Node.js 26+ for the build (`tsup` v9). The published package requires Node.js 24.11.0+ to match `@vanaheimr/metrological-cbor` 0.15.0 and `@vanaheimr/cose` 0.19.0. CI installs the tarball on 24.11.0 and exercises both entry points via `import` and `require`. When changing the minimum, update the root engine in both package files, CI, nightly and tag workflows, and the contributor and release documentation.
+Use `npm ci` with Node.js 24.11.0+ in the 24.x line or Node.js 26+ for the build (`tsup` v9). The published package requires Node.js 24.11.0+ to match `@vanaheimr/metrological-cbor` 0.15.0 and `@vanaheimr/cose` 0.20.0. CI installs the tarball on 24.11.0 and exercises both entry points via `import` and `require`. When changing the minimum, update the root engine in both package files, CI, nightly and tag workflows, and the contributor and release documentation.
 
 Before committing or opening a PR, run the full verification gate:
 

@@ -15,10 +15,8 @@
  * limitations under the License.
  */
 
-import { X509Certificate } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { rootCertificates } from 'node:tls';
 import {
     METROLOGICAL_VALUE_TAG,
     cbor,
@@ -1185,45 +1183,9 @@ describe('mCBOR-DCC Phase 3: Native COSE_Sign (Tag 98) Multi-Signatures (DCCMcbo
             signatures:        ['mldsa44-ed25519-sha512'],
         });
 
-        // x5chain (33) SPKI extraction test using a real DER X.509 certificate
-        const p256Root = rootCertificates
-            .map(pem => new X509Certificate(pem))
-            .find(c => c.publicKey.asymmetricKeyDetails?.namedCurve === 'prime256v1');
-        if (p256Root !== undefined) {
-            const p256Signer = await DCCKey.generateKey('p256');
-            const withCertHeader = await DCCMcborSignature.sign(cert, {
-                signingKey:     p256Signer,
-                includeSpki:    false,
-                certificateDer: new Uint8Array(p256Root.raw),
-            });
-            // Root cert SPKI != p256Signer SPKI, so embedded X.509 cert key AND trusted-key verification reject spoofed x5chain
-            const mismatchVerify = await DCCMcborSignature.verify(withCertHeader, {
-                importEmbeddedKey: DCCKey.importSubjectPublicKeyInfo,
-            });
-            expect(mismatchVerify.allValid).toBe(false);
-            const spoofedTrustedVerify = await DCCMcborSignature.verify(withCertHeader, {
-                trustedKeys: [p256Signer],
-            });
-            expect(spoofedTrustedVerify.allValid).toBe(false);
-            expect(spoofedTrustedVerify.errors[0]).toContain('x5chain');
-
-            // When BOTH "spki" (includeSpki: true) AND x5chain (33) are present, mismatched leaf SPKI MUST also be rejected
-            const bothMismatched = await DCCMcborSignature.sign(cert, {
-                signingKey:     p256Signer,
-                includeSpki:    true,
-                certificateDer: new Uint8Array(p256Root.raw),
-            });
-            const bothMismatchEmbedded = await DCCMcborSignature.verify(bothMismatched, {
-                importEmbeddedKey: DCCKey.importSubjectPublicKeyInfo,
-            });
-            expect(bothMismatchEmbedded.allValid).toBe(false);
-            expect(bothMismatchEmbedded.errors[0]).toContain('x5chain');
-            const bothMismatchTrusted = await DCCMcborSignature.verify(bothMismatched, {
-                trustedKeys: [p256Signer],
-            });
-            expect(bothMismatchTrusted.allValid).toBe(false);
-            expect(bothMismatchTrusted.errors[0]).toContain('x5chain');
-        }
+        // Reject malformed certificate material before asking the signing provider.
+        await expect(cert.signToMcborBytes({ signingKey: ed255, certificateDer: Uint8Array.of(0x30, 0) }))
+            .rejects.toMatchObject({ code: 'ERR_MCBOR_SIGNATURE' });
     });
 
     it('detects wrong keys, tampered Tag 44252 readings, tampered decimal scale, stripped hybrid signatures, unprotected alg, and non-deterministic CBOR', async () => {

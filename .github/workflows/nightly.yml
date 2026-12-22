@@ -69,7 +69,7 @@ jobs:
           cache: npm
 
       - name: Install lockfile and upgrade both runtime dependencies to @latest
-        # The ^0.19.0 and ^0.15.0 ranges accept patch updates only.
+        # The ^0.20.0 and ^0.15.0 ranges accept patch updates only.
         # Test new minor releases together because COSE also imports Metrological CBOR.
         run: |
           npm ci

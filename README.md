@@ -94,7 +94,7 @@ npm install @vanaheimr/dcc @vanaheimr/metrological-cbor
 ```
 
 - **Entry points:**
-  - `@vanaheimr/dcc` — core DCC/D-SI domain model, XML/XSD/Schematron validators, `DCCXmlSignature` & `DCCMcborSignature` signers/verifiers, `mCBOR-DCC` codec, and GUM/Monte Carlo/calibration/conformity/Eichrecht metrology (direct dependencies `@vanaheimr/metrological-cbor` `^0.15.0` and `@vanaheimr/cose` `^0.19.0`).
+  - `@vanaheimr/dcc` — core DCC/D-SI domain model, XML/XSD/Schematron validators, `DCCXmlSignature` & `DCCMcborSignature` signers/verifiers, `mCBOR-DCC` codec, and GUM/Monte Carlo/calibration/conformity/Eichrecht metrology (direct dependencies `@vanaheimr/metrological-cbor` `^0.15.0` and `@vanaheimr/cose` `^0.20.0`).
   - `@vanaheimr/dcc/crypto` — optional key generation, SPKI/PKCS#8/encrypted PEM import & export, and cryptographic providers (`DCCKey`) backed by standard WebCrypto and bundled `@noble/curves`, `@noble/hashes`, and `@noble/post-quantum`.
 - **Module format:** ESM (`dist/index.js`, `dist/crypto.js`) with TypeScript declarations. CommonJS code can load it with `require()`. TypeScript projects that compile to CommonJS need `module: node20` or `nodenext`.
 - **Environments:** Node.js `>= 24.11.0`, Browsers, Web Workers, Deno, Cloudflare Workers (`platform: "neutral"`).
@@ -390,6 +390,8 @@ instructions are unsupported.
 ### 4. Lossless `mCBOR-DCC (v1)`, `COSE_Sign` (Tag `98`), and XMLDSig Preservation
 
 [`@vanaheimr/cose`](https://github.com/Vanaheimr/COSE.TS) handles COSE headers, envelopes and `Sig_structure` for certificates and detached audit proofs. DCC keeps its [59 signature profiles](https://github.com/Vanaheimr/DCC.TS/blob/master/docs/cose.md), asynchronous key providers and trust policies. Browser builds must resolve both direct dependencies and the transitive `@noble/*` imports of COSE.TS.
+
+With `certificateDer`, DCC signs the entire X.509 chain by default. Choose `certificateBinding: 'x5t'` to bind just the DER leaf by SHA-256. Set `requireProtectedCertificate: true` to require a certificate for every signer. Older unprotected chains now require explicit opt-in. See [X.509 binding and migration](https://github.com/Vanaheimr/DCC.TS/blob/master/docs/cose.md#x509-signer-binding).
 
 ```ts
 import { DCCMcborSignature, DCCXmlSignature, DigitalCalibrationCertificate } from '@vanaheimr/dcc';

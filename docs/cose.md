@@ -1,7 +1,7 @@
 # DCC v1 signature compatibility
 
 Both the attached mCBOR-DCC certificate and the detached audit proofs use
-[`@vanaheimr/cose`](https://github.com/Vanaheimr/COSE.TS) 0.19.0 or a compatible
+[`@vanaheimr/cose`](https://github.com/Vanaheimr/COSE.TS) 0.20.0 or a compatible
 patch. Its public API provides `CoseHeaders`, `CoseSignature`, `CoseSign` and
 `CoseSign.toBeSigned`. The latter constructs the RFC 9052 `Sig_structure` from
 the original protected byte strings, the payload and the external AAD.
@@ -46,6 +46,73 @@ Audit proofs require the exact headers reconstructed from the reviewer profile.
 - DCC retains asynchronous signing and verification providers, SPKI and
   certificate matching, trusted-key selection, resource budgets and policy
   decisions. Parsing a certificate alone never authenticates it.
+
+## X.509 signer binding
+
+With `certificateDer`, the [DCC writer](../src/mcbor/certificates.ts) implements
+two bindings from [RFC 9360 section 2](https://www.rfc-editor.org/rfc/rfc9360#section-2).
+Supply the leaf certificate first. Its DER SubjectPublicKeyInfo must match the signing
+key, even if `includeSpki` is false.
+
+| `certificateBinding` | Protected signer header | Unprotected signer header | What the signature binds |
+| --- | --- | --- | --- |
+| `'x5chain'` (default) | 33, one DER byte string or an ordered array | Optional SPKI | Every certificate and its position |
+| `'x5t'` | 34, `[-16, SHA-256(leaf DER)]` | 33, original chain and optional SPKI | The exact leaf certificate. Intermediates can change. |
+
+```ts
+const bytes = await certificate.signToMcborBytes({
+    signingKey, certificateDer: [leafDer, issuerDer], includeSpki: false,
+});
+const result = await DCCMcborSignature.verify(bytes, {
+    trustedKeys: [trustedKey], requireProtectedCertificate: true,
+});
+```
+
+Verification accepts protected SHA-256, SHA-384 or SHA-512 thumbprints with
+an inline chain. It checks every supplied binding. A different DER leaf with
+the same public key fails. A shared body header cannot identify a signer.
+An unprotected thumbprint, an orphan thumbprint or duplicate chain is invalid.
+
+By default, verification accepts signatures without certificates. Set
+`requireProtectedCertificate: true` to require a binding on **every** signer.
+This also rejects a bare SPKI or a signature from which an old unprotected
+chain was removed. Use successive `sign` calls with `allowCoSigning: true` to
+supply a certificate per signer. Co-signing checks existing header consistency
+and preserves the old bytes. It does not verify prior signatures.
+
+### Migration from DCC.TS 0.4.0
+
+An old unprotected `x5chain` without a signed thumbprint is rejected by default.
+Only direct `DCCMcborSignature.verify` calls can set
+`allowLegacyUnprotectedCertificate: true` to use it as a public-key hint.
+Anyone can substitute another certificate for the same key in that format.
+Do not attribute its subject to the signer. The required-certificate option
+takes precedence. Audits and co-signing always reject this legacy form.
+Re-sign the source to establish a binding. Existing signatures without X.509
+material retain their original encoding.
+
+### Interoperability with DCC.NET
+
+DCC.NET currently writes `x5chain` into the unprotected signer header without a
+thumbprint. DCC.TS therefore rejects its signatures by default as soon as they
+carry a certificate. Verify them with `allowLegacyUnprotectedCertificate: true`
+and do not attribute the certificate subject to the signer. DCC.NET signatures
+without a certificate are unaffected.
+
+DCC.NET accepts both DCC.TS bindings but does not check them. It ignores a
+protected `x5chain` and reports no certificate subject for it. Without the
+`spki` header it then needs a trusted key. Use `certificateBinding: 'x5t'` if
+DCC.NET must read the certificate or `includeSpki` is false.
+
+### Path validation
+
+DCC checks the leaf key against the verifying key. Certificate path, issuer,
+validity period and revocation checks remain the caller's responsibility.
+Embedded keys alone never establish trust. The [binding tests](../tests/coseCertificates.test.ts)
+also exercise COSE.TS 0.20.0 `verifyWithCertificateChain` for P-384. For Ed25519
+that API expects the fully specified algorithm −19 from the X.509 public key,
+while DCC v1 retains the shared EdDSA identifier −8. Verify DCC signatures
+through the DCC profile and evaluate the certificate path separately.
 
 ## Regression evidence
 

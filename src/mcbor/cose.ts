@@ -20,6 +20,7 @@ import { cbor, encode, type CborValue } from '@vanaheimr/metrological-cbor';
 import { DCCMcborError } from '../errors.js';
 import { DCCSignatureAlgorithm } from '../signatures/profiles.js';
 import { signatureLimit } from '../signatures/verification.js';
+import { checkBodyCertificates } from './certificates.js';
 import { decodeBounded, type DCCMcborLimits } from './limits.js';
 
 /** Media type bound to the protected body of mCBOR-DCC v1. */
@@ -53,10 +54,11 @@ export function algorithmToCoseHeaderValue(algorithm: DCCSignatureAlgorithm): Cb
     return id === undefined ? cbor.text(algorithm) : cbor.int(id);
 }
 
-export function signerHeader(algorithm: DCCSignatureAlgorithm, kid?: Uint8Array | string): Uint8Array {
+export function signerHeader(algorithm: DCCSignatureAlgorithm, kid?: Uint8Array | string, certificate?: cbor.CborEntry): Uint8Array {
     const entries: cbor.CborEntry[] = [[cbor.int(HeaderLabel.algorithm), algorithmToCoseHeaderValue(algorithm)]];
     if (kid !== undefined)
         entries.push([cbor.int(HeaderLabel.keyIdentifier), cbor.bytes(typeof kid === 'string' ? new TextEncoder().encode(kid) : kid)]);
+    if (certificate) entries.push(certificate);
     return encodeDeterministic(new CoseHeaders(entries).toCbor());
 }
 
@@ -112,6 +114,7 @@ export function readEnvelope(node: CborValue, options?: DCCMcborLimits, mode: 'i
             throw new DCCMcborError(code, 'Invalid COSE_Sign content_type for mCBOR-DCC.');
         if (!inspectOnly) {
             checkBuckets(headers, unprotected);
+            checkBodyCertificates(headers, unprotected);
             if (headers.has(cbor.int(HeaderLabel.algorithm)))
                 throw new DCCMcborError(code, 'COSE_Sign alg must appear in the signer protected header.');
         }
