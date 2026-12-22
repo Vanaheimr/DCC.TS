@@ -7,6 +7,11 @@ It answers three separate questions. Which bytes were signed? Which independentl
 trusted key verified them? Which decision follows from the measurement and the
 agreed rule?
 
+Use the [offline CLI](cli.md) for your own XML, COSE or signed reviewer packages.
+The installed `dcc-audit verify` command returns a JSON or CBOR decision.
+`dcc-audit create` signs a report and replays its package before saving.
+The demo policy returns `REVIEW_REQUIRED` for a bare certificate.
+
 ## 1. Prepare and replay
 
 Use a clean checkout of an independently authenticated revision, including the

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "independent-review",
+  "revision": "1",
+  "policy": "RequireAllPresentValid",
+  "keys": [
+    {
+      "id": "reviewer",
+      "algorithm": "ed25519",
+      "spkiBase64": "MCowBQYDK2VwAyEAYtNID86RYHakfdTzqzTDuIC8TEdfRvfZm6xM8aoyFA0="
+    }
+  ]
+}

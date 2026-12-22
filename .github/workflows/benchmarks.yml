@@ -1,0 +1,55 @@
+name: Benchmark regressions
+
+on:
+  pull_request:
+  push:
+    branches: [master, main]
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: Reference commit or branch with the DCC benchmark APIs
+        required: true
+        default: master
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: github.event_name != 'push' || !github.event.created
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.event.before || inputs.baseline }}
+          path: reference
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.11.0'
+          cache: npm
+          cache-dependency-path: |
+            reference/package-lock.json
+            candidate/package-lock.json
+      - name: Build both revisions
+        run: |
+          (cd reference && npm ci && npm run build)
+          (cd candidate && npm ci && npm run build)
+      - name: Run both builds with the same workloads on this runner
+        working-directory: candidate
+        run: |
+          node scripts/bench/run.mjs --dist ../reference/dist --out ../baseline.json
+          node scripts/bench/run.mjs --baseline ../baseline.json --out ../current.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: dcc-benchmarks
+          path: |
+            baseline.json
+            current.json
+          if-no-files-found: warn

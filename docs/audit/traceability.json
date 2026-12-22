@@ -580,6 +580,36 @@
         "tests/metrology/decisionRule.test.ts#computes one guard per reading and checks the ordered references",
         "tests/metrology/audit.test.ts#separates decision rules at an inclusive boundary and binds the trace to the report comparison"
       ]
+    },
+    {
+      "id": "AUDIT-CLI-01",
+      "source": "Offline audit CLI v1",
+      "requirement": "Verify XML, mCBOR and reviewer packages with pinned local inputs. Separate rejections from execution errors and require explicit consent to sign rejected reports.",
+      "support": "full",
+      "implementation": [
+        "bin/dcc-audit.mjs#evaluate",
+        "bin/audit-io.mjs#loadTrust",
+        "bin/audit-io.mjs#withSigners"
+      ],
+      "tests": [
+        "tests/cli.test.ts#keeps bare reviews pending and emits equivalent JSON and CBOR decisions with exact reports",
+        "tests/cli.test.ts#rejects ambiguous inputs, missing pins, substituted trust, damaged packets and unexpected AAD",
+        "tests/cli.test.ts#binds external AAD and refuses a private key outside the approved reviewer profile",
+        "tests/cli.test.ts#signs and replays packages with an encrypted reviewer key and requires opt-in for rejection"
+      ]
+    },
+    {
+      "id": "BENCH-01",
+      "source": "Benchmark comparison v1",
+      "requirement": "Measure isolated workloads and detect median time and peak memory regressions against a compatible baseline.",
+      "support": "full",
+      "implementation": [
+        "scripts/bench/workload.mjs#measure",
+        "scripts/bench/run.mjs#compare"
+      ],
+      "tests": [
+        "tests/benchmarks.test.ts#exercises every workload and detects time and memory regressions only above both thresholds"
+      ]
     }
   ],
   "rules": [

@@ -7,6 +7,12 @@ Formaten. Es beantwortet drei Fragen getrennt. Welche Bytes wurden signiert?
 Welcher unabhängig freigegebene Schlüssel bestätigt die Signatur? Welche
 Entscheidung folgt aus der Messung und der vereinbarten Regel?
 
+Mit dem [Offline-CLI](cli.md) kannst du eigene XML- und COSE-Zertifikate sowie
+signierte Prüfpakete prüfen. `dcc-audit verify` gibt die Entscheidung als JSON
+oder CBOR aus. `dcc-audit create` signiert den Bericht und prüft das Paket vor
+dem Speichern erneut. Für einen einzelnen Kalibrierschein liefert die
+Beispielrichtlinie `REVIEW_REQUIRED`.
+
 ## 1. Prüfung vorbereiten und wiederholen
 
 Eine unabhängig authentisierte Revision mit Lockfile und

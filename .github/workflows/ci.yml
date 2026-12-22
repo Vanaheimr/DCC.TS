@@ -97,6 +97,11 @@ jobs:
           mkdir -p /tmp/smoke && cd /tmp/smoke
           npm init -y > /dev/null
           npm install --engine-strict /tmp/*.tgz
+          a="$GITHUB_WORKSPACE/tests/assets/audit"
+          node_modules/.bin/dcc-audit verify --package "$a/voltage.xml.audit.cbor" \
+            --trust "$a/lab.trust.json" --reviewers "$a/reviewer.trust.json" \
+            --policy "$a/voltage.policy.json" \
+            --policy-sha256 46f9a2d76c4f6ab4973a0141f2a10e4cb068c4ef798f1e50253c86c7f618a430
           node --input-type=module -e '
             import { DCCSchema, kilowattHours, toDSIHybridWithCoherentSI } from "@vanaheimr/dcc";
             import { DCCKey } from "@vanaheimr/dcc/crypto";

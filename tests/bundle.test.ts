@@ -350,6 +350,8 @@ describe.runIf(built)('npm pack --dry-run publishable tarball contents', () => {
         expect(paths).toContain('LICENSE');
         expect(paths).toContain('NOTICE');
         expect(paths).toContain('README.md');
+        expect(paths).toContain('bin/dcc-audit.mjs');
+        expect(paths).toContain('bin/audit-io.mjs');
         expect(paths).toContain('CHANGELOG.md');
     });
 

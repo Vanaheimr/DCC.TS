@@ -75,6 +75,8 @@ This executes, in order:
 ### Focused checks
 
 - After building, `npm run audit:offline` verifies both signed fixtures and replays the metrology decision. Keep both audit guides in `docs/audit/` aligned.
+- Keep the installed Node CLI in `bin/` separate from the browser bundles. Use only public package imports. Run `npm test -- tests/cli.test.ts tests/bundle.test.ts` after a build. Require independent policy and trust pins and preserve the decision exit codes in `docs/audit/cli.md`.
+- For workload changes run `npm test -- tests/benchmarks.test.ts` after building. Use the same candidate harness for both revisions as described in `docs/benchmarks.md`. Keep machine-specific measurements outside version control.
 
 - Rebuild with `npm run build` before running `npm test -- tests/bundle.test.ts` separately. The bundle suites skip missing artifacts and can otherwise read stale files.
 - For XML or schema changes, run `npm test -- tests/xml tests/schemas tests/schematron.test.ts`. Preserve the distinction between the PTB XSD and the Vanaheimr Schematron profile. Edit the schema sources and regenerate the embedded module. For Schematron changes, regenerate the independent Saxon/C corpus as described in `CONTRIBUTING.md` and review any changed findings.

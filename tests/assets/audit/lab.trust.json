@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "audit-demo",
+  "revision": "1",
+  "policy": "RequireAllPresentValid",
+  "keys": [
+    {
+      "id": "lab",
+      "algorithm": "ed25519",
+      "spkiBase64": "MCowBQYDK2VwAyEAO77OoeZlcjVGsx59dzKuDiR2HsTQw3kRyvuAFZSss2Y="
+    }
+  ]
+}

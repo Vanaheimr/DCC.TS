@@ -456,6 +456,15 @@ and [Deutsch](https://github.com/Vanaheimr/DCC.TS/blob/master/docs/audit/README.
 and the [machine-readable requirements matrix](https://github.com/Vanaheimr/DCC.TS/blob/master/docs/audit/traceability.json).
 Run `npm run build` and `npm run audit:offline` in a provisioned checkout.
 
+For your own certificates the installed [offline CLI](https://github.com/Vanaheimr/DCC.TS/blob/master/docs/audit/cli.md)
+provides `dcc-audit verify` and `dcc-audit create`. Both require an independently
+approved policy fingerprint and local public keys. Run `dcc-audit --help` for
+arguments and exit codes. A bare certificate under a policy requiring reviewer
+signatures returns `REVIEW_REQUIRED`.
+
+To compare local builds, see the [benchmark guide](https://github.com/Vanaheimr/DCC.TS/blob/master/docs/benchmarks.md).
+Run `npm run bench -- --quick` after building to exercise all twelve workloads.
+
 Use `DCCAuditReport.verifyXml` with the original UTF-8 bytes, including any
 BOM and line endings. A string is hashed as UTF-8. For binary certificates
 use `DCCAuditReport.verifyMcbor` with the original COSE envelope and any

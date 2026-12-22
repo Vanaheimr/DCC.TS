@@ -44,7 +44,12 @@
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "dcc-audit": "bin/dcc-audit.mjs"
+  },
   "files": [
+    "bin/dcc-audit.mjs",
+    "bin/audit-io.mjs",
     "dist",
     "schemas/v3.4.0",
     "README.md",
@@ -65,6 +70,8 @@
     "check:schemas": "tsx scripts/embed-schemas.ts --check",
     "generate:traceability": "tsx scripts/traceability/generate.ts",
     "check:traceability": "tsx scripts/traceability/generate.ts --check",
+    "audit:cli": "node bin/dcc-audit.mjs",
+    "bench": "node scripts/bench/run.mjs",
     "audit:offline": "node scripts/audit-offline.mjs",
     "check:audit": "npm audit --audit-level=moderate",
     "build": "npm run clean && npm run build:js && npm run build:types && npm run build:finish",

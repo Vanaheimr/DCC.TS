@@ -11,6 +11,12 @@ Until 1.0.0 the public API may change in minor releases.
 
 ### Added
 
+- The offline `dcc-audit` command verifies XML, COSE and reviewer packages with
+  pinned policies and local trust profiles. It can sign and replay audit packages
+  and emit JSON or CBOR decisions separately from v1 reports.
+- Reproducible benchmarks compare twelve workloads for large certificates,
+  classical, post-quantum and hybrid COSE, GUM and Monte Carlo. CI compares
+  median time and peak RSS on one runner and retains both measurements.
 - Versioned audit policies for independent XML, COSE and package verification.
   Pin schemas and trust profiles, enforce signer and warning requirements and
   recompute exact decision rules before issuing a separate acceptance verdict.

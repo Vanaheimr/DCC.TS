@@ -94,7 +94,9 @@ export function validate(rows: readonly Requirement[], vectors: Set<string>): vo
             for (const ref of refs) {
                 const [file, name] = ref.split('#');
                 const code = kind === 'implementation';
-                const path = code ? /^src\/(?:\w+\/)*\w+\.ts$/ : /^tests\/(?:\w+\/)*\w+\.test\.ts$/;
+                const path = code
+                    ? /^(?:src\/(?:\w+\/)*\w+\.ts|(?:bin|scripts\/bench)\/[a-z-]+\.mjs)$/
+                    : /^tests\/(?:\w+\/)*\w+\.test\.ts$/;
                 if (!file || !name || !path.test(file) || ref !== file + '#' + name) throw new Error(row.id + ': invalid ' + ref);
                 if (!code && ref.startsWith(suite) && vectors.has(name)) continue;
                 const index = indexes.get(file) ?? (code ? declarations(file) : titles(file));
