@@ -9,6 +9,12 @@ Until 1.0.0 the public API may change in minor releases.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
+To upgrade from 0.3.0 you need Node.js 24.11.0 or newer. The package is ESM only,
+and `@vanaheimr/cose` is a new runtime dependency. Existing XML signatures, binary
+certificates and COSE signatures keep their format.
+
 ### Added
 
 - The offline `dcc-audit` command verifies XML, COSE and reviewer packages with
@@ -85,6 +91,8 @@ Until 1.0.0 the public API may change in minor releases.
 - Use `@vanaheimr/cose` `^0.19.0` for certificate and detached audit signatures.
   Preserve DCC v1 signing inputs, all 59 algorithm encodings, key providers and
   trust policies. Browser bundlers now also resolve the COSE dependency tree.
+  Importing the core entry point loads COSE.TS and `@noble/*`, which takes about
+  10 to 20 MiB of additional memory.
 - **Breaking:** Publish ESM only. `dist/index.cjs` and `dist/crypto.cjs` are gone. Every supported Node.js version loads the ESM build with `require()`, and projects that used both builds had every class twice. TypeScript projects that compile to CommonJS need `module: node20` or `nodenext`. With `node16` and `node18` they failed with TS1479 before, too.
 - Run the package smoke test in CI independently of the platform matrix, and enforce minimum coverage in the nightly run.
 - Update `@vanaheimr/metrological-cbor` to `^0.15.0` and raise the Node.js runtime minimum to 24.11.0.
@@ -143,7 +151,8 @@ Until 1.0.0 the public API may change in minor releases.
 - **Dual Neutral Build & Verification Suite:**
   - Dual ESM (`dist/index.js`) + CommonJS (`dist/index.cjs`) + TypeScript declarations (`dist/index.d.ts`) running identically in Node.js `>= 22.18` and Browsers (verified inside a zero-Node-global V8 VM sandbox and `fast-check` property-based test suite).
 
-[Unreleased]: https://github.com/Vanaheimr/DCC.TS/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Vanaheimr/DCC.TS/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Vanaheimr/DCC.TS/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Vanaheimr/DCC.TS/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Vanaheimr/DCC.TS/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Vanaheimr/DCC.TS/releases/tag/v0.1.0

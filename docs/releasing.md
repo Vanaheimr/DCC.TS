@@ -72,7 +72,7 @@ by git via `*.tgz`) and prints its `shasum` and `integrity`. Note both: they
 identify the exact bytes that will be published.
 
 The file list should be `dist/` (ESM bundles, source map and `.d.ts`
-declarations), `schemas/v3.4.0/` (PTB XSDs plus `COPYING.LESSER`), `LICENSE`,
+declarations), `bin/` (the `dcc-audit` CLI), `schemas/v3.4.0/` (PTB XSDs plus `COPYING.LESSER`), `LICENSE`,
 `NOTICE`, `README.md`, `CHANGELOG.md` and `package.json`.
 `tests/bundle.test.ts` asserts that shape and a size budget. For reference,
 0.1.0 was 77 files, 660 kB packed and 4.7 MB unpacked — most of it source maps.
@@ -132,3 +132,4 @@ catches up on its own.
 | 0.1.0 | PTB DCC v3.4.0 + D-SI v2.3.0 domain model, offline XSD validation, mCBOR (Tag 44252) bridge | 2026-12-19 | **npm, 2026-12-19** — the first (77 files, 4.67 MB unpacked, shasum `9e3365a0aec228369f71ac2dba5dd555e18dfa95`) |
 | 0.2.0 | Browser & Node XMLDSig, RFC 10073 composite PQ + classical keys & hybrid verification (`@vanaheimr/dcc/crypto`), TypeDoc API reference, governance & conformance links | 2026-12-19 | **npm, 2026-12-19** (93 files, 5.08 MB unpacked, shasum `6421f3290f1fb545729e31f4d8218d3e81810c4b`) |
 | 0.3.0 | Lossless mCBOR-DCC (v1) codec & COSE_Sign (Tag 98) multi-signatures, HashML-DSA & RFC 9909 HashSLH-DSA profiles, piecewise-linear calibration curves & MPE evaluation | 2026-12-21 | **npm, 2026-12-21** (99 files, 6.39 MB unpacked, shasum `fda11d41f0223192dc52fc3dc4f4b388acaf2a13`) |
+| 0.4.0 | Schematron validation, GUM & Monte Carlo, conformity decisions, audit reports, packages, policies & `dcc-audit` CLI, COSE signatures via `@vanaheimr/cose`, ESM only | 2026-12-22 | pending |
