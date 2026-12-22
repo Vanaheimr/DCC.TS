@@ -112,7 +112,25 @@ oder Monte-Carlo-Auswertungen außerdem Rohwerte, Kovarianz, Sensitivitäten,
 Rundung, Modellrevision, Seed und Anzahl zulässiger Versuche sichern.
 Ein Seed allein reproduziert kein geändertes Modell.
 
-## 4. Implementierung nachverfolgen und Grenzen dokumentieren
+## 4. Prüfer und signierte Prüfpakete kontrollieren
+
+Das Offline-Skript prüft zusätzlich zwei [signierte Pakete](package-v1.md).
+Der öffentliche Prüfschlüssel `reviewer.spki` hat einen eigenen festgelegten
+Fingerabdruck. Jedes Paket enthält das Original, externe authentisierte Daten,
+den deterministischen CBOR-Bericht, beide Vertrauenskonfigurationen und die
+separate Berichtssignatur. Ein zusätzlich signiertes Manifest bindet die
+sechs Bestandteile aneinander. Das Skript prüft die Signaturen des Prüfers,
+wiederholt die Prüfung des Kalibrierscheins und berechnet die Entscheidung
+zur Spannung erneut. Die vier Ausgabedateien von `--write` bleiben unverändert.
+
+Die Freigabe der Prüfschlüssel unabhängig von der des Labors verwalten.
+`DCCAuditPackage.open` prüft die Nachweise des Prüfers. Mit
+`DCCAuditPackage.verify` werden zusätzlich die Originaldaten mit lokal
+vorgegebenen Einstellungen und neu ermittelten Rechenprotokollen geprüft.
+Auch ein negatives Ergebnis darf signiert werden. Deshalb beide Urteile
+getrennt auswerten.
+
+## 5. Implementierung nachverfolgen und Grenzen dokumentieren
 
 ```sh
 npm run check:traceability
@@ -133,7 +151,7 @@ zu [DCCConformanceTests](https://github.com/Vanaheimr/DCCConformanceTests).
 
 Revision, Lockfile, Werkzeugversionen, Originalbytes, Richtlinie, Nachweis der
 Schlüsselberechtigung, Parameter, Protokolle und Ausgaben gemeinsam archivieren.
-Das Archiv unabhängig schützen. Die Berichte sind unsigniert. Vollständige
+Das Archiv unabhängig schützen. Die einzelnen Berichtsdateien enthalten keine eingebettete Signatur. Vollständige
 Nachweise können vertrauliche Zertifikatsdaten enthalten. Standardmäßig gelten
 32 MiB für die Eingabe und insgesamt 16 MiB für die vollständigen Byte-Nachweise.
 Bei Überschreitung ist die Prüfung unvollständig. Ein Schlüsselfingerabdruck

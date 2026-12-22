@@ -23,7 +23,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import {
-    DCCAuditReport, DCCConformity, DCCDecisionRule, DCCMetrologyAudit,
+    DCCAuditPackage, DCCAuditReport, DCCConformity, DCCDecisionRule, DCCMetrologyAudit,
     DCCTrustProfile, DigitalCalibrationCertificate, DSIReal,
 } from '@vanaheimr/dcc';
 import { DCCKey } from '@vanaheimr/dcc/crypto';
@@ -41,6 +41,12 @@ const pin = 'e2da7c657a060eb5e0692bde1504e30be3f9a0d02f1c0df6bb61b2170683670a';
 assert.equal(sha256(spki), pin);
 const key = await DCCKey.importSubjectPublicKeyInfo('ed25519', spki, 'noble');
 const trust = await DCCTrustProfile.create({ id: 'audit-demo', revision: '1', keys: [{ id: 'lab', key }] });
+const reviewerSpki = fixture('reviewer.spki');
+assert.equal(sha256(reviewerSpki), 'bc8500e5849941d2acaa49fe3ae453a61cce73d3b577ec91c981ad5fb649a9f9');
+const reviewer = await DCCKey.importSubjectPublicKeyInfo('ed25519', reviewerSpki, 'noble');
+const reviewers = await DCCTrustProfile.create({
+    id: 'independent-review', revision: '1', keys: [{ id: 'reviewer', key: reviewer }],
+});
 const publicKey = createPublicKey({ key: spki, type: 'spki', format: 'der' });
 const options = { trust, validateSchema: true, validateSchematron: true, evidence: 'full' };
 
@@ -96,6 +102,14 @@ for (const extension of ['xml', 'cbor']) {
     const trace = decide(certificate);
     const report = await replay({ ...options, calculations: [trace] });
     checkEvidence(report.data, bytes);
+    const packet = fixture('voltage.' + extension + '.audit.cbor');
+    const replayed = await DCCAuditPackage.verify(packet, { trust, reviewers }, {
+        validateSchema: true, validateSchematron: true, evidence: 'full', calculations: [trace],
+    });
+    assert.equal(replayed.review.authenticated, true);
+    assert.deepEqual(Buffer.from(replayed.source), bytes);
+    assert.ok(report.matches(replayed.reportBytes));
+    process.stdout.write(report.data.format + ' reviewer signatures and package replay verified\n');
     for (const [encoding, contents] of [['json', report.toJsonText()], ['cbor', report.toCbor()]]) {
         const name = extension + '.report.' + encoding;
         if (mode === '--check') {

@@ -100,7 +100,21 @@ decimal scales, units and the convention. Keep the original samples, covariance,
 sensitivities, rounding, model revision, seed and trial budget for any additional
 GUM or Monte Carlo analysis. A seed alone cannot reproduce a changed model.
 
-## 4. Trace the implementation and record limits
+## 4. Verify the reviewers and reproduce a package
+
+The offline script also checks two [signed packages](package-v1.md) using
+the separately pinned `reviewer.spki`. Each package binds the original
+certificate, external AAD, deterministic CBOR report, both trust configurations
+and the detached report signature through a signed manifest. The test verifies
+the reviewer and repeats the DCC checks and voltage calculation. The four
+files produced by `--write` remain the original report encodings.
+
+Keep the approved reviewer profile independent of the laboratory profile.
+`DCCAuditPackage.open` verifies reviewer evidence. `DCCAuditPackage.verify`
+also reproduces the certificate decision with locally supplied settings and
+calculations. A reviewer may attest to a negative result. Check both verdicts.
+
+## 5. Trace the implementation and record limits
 
 ```sh
 npm run check:traceability
@@ -120,7 +134,7 @@ comparisons belong to [DCCConformanceTests](https://github.com/Vanaheimr/DCCConf
 
 Archive the revision, lockfile, tool versions, original bytes, trusted policy,
 key authorization evidence, parameters, logs and outputs together. Protect
-the archive independently. Reports are unsigned. Full evidence can contain
+the archive independently. Standalone report files carry no embedded signature. Full evidence can contain
 confidential certificate data. The defaults cap input at 32 MiB and cumulative
 full evidence at 16 MiB. Treat exhausted limits as an incomplete audit.
 Key pinning alone says nothing about revocation, signing time, laboratory

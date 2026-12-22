@@ -11,6 +11,9 @@ Until 1.0.0 the public API may change in minor releases.
 
 ### Added
 
+- Detached COSE_Sign reviewer signatures over deterministic audit reports and
+  portable audit packages with original inputs, AAD, public trust configurations,
+  a separately signed manifest and independent certificate replay.
 - Machine-readable requirements matrix with implementation and executed test
   references, including both active outcomes for all 98 Schematron checks.
 - English and German offline audit guides with signed XML and COSE fixtures,

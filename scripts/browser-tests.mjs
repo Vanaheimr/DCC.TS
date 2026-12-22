@@ -20,7 +20,7 @@ import { URL } from 'node:url';
 import console from 'node:console';
 import { readFileSync } from 'node:fs';
 import { chromium, firefox, webkit } from 'playwright';
-import { DCCAuditReport as Audit, DCCMetrologyAudit as Metrology, DCCTrustProfile as Trust } from '../dist/index.js';
+import { DCCAuditPackage as Package, DCCAuditReport as Audit, DCCMetrologyAudit as Metrology, DCCTrustProfile as Trust } from '../dist/index.js';
 import { DCCKey as Key } from '../dist/crypto.js';
 
 const engines = { chromium, firefox, webkit };
@@ -54,7 +54,7 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
             }
             const {
                 DigitalCalibrationCertificate, DCCXmlSignature, DCCMcborSignature, DCCSchema,
-                DCCAuditReport, DCCMetrologyAudit, DCCTrustProfile,
+                DCCAuditPackage, DCCAuditReport, DCCMetrologyAudit, DCCTrustProfile,
                 kilowattHours, toDSIReal, encodeDSIRealToMcbor, decodeDSIRealFromMcbor, formatDSIDecimal,
             } = await import('/index.js');
             const { DCCKey } = await import('/crypto.js');
@@ -67,6 +67,7 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
             const cert = DigitalCalibrationCertificate.parseValidated(source, { schematron: true });
             const ec = await DCCKey.generateKey('p384', 'webcrypto');
             const pq = await DCCKey.generateKey('ml-dsa-44', 'noble');
+            const reviewer = await DCCKey.generateKey('p384', 'webcrypto');
             try {
                 const signed = await cert.signHybridDualToXmlString(ec, pq);
                 const bytes = await cert.signHybridDualToMcborBytes(ec, pq);
@@ -74,6 +75,8 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
                 const trust = await DCCTrustProfile.create({ id: 'lab', revision: '1', policy: 'RequireHybrid',
                     keys: [{ id: 'pq', key: pq }, { id: 'ec', key: ec }] });
                 const calculations = [DCCMetrologyAudit.typeA('voltage', '\\volt', ['1.00', '1.02'], 2)];
+                const signers = [{ id: 'alice', key: reviewer }];
+                const reviewers = await DCCTrustProfile.create({ id: 'audit', revision: '1', keys: signers });
                 const reports = [];
                 for (const [verifier, data] of [[DCCXmlSignature, signed], [DCCMcborSignature, bytes]]) {
                     const auditOptions = { trust, calculations, validateSchematron: true };
@@ -82,7 +85,11 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
                         : await DCCAuditReport.verifyMcbor(data, auditOptions);
                     assert(audit.data.result.authenticated && audit.data.signers.map(s => s.keyId).join() === 'ec,pq' &&
                         audit.data.calculations[0].outputs.mean === '1.01', 'Audit failed');
-                    reports.push({ json: audit.toJsonText(), cbor: Array.from(audit.toCbor()) });
+                    const input = typeof data === 'string' ? new globalThis.TextEncoder().encode(data) : data;
+                    const packet = await DCCAuditPackage.create(audit, input, { reviewers, signers });
+                    const replay = await DCCAuditPackage.verify(packet, { trust, reviewers }, { calculations, validateSchematron: true });
+                    assert(replay.review.authenticated && replay.report.data.result.authenticated, 'Package replay failed');
+                    reports.push({ json: audit.toJsonText(), cbor: Array.from(audit.toCbor()), packet: Array.from(packet) });
                     const result = await verifier.verify(data, options);
                     assert(result.allValid && result.authenticated && result.isHybridProtected &&
                         result.schema === 'valid' && result.schematron === 'valid' && result.signers.length === 2,
@@ -97,11 +104,13 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
                 const original = Array.from(bytes);
                 bytes[bytes.length - 1] ^= 1;
                 assert((await DCCMcborSignature.verify(bytes, options)).integrity === 'invalid', 'COSE tampering');
-                return { signed, original, reports, ec: Array.from(ec.exportSubjectPublicKeyInfo()),
+                return { signed, original, reports, reviewer: Array.from(reviewer.exportSubjectPublicKeyInfo()),
+                    ec: Array.from(ec.exportSubjectPublicKeyInfo()),
                     pq: Array.from(pq.exportSubjectPublicKeyInfo()) };
             } finally {
                 ec.destroy();
                 pq.destroy();
+                reviewer.destroy();
             }
         }, xml);
         // Compare both encodings from the same signed fixtures using Node's independent runtime.
@@ -109,12 +118,19 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
             { id: 'ec', key: await Key.importSubjectPublicKeyInfo('p384', new Uint8Array(fixtures.ec)) },
             { id: 'pq', key: await Key.importSubjectPublicKeyInfo('ml-dsa-44', new Uint8Array(fixtures.pq)) },
         ] });
+        const reviewers = await Trust.create({ id: 'audit', revision: '1', keys: [
+            { id: 'alice', key: await Key.importSubjectPublicKeyInfo('p384', new Uint8Array(fixtures.reviewer)) },
+        ] });
         const calculations = [Metrology.typeA('voltage', '\\volt', ['1.00', '1.02'], 2)];
         const options = { trust, calculations, validateSchematron: true };
         const reports = [await Audit.verifyXml(fixtures.signed, options),
             await Audit.verifyMcbor(new Uint8Array(fixtures.original), options)];
         for (const [i, report] of reports.entries()) {
             const expected = fixtures.reports[i];
+            const replay = await Package.verify(new Uint8Array(expected.packet), { trust, reviewers },
+                { calculations, validateSchematron: true });
+            if (!replay.review.authenticated || !replay.report.matches(expected.json))
+                throw new Error('Node/browser audit package mismatch');
             if (!report.data.result.allValid || !report.matches(expected.json) || !report.matches(new Uint8Array(expected.cbor)))
                 throw new Error('Node/browser audit mismatch for ' + report.data.format);
         }

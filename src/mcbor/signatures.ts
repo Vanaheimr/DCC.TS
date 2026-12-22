@@ -17,7 +17,6 @@
 
 import {
     cbor,
-    encode,
     type CborValue,
 } from '@vanaheimr/metrological-cbor';
 
@@ -27,10 +26,11 @@ type CborMap   = cbor.CborMap;
 import type { DigitalCalibrationCertificate } from '../dcc/certificate.js';
 import { DCCMcborError } from '../errors.js';
 import {
-    DCCSignatureAlgorithm,
+    type DCCSignatureAlgorithm,
     type DCCSigningKey,
     type DCCVerificationKey,
 } from '../signatures/profiles.js';
+import { ALL_ALGORITHMS, INTEGER_ALG_BY_PROFILE, algorithmToCoseHeaderValue, buildSigStructureBytes, encodeDeterministic } from './cose.js';
 import { Verification, signatureLimit } from '../signatures/verification.js';
 import { decodeBounded, type DCCMcborLimits } from './limits.js';
 import type { DCCSignatureResult, DCCVerifyOptions } from '../signatures/xml.js';
@@ -52,23 +52,6 @@ const COSE_HEADER_KID          = 4n;
 const COSE_HEADER_X5CHAIN      = 33n;
 const COSE_HEADER_SPKI         = 'spki';
 
-const INTEGER_ALG_BY_PROFILE: Readonly<Partial<Record<DCCSignatureAlgorithm, number>>> = Object.freeze({
-    'p256':            -7,
-    'p384':            -35,
-    'p521':            -36,
-    'ed25519':         -8,
-    'ed448':           -8,
-    'rsa-sha256':      -257,
-    'rsa-sha384':      -258,
-    'rsa-sha512':      -259,
-    'sha256-rsa-MGF1': -37,
-    'sha384-rsa-MGF1': -38,
-    'sha512-rsa-MGF1': -39,
-    'ml-dsa-44':       -48,
-    'ml-dsa-65':       -49,
-    'ml-dsa-87':       -50,
-});
-
 const PROFILE_CANDIDATES_BY_INTEGER_ALG: ReadonlyMap<bigint, readonly DCCSignatureAlgorithm[]> = new Map<
     bigint,
     readonly DCCSignatureAlgorithm[]
@@ -89,8 +72,6 @@ const PROFILE_CANDIDATES_BY_INTEGER_ALG: ReadonlyMap<bigint, readonly DCCSignatu
     // Provisional integer accepted on verify for interoperability (`MCBOR-DCC.md` §6.2):
     [-58n,  ['mldsa44-ed25519-sha512']],
 ]);
-
-const ALL_ALGORITHMS = new Set<string>(Object.values(DCCSignatureAlgorithm));
 
 /**
  * Options for signing an mCBOR-DCC document via {@link DCCMcborSignature}.sign.
@@ -131,21 +112,6 @@ export interface DCCMcborVerifyOptions extends DCCVerifyOptions, DecodeMcborOpti
  */
 export interface DCCMcborSignatureResult extends DCCSignatureResult {
     readonly certificate?: DigitalCalibrationCertificate | undefined;
-}
-
-function encodeDeterministic(val: CborValue): Uint8Array {
-    return encode(val, { floats: 'shortest', mapKeys: 'sorted' });
-}
-
-function algorithmToCoseHeaderValue(algorithm: DCCSignatureAlgorithm): CborValue {
-    if (!ALL_ALGORITHMS.has(algorithm)) {
-        throw new DCCMcborError('ERR_MCBOR_SIGNATURE', `Unsupported signature algorithm '${algorithm as string}'.`);
-    }
-    const intId = INTEGER_ALG_BY_PROFILE[algorithm];
-    if (intId !== undefined) {
-        return cbor.int(intId);
-    }
-    return cbor.text(algorithm);
 }
 
 function coseHeaderValueToCandidates(algVal: CborValue): readonly DCCSignatureAlgorithm[] {
@@ -204,23 +170,6 @@ function validateBodyProtectedBytes(bodyProtectedBytes: Uint8Array, options?: DC
     if (contentType !== MCBOR_DCC_MEDIA_TYPE) {
         throw new DCCMcborError('ERR_MCBOR_SIGNATURE', `Invalid COSE_Sign content_type '${contentType ?? 'missing'}' (expected '${MCBOR_DCC_MEDIA_TYPE}').`);
     }
-}
-
-function buildSigStructureBytes(
-    bodyProtectedBytes: Uint8Array,
-    signProtectedBytes: Uint8Array,
-    externalAad: Uint8Array,
-    payloadBytes: Uint8Array,
-): Uint8Array {
-    return encodeDeterministic(
-        cbor.array([
-            cbor.text('Signature'),
-            cbor.bytes(bodyProtectedBytes),
-            cbor.bytes(signProtectedBytes),
-            cbor.bytes(externalAad),
-            cbor.bytes(payloadBytes),
-        ]),
-    );
 }
 
 async function createCoseSignatureTuple(

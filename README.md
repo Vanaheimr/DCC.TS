@@ -498,6 +498,44 @@ failed verification. Always inspect the verdict separately.
   set. Approve a new revision for rotation. Embedded verification keys alone
   establish no trust. The profile performs no X.509 chain or revocation checks.
 
+**Reviewer signatures and portable packages.** `DCCAuditSignature` signs
+the exact report CBOR using detached COSE_Sign. `DCCAuditPackage` carries
+that proof and a separately signed manifest covering the original input,
+COSE AAD, report, both public trust configurations and report proof.
+Use different authorized keys for the laboratory and the reviewers.
+Every key listed in the reviewer profile must sign. Obtain both profiles
+independently when verifying. See the [v1 wire format](https://github.com/Vanaheimr/DCC.TS/blob/master/docs/audit/package-v1.md).
+
+```ts
+import {
+    DCCAuditReport, DCCAuditPackage, DCCAuditSignature,
+    type DCCAuditSigningOptions, type DCCAuditPackageOptions,
+} from '@vanaheimr/dcc';
+
+async function issue(original: Uint8Array, report: DCCAuditReport, signing: DCCAuditSigningOptions) {
+    // Use either a standalone detached proof or a complete signed package.
+    const proof = await DCCAuditSignature.sign(report, signing);
+    const packet = await DCCAuditPackage.create(report, original, signing);
+    return { proof, packet };
+}
+
+async function review(packet: Uint8Array, profiles: DCCAuditPackageOptions) {
+    // This example expects schema and profile checks, digest evidence and no calculations.
+    const { review, report } = await DCCAuditPackage.verify(packet, profiles, {
+        validateSchema: true, validateSchematron: true,
+    });
+    const result = report.data.result;
+    return review.authenticated && result.allValid && result.authenticated;
+}
+```
+
+For COSE inputs, pass the original `externalAad` alongside the signing options.
+`DCCAuditPackage.open` checks both reviewer signatures and returns the evidence
+for independent analysis. `verify` also replays the DCC checks and compares the
+entire report byte for byte. Supply your own matching settings and recomputed
+calculations. A reviewer can sign a negative result. Package verification does
+not convert that result into a positive certificate verdict.
+
 **Application calculations.** The example uses illustrative samples.
 For a real audit derive the inputs from the verified certificate or the
 retained measurement data and use unique trace IDs linked to those inputs.

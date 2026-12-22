@@ -326,6 +326,48 @@
     ]
   },
   {
+    "id": "REPORT-02",
+    "source": "DCC audit signatures v1 / COSE_Sign",
+    "requirement": "Bind every reviewer, the independent profile and the detached report bytes to the protected signature purpose.",
+    "support": "full",
+    "implementation": [
+      "src/audit/signature.ts#DCCAuditSignature",
+      "src/audit/signature.ts#verifyProof"
+    ],
+    "tests": [
+      "tests/auditPackage.test.ts#pins the detached report and package bytes and verifies both purposes with Node crypto",
+      "tests/auditPackage.test.ts#requires every authorized reviewer and binds identity, revision and hybrid policy",
+      "tests/auditPackage.test.ts#rejects unprotected headers, attached payloads, wrong keys and changed signature bytes"
+    ]
+  },
+  {
+    "id": "PACKAGE-01",
+    "source": "DCC audit package v1 / manifest",
+    "requirement": "Check all six evidence components and the independent reviewer and certificate profiles before releasing package contents.",
+    "support": "full",
+    "implementation": [
+      "src/audit/package.ts#open",
+      "src/audit/wire.ts#envelope"
+    ],
+    "tests": [
+      "tests/auditPackage.test.ts#pins the detached report and package bytes and verifies both purposes with Node crypto",
+      "tests/auditPackage.test.ts#binds every component and rejects changed trust, noncanonical data and excessive sizes"
+    ]
+  },
+  {
+    "id": "PACKAGE-02",
+    "source": "DCC audit package v1 / replay",
+    "requirement": "Recheck original inputs and AAD with local settings, preserving negative decisions and independently supplied calculations.",
+    "support": "full",
+    "implementation": [
+      "src/audit/package.ts#DCCAuditPackage"
+    ],
+    "tests": [
+      "tests/auditPackage.test.ts#replays original COSE AAD and separately supplied calculations despite caller buffer mutation",
+      "tests/auditPackage.test.ts#authenticates a negative report without upgrading the failed certificate"
+    ]
+  },
+  {
     "id": "GUM-01",
     "source": "GUM / Type A",
     "requirement": "Use exact sample statistics and record the Bessel denominator and rounding.",

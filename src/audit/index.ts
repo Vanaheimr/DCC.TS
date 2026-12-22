@@ -15,6 +15,11 @@
  * limitations under the License.
  */
 
+export { DCCAuditSignature, type DCCAuditSigningOptions } from './signature.js';
+export {
+    DCCAuditPackage, type DCCAuditManifest, type DCCAuditEvidence, type DCCAuditReplay,
+    type DCCAuditPackageOptions, type DCCAuditPackageInput,
+} from './package.js';
 export { DCCAuditReport, type DCCAuditOptions, type DCCAuditData, type DCCAuditedSigner } from './report.js';
 export { DCCTrustProfile, type DCCTrustKey, type DCCTrustConfiguration, type DCCTrustPin } from './trust.js';
 export type { DCCByteEvidence, DCCSignerEvidence, DCCKeyAttempt } from './evidence.js';
