@@ -9,12 +9,15 @@ Until 1.0.0 the public API may change in minor releases.
 
 ## [Unreleased]
 
-### Fixed
+## [0.6.0] - 2026-12-29
 
-- Preserve deprecated D-SI expanded uncertainties and coverage intervals in
-  XML and mCBOR-DCC. Reading the new binary kinds requires an updated decoder.
-- Retain both distribution parameters and degrees of freedom in uncertainty
-  lists. Each column accepts either a shared value or one value per measurement.
+Certificates that use deprecated D-SI elements now survive the round trip through
+XML and mCBOR-DCC. Existing signatures and binary certificates remain readable.
+0.5.0 rejects binary certificates with the new uncertainty kinds and ignores the
+new field names, so update readers before writers. Lists that share metadata or
+an uncertainty are encoded without repeating it on every row. Encoding such a
+certificate again therefore yields different bytes than 0.5.0. Use a DCC.NET
+build from commit `5eadf8e` or later to exchange these certificates.
 
 ### Added
 
@@ -23,6 +26,11 @@ Until 1.0.0 the public API may change in minor releases.
   acceptance. Acceptance requires authentication and a satisfied signature
   policy as well as valid domain checks. Audit reports derive both fields
   from existing evidence, preserving the version 1 encoding.
+- The D-SI model exposes the historic forms it has read: `legacy` on expanded
+  uncertainties, coverage intervals and covariance regions, `legacyUncertainty`
+  on constants, `legacyRowWrapper` on `DSIReal`, `legacyDigit` and
+  `legacyListUncertainty` on `DSIRealList` and `emptyListBivariateUnc` on
+  `DSIComplexList`. All of them are optional when constructing a value.
 
 ### Changed
 
@@ -31,6 +39,22 @@ Until 1.0.0 the public API may change in minor releases.
   during inspection, both mJSON projection paths and the final signed envelope.
 - Bound calibration tables, covariance dimensions and individual D-SI decimal
   tokens before expensive calculations.
+- Uncertainty lists with a column of the wrong length, conflicting uncertainty
+  elements or degrees of freedom below 1 are rejected instead of partly read.
+
+### Fixed
+
+- Preserve deprecated D-SI expanded uncertainties and coverage intervals in
+  XML and mCBOR-DCC.
+- Preserve historic covariance regions, the `uncertainty` field of constants,
+  the row spelling `measurementUncertaintyUnivaraite` and the list spellings
+  `listsignificantDigit`, `listUnivariateUnc` and `listBivariateUnc`.
+- Retain both distribution parameters and degrees of freedom in uncertainty
+  lists. Each column accepts either a shared value or one value per measurement.
+- Write the quantity kind, unit PID and significant digits shared by a real list
+  and the bivariate uncertainty shared by a complex list only once. Rows that
+  override them keep their own value. Decoding mCBOR-DCC restores the shared
+  values on each row, as reading XML does.
 
 ## [0.5.0] - 2026-12-22
 
@@ -195,7 +219,8 @@ certificates and COSE signatures keep their format.
 - **Dual Neutral Build & Verification Suite:**
   - Dual ESM (`dist/index.js`) + CommonJS (`dist/index.cjs`) + TypeScript declarations (`dist/index.d.ts`) running identically in Node.js `>= 22.18` and Browsers (verified inside a zero-Node-global V8 VM sandbox and `fast-check` property-based test suite).
 
-[Unreleased]: https://github.com/Vanaheimr/DCC.TS/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Vanaheimr/DCC.TS/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Vanaheimr/DCC.TS/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Vanaheimr/DCC.TS/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Vanaheimr/DCC.TS/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Vanaheimr/DCC.TS/compare/v0.2.0...v0.3.0
