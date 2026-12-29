@@ -38,6 +38,7 @@ import {
 import { DSIQuantityKindPid, DSIUnitPid } from './pids.js';
 import {
     assertDSIUniqueId,
+    DSIRegionMU,
     tryParseBivariateUncertaintyContainer,
     type DSIBivariateUncertainty,
 } from './uncertainty.js';
@@ -264,7 +265,7 @@ export class DSIComplex {
         }
 
         let biv = inherited?.listBivariateUnc;
-        const bivEl = childElement(element, si, 'measurementUncertaintyBivariate');
+        const bivEl = childElement(element, si, 'measurementUncertaintyBivariate') ?? DSIRegionMU.legacyContainer(element);
         if (bivEl !== undefined) {
             const parsedBiv = tryParseBivariateUncertaintyContainer(bivEl, false);
             if (parsedBiv === undefined) {

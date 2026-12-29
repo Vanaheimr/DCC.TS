@@ -64,6 +64,7 @@ export interface DSIConstantOptions {
     readonly unitPid?:               DSIUnitPid | undefined;
     readonly significantDigit?:      number | undefined;
     readonly dateTime?:              string | undefined;
+    readonly legacyUncertainty?: DecimalInput | undefined;
     readonly valueStandardMU?:       DecimalInput | undefined;
     readonly distribution?:          string | undefined;
     readonly distributionParameter1?: DecimalInput | undefined;
@@ -88,6 +89,7 @@ export class DSIConstant {
     readonly unitPid:                DSIUnitPid | undefined;
     readonly significantDigit:       number | undefined;
     readonly dateTime:               string | undefined;
+    readonly legacyUncertainty: DecimalNumber | undefined;
     readonly valueStandardMU:        DecimalNumber | undefined;
     readonly distribution:           string | undefined;
     readonly distributionParameter1: DecimalNumber | undefined;
@@ -103,6 +105,10 @@ export class DSIConstant {
             throw new DSIError('ERR_DSI_QUANTITY_INVALID', `'${options.dateTime}' is not a valid XSD xs:dateTime.`);
         }
 
+        this.legacyUncertainty = options.legacyUncertainty === undefined ? undefined : toDecimalNumber(options.legacyUncertainty);
+        if (this.legacyUncertainty !== undefined && isNegative(this.legacyUncertainty)) {
+            throw new DSIError('ERR_DSI_UNCERTAINTY_INVALID', 'uncertainty must not be negative.');
+        }
         const uStd = options.valueStandardMU !== undefined ? toDecimalNumber(options.valueStandardMU) : undefined;
         if (uStd !== undefined && isNegative(uStd)) {
             throw new DSIError('ERR_DSI_UNCERTAINTY_INVALID', 'valueStandardMU must not be negative.');
@@ -137,7 +143,8 @@ export class DSIConstant {
 
     tryToMetrologicalValue(options?: { readonly registry?: UnitRegistry | undefined }): MetrologicalValue | undefined {
         let mu = undefined;
-        if (this.valueStandardMU !== undefined) {
+        const standard = this.valueStandardMU ?? this.legacyUncertainty;
+        if (standard !== undefined) {
             const dof = this.degreesOfFreedom !== undefined &&
                         this.degreesOfFreedom !== 'INF' &&
                         this.degreesOfFreedom !== 'NaN' &&
@@ -146,7 +153,7 @@ export class DSIConstant {
                 ? this.degreesOfFreedom
                 : undefined;
             mu = uncertainty({
-                magnitude:        this.valueStandardMU,
+                magnitude:        standard,
                 distribution:     parseDSIDistribution(this.distribution),
                 degreesOfFreedom: dof,
             });
@@ -181,6 +188,9 @@ export class DSIConstant {
         }
         if (this.dateTime !== undefined) {
             children.push(textElement(si, 'dateTime', 'si', this.dateTime));
+        }
+        if (this.legacyUncertainty !== undefined) {
+            children.push(textElement(si, 'uncertainty', 'si', formatDSIDecimal(this.legacyUncertainty)));
         }
         if (this.valueStandardMU !== undefined) {
             children.push(textElement(si, 'valueStandardMU', 'si', formatDSIDecimal(this.valueStandardMU)));
@@ -241,6 +251,12 @@ export class DSIConstant {
             return undefined;
         }
 
+        const legacy = childElement(element, si, 'uncertainty');
+        const legacyUncertainty = tryParseDSIDecimal(childText(element, si, 'uncertainty'));
+        if (legacy !== undefined && legacyUncertainty === undefined) {
+            return undefined;
+        }
+
         let uStd: DecimalNumber | undefined;
         if (childElement(element, si, 'valueStandardMU') !== undefined) {
             uStd = tryParseDSIDecimal(childText(element, si, 'valueStandardMU'));
@@ -289,6 +305,7 @@ export class DSIConstant {
                 unitPid:                DSIUnitPid.tryReadFrom(element, 'unitPid'),
                 significantDigit:       sigDigit,
                 dateTime:               dtText?.trim(),
+                legacyUncertainty,
                 valueStandardMU:        uStd,
                 distribution:           childText(element, si, 'distribution'),
                 distributionParameter1: p1,

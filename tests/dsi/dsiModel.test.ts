@@ -106,6 +106,31 @@ describe('PTB D-SI v2.3.0 domain model (src/dsi/)', () => {
             .toEqual(['2', '3']);
     });
 
+    it('keeps both constant uncertainty fields and their original scales', () => {
+        const input = parseXml('<constant xmlns="https://ptb.de/si"><value>1.200</value><unit>\\volt</unit>' +
+            '<uncertainty>0.00500</uncertainty><valueStandardMU>0.0040</valueStandardMU></constant>');
+        const output = DSIConstant.parse(input.root).toXml();
+        expect(descendantElements(output, DCCSchema.SI_NAMESPACE_URI, 'uncertainty').map(elementText)).toEqual(['0.00500']);
+        expect(descendantElements(output, DCCSchema.SI_NAMESPACE_URI, 'valueStandardMU').map(elementText)).toEqual(['0.0040']);
+    });
+
+    it('distinguishes the historic row wrapper from a direct expandedUnc', () => {
+        const xml = '<realList xmlns="https://ptb.de/si"><listUnit>\\volt</listUnit><listsignificantDigit>4</listsignificantDigit>' +
+            '<real><value>1.200</value><measurementUncertaintyUnivaraite><standardMU><valueStandardMU>0.050</valueStandardMU>' +
+            '</standardMU></measurementUncertaintyUnivaraite></real></realList>';
+        const list = DSIRealList.parse(parseXml(xml).root);
+        expect(list.legacyDigit).toBe(true);
+        expect(list.items[0]?.legacyRowWrapper).toBe(true);
+        expect(descendantElements(list.toXml(), DCCSchema.SI_NAMESPACE_URI, 'measurementUncertaintyUnivaraite')).toHaveLength(1);
+    });
+
+    it('rejects a historic region without a covariance matrix', () => {
+        const input = parseXml('<complex xmlns="https://ptb.de/si"><valueReal>1</valueReal><valueImag>0</valueImag>' +
+            '<unit>\\volt</unit><rectangularRegion><coverageFactor>2</coverageFactor>' +
+            '<coverageProbability>0.95</coverageProbability></rectangularRegion></complex>');
+        expect(DSIComplex.tryParse(input.root)).toBeUndefined();
+    });
+
     it('preserves deprecated scalar uncertainty and its decimal scale', () => {
         const input = parseXml('<real xmlns="https://ptb.de/si"><value>10</value><unit>\\volt</unit>' +
             '<expandedUnc><uncertainty>0.100</uncertainty><coverageFactor>2</coverageFactor>' +

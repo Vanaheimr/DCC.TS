@@ -95,6 +95,8 @@ export interface DSIRealOptions {
     readonly unitPid?:         DSIUnitPid | undefined;
     readonly significantDigit?: number | undefined;
     readonly dateTime?:        string | undefined;
+    /** Preserve the SI_Format.xsd row spelling measurementUncertaintyUnivaraite. */
+    readonly legacyRowWrapper?: boolean | undefined;
     readonly uncertainty?:     DSIUnivariateUncertainty | undefined;
 }
 
@@ -126,6 +128,7 @@ export class DSIReal {
     readonly unitPid:          DSIUnitPid | undefined;
     readonly significantDigit: number | undefined;
     readonly dateTime:         string | undefined;
+    readonly legacyRowWrapper: boolean;
     readonly uncertainty:      DSIUnivariateUncertainty | undefined;
 
     constructor(options: DSIRealOptions) {
@@ -144,6 +147,7 @@ export class DSIReal {
         this.unitPid          = options.unitPid;
         this.significantDigit = options.significantDigit;
         this.dateTime         = options.dateTime?.trim();
+        this.legacyRowWrapper = options.legacyRowWrapper ?? false;
         this.uncertainty      = options.uncertainty;
         Object.freeze(this);
     }
@@ -165,6 +169,7 @@ export class DSIReal {
             unitPid:          'unitPid' in changes          ? changes.unitPid          : this.unitPid,
             significantDigit: 'significantDigit' in changes ? changes.significantDigit : this.significantDigit,
             dateTime:         'dateTime' in changes         ? changes.dateTime         : this.dateTime,
+            legacyRowWrapper: changes.legacyRowWrapper ?? this.legacyRowWrapper,
             uncertainty:      'uncertainty' in changes      ? changes.uncertainty      : this.uncertainty,
         });
     }
@@ -202,7 +207,8 @@ export class DSIReal {
         if (this.uncertainty !== undefined) {
             children.push('legacy' in this.uncertainty && this.uncertainty.legacy
                 ? this.uncertainty.toChoiceElement()
-                : this.uncertainty.toContainerElement('measurementUncertaintyUnivariate'));
+                : this.uncertainty.toContainerElement(
+                    this.legacyRowWrapper ? 'measurementUncertaintyUnivaraite' : 'measurementUncertaintyUnivariate'));
         }
 
         return createXmlElement(DSIReal.XML_NAME, { children });
@@ -422,6 +428,7 @@ export class DSIReal {
         let uncertaintyVal = inherited?.listUncertainty;
         const choices = childElements(element, si).filter(e =>
             e.name.localName === 'measurementUncertaintyUnivariate' ||
+            e.name.localName === 'measurementUncertaintyUnivaraite' ||
             e.name.localName === 'expandedUnc' || e.name.localName === 'coverageInterval');
         if (choices.length > 1) {
             return undefined;
@@ -429,7 +436,7 @@ export class DSIReal {
         const muEl = choices[0];
         if (muEl !== undefined) {
             const parsedMu = tryParseUnivariateUncertaintyContainer(
-                muEl.name.localName === 'measurementUncertaintyUnivariate' ? muEl : element,
+                muEl.name.localName === 'expandedUnc' || muEl.name.localName === 'coverageInterval' ? element : muEl,
             );
             if (parsedMu === undefined) {
                 return undefined;
@@ -447,6 +454,7 @@ export class DSIReal {
                 unitPid:          DSIUnitPid.tryReadFrom(element, 'unitPid') ?? inherited?.listUnitPid,
                 significantDigit: sigDigit,
                 dateTime:         dt,
+                legacyRowWrapper: muEl?.name.localName === 'measurementUncertaintyUnivaraite',
                 uncertainty:      uncertaintyVal,
             });
         } catch {

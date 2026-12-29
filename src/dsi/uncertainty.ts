@@ -1058,6 +1058,8 @@ export type DSIRegionKind = 'ellipsoidal' | 'rectangular';
  * Options for constructing a {@link DSIRegionMU}.
  */
 export interface DSIRegionMUOptions {
+    /** Preserve a pre-MU region with scalar covariance fields. */
+    readonly legacy?: boolean | undefined;
     readonly regionKind:           DSIRegionKind;
     readonly covarianceMatrix:     DSICovarianceMatrix;
     readonly coverageFactor:       DecimalInput;
@@ -1073,6 +1075,7 @@ export interface DSIRegionMUOptions {
 export class DSIRegionMU {
 
     readonly kind = 'regionMU' as const;
+    readonly legacy: boolean;
     readonly regionKind:          DSIRegionKind;
     readonly covarianceMatrix:    DSICovarianceMatrix;
     readonly coverageFactor:      DecimalNumber;
@@ -1081,6 +1084,10 @@ export class DSIRegionMU {
     readonly degreesOfFreedom:    DSIDegreesOfFreedom | undefined;
 
     constructor(options: DSIRegionMUOptions) {
+        this.legacy = options.legacy ?? false;
+        if (this.legacy && options.degreesOfFreedom !== undefined) {
+            throw new DSIError('ERR_DSI_UNCERTAINTY_INVALID', 'Legacy regions cannot carry degreesOfFreedom.');
+        }
         const k = toDecimalNumber(options.coverageFactor);
         if (compareDecimal(k, DECIMAL_ONE) < 0) {
             throw new DSIError('ERR_DSI_UNCERTAINTY_INVALID', 'D-SI v2.3.0 region coverageFactor must be >= 1.');
@@ -1114,7 +1121,8 @@ export class DSIRegionMU {
 
     toContainerXml(containerLocalName: string): XmlElement {
         const si         = DCCSchema.SI_NAMESPACE_URI;
-        const regionName = this.regionKind === 'ellipsoidal' ? 'ellipsoidalRegionMU' : 'rectangularRegionMU';
+        const suffix = containerLocalName.endsWith('XMLList') ? 'XMLList' : '';
+        const regionName = this.regionKind + 'Region' + (this.legacy ? suffix : 'MU');
         const children: XmlElement[] = [
             this.covarianceMatrix.toXml(),
             textElement(si, 'coverageFactor', 'si', formatDSIDecimal(this.coverageFactor)),
@@ -1126,12 +1134,19 @@ export class DSIRegionMU {
         if (this.degreesOfFreedom !== undefined) {
             children.push(textElement(si, 'degreesOfFreedom', 'si', formatDSIDof(this.degreesOfFreedom)));
         }
-        return createXmlElement(qname(si, containerLocalName, 'si'), {
-            children: [createXmlElement(qname(si, regionName, 'si'), { children })],
-        });
+        const region = createXmlElement(qname(si, regionName, 'si'), { children });
+        if (this.legacy && containerLocalName !== 'listMeasurementUncertaintyBivariate') {
+            return region;
+        }
+        const wrapper = this.legacy ? 'listBivariateUnc' : containerLocalName;
+        return createXmlElement(qname(si, wrapper, 'si'), { children: [region] });
     }
 
     toXmlListContainerXml(containerLocalName: string): XmlElement {
+        // A historic *RegionXMLList still uses scalar children.
+        if (this.legacy) {
+            return this.toContainerXml(containerLocalName);
+        }
         const si         = DCCSchema.SI_NAMESPACE_URI;
         const regionName = this.regionKind === 'ellipsoidal' ? 'ellipsoidalRegionMUXMLList' : 'rectangularRegionMUXMLList';
         const children: XmlElement[] = [
@@ -1150,10 +1165,19 @@ export class DSIRegionMU {
         });
     }
 
+    static legacyContainer(owner: XmlElement): XmlElement | undefined {
+        const si = DCCSchema.SI_NAMESPACE_URI;
+        const suffix = owner.name.localName === 'realListXMLList' ? 'XMLList' : '';
+        return childElement(owner, si, 'ellipsoidalRegion' + suffix) !== undefined ||
+            childElement(owner, si, 'rectangularRegion' + suffix) !== undefined ? owner : undefined;
+    }
+
     static tryParseContainer(container: XmlElement): DSIRegionMU | undefined {
         const si  = DCCSchema.SI_NAMESPACE_URI;
-        const ell = childElement(container, si, 'ellipsoidalRegionMU');
-        const rec = childElement(container, si, 'rectangularRegionMU');
+        const legacy = DSIRegionMU.legacyContainer(container) !== undefined;
+        const suffix = legacy ? (container.name.localName === 'realListXMLList' ? 'XMLList' : '') : 'MU';
+        const ell = childElement(container, si, 'ellipsoidalRegion' + suffix);
+        const rec = childElement(container, si, 'rectangularRegion' + suffix);
         const el  = ell ?? rec;
         if (el === undefined) {
             return undefined;
@@ -1171,6 +1195,7 @@ export class DSIRegionMU {
 
         try {
             return new DSIRegionMU({
+                legacy,
                 regionKind:          ell !== undefined ? 'ellipsoidal' : 'rectangular',
                 covarianceMatrix:    matrix,
                 coverageFactor:      kVal,

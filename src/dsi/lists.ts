@@ -179,6 +179,8 @@ export interface DSIRealListOptions {
     readonly listUnit?:                  DSIUnitInput | undefined;
     readonly listUnitPid?:               DSIUnitPid | undefined;
     readonly listSignificantDigit?:      number | undefined;
+    readonly legacyDigit?: boolean | undefined;
+    readonly legacyListUncertainty?: boolean | undefined;
     readonly listUnivariateUncertainty?: DSIUnivariateUncertainty | undefined;
     readonly multivariateUncertainty?:   DSIRegionMU | undefined;
 }
@@ -198,6 +200,8 @@ export class DSIRealList {
     readonly listUnit:                  DSIUnit | undefined;
     readonly listUnitPid:               DSIUnitPid | undefined;
     readonly listSignificantDigit:      number | undefined;
+    readonly legacyDigit: boolean;
+    readonly legacyListUncertainty: boolean;
     readonly listUnivariateUncertainty: DSIUnivariateUncertainty | undefined;
     readonly multivariateUncertainty:   DSIRegionMU | undefined;
 
@@ -219,6 +223,8 @@ export class DSIRealList {
         this.listUnit                  = options.listUnit !== undefined ? toDSIUnit(options.listUnit) : undefined;
         this.listUnitPid               = options.listUnitPid;
         this.listSignificantDigit      = options.listSignificantDigit;
+        this.legacyDigit = options.legacyDigit ?? false;
+        this.legacyListUncertainty = options.legacyListUncertainty ?? false;
         this.listUnivariateUncertainty = options.listUnivariateUncertainty;
         this.multivariateUncertainty   = options.multivariateUncertainty;
         Object.freeze(this);
@@ -248,10 +254,11 @@ export class DSIRealList {
             children.push(this.listUnitPid.toXml('listUnitPid'));
         }
         if (this.listSignificantDigit !== undefined) {
-            children.push(textElement(si, 'listSignificantDigit', 'si', String(this.listSignificantDigit)));
+            children.push(textElement(si, this.legacyDigit ? 'listsignificantDigit' : 'listSignificantDigit', 'si', String(this.listSignificantDigit)));
         }
         if (this.listUnivariateUncertainty !== undefined) {
-            children.push(this.listUnivariateUncertainty.toContainerElement('listMeasurementUncertaintyUnivariate'));
+            children.push(this.listUnivariateUncertainty.toContainerElement(
+                this.legacyListUncertainty ? 'listUnivariateUnc' : 'listMeasurementUncertaintyUnivariate'));
         }
 
         for (const item of this.items) {
@@ -304,7 +311,7 @@ export class DSIRealList {
         }
 
         let listUnc: DSIUnivariateUncertainty | undefined;
-        const luEl = childElement(element, si, 'listMeasurementUncertaintyUnivariate');
+        const luEl = childElement(element, si, 'listMeasurementUncertaintyUnivariate') ?? childElement(element, si, 'listUnivariateUnc');
         if (luEl !== undefined) {
             listUnc = tryParseUnivariateUncertaintyContainer(luEl);
             if (listUnc === undefined) {
@@ -313,7 +320,7 @@ export class DSIRealList {
         }
 
         let multiUnc: DSIRegionMU | undefined;
-        const muEl = childElement(element, si, 'measurementUncertaintyMultivariate');
+        const muEl = childElement(element, si, 'measurementUncertaintyMultivariate') ?? DSIRegionMU.legacyContainer(element);
         if (muEl !== undefined) {
             multiUnc = DSIRegionMU.tryParseContainer(muEl);
             if (multiUnc === undefined) {
@@ -350,6 +357,8 @@ export class DSIRealList {
                 listUnit,
                 listUnitPid:               listUpid,
                 listSignificantDigit:      listSig,
+                legacyDigit:               childElement(element, si, 'listsignificantDigit') !== undefined,
+                legacyListUncertainty:     luEl?.name.localName === 'listUnivariateUnc',
                 listUnivariateUncertainty: listUnc,
                 multivariateUncertainty:   multiUnc,
             });
@@ -705,9 +714,9 @@ export class DSIRealListXmlList {
         }
 
         let multiUnc: DSIMultivariateUncertainty | undefined;
-        const mEl = childElement(element, si, 'measurementUncertaintyMultivariateXMLList');
+        const mEl = childElement(element, si, 'measurementUncertaintyMultivariateXMLList') ?? DSIRegionMU.legacyContainer(element);
         if (mEl !== undefined) {
-            multiUnc = tryParseMultivariateUncertaintyContainer(mEl, true);
+            multiUnc = mEl === element ? DSIRegionMU.tryParseContainer(mEl) : tryParseMultivariateUncertaintyContainer(mEl, true);
             if (multiUnc === undefined) {
                 return undefined;
             }
@@ -1150,6 +1159,7 @@ export interface DSIComplexListOptions {
     readonly listUnitPhase?:            DSIUnitInput | undefined;
     readonly listUnitPid?:              DSIUnitPid | undefined;
     readonly listUnitPhasePid?:         DSIUnitPid | undefined;
+    readonly emptyListBivariateUnc?: boolean | undefined;
     readonly listBivariateUncertainty?: DSIBivariateUncertainty | undefined;
     readonly multivariateUncertainty?:  DSIRegionMU | undefined;
 }
@@ -1170,6 +1180,7 @@ export class DSIComplexList {
     readonly listUnitPhase:            DSIUnit | undefined;
     readonly listUnitPid:              DSIUnitPid | undefined;
     readonly listUnitPhasePid:         DSIUnitPid | undefined;
+    readonly emptyListBivariateUnc: boolean;
     readonly listBivariateUncertainty: DSIBivariateUncertainty | undefined;
     readonly multivariateUncertainty:  DSIRegionMU | undefined;
 
@@ -1189,6 +1200,7 @@ export class DSIComplexList {
         this.listUnitPhase            = options.listUnitPhase !== undefined ? toDSIUnit(options.listUnitPhase) : undefined;
         this.listUnitPid              = options.listUnitPid;
         this.listUnitPhasePid         = options.listUnitPhasePid;
+        this.emptyListBivariateUnc    = options.emptyListBivariateUnc ?? false;
         this.listBivariateUncertainty = options.listBivariateUncertainty;
         this.multivariateUncertainty  = options.multivariateUncertainty;
         Object.freeze(this);
@@ -1223,7 +1235,9 @@ export class DSIComplexList {
         if (this.listUnitPhasePid !== undefined) {
             children.push(this.listUnitPhasePid.toXml('listUnitPhPid'));
         }
-        if (this.listBivariateUncertainty !== undefined) {
+        if (this.emptyListBivariateUnc) {
+            children.push(createXmlElement(qname(si, 'listBivariateUnc', 'si'), { children: [] }));
+        } else if (this.listBivariateUncertainty !== undefined) {
             if (this.listBivariateUncertainty.kind === 'regionMU') {
                 children.push(this.listBivariateUncertainty.toContainerXml('listMeasurementUncertaintyBivariate'));
             } else {
@@ -1272,8 +1286,9 @@ export class DSIComplexList {
         const listUnitPhase     = listUnitPhaseText !== undefined && listUnitPhaseText.trim().length > 0 ? new DSIUnit(listUnitPhaseText) : undefined;
 
         let listBiv: DSIBivariateUncertainty | undefined;
-        const lbEl = childElement(element, si, 'listMeasurementUncertaintyBivariate');
-        if (lbEl !== undefined) {
+        const lbEl = childElement(element, si, 'listMeasurementUncertaintyBivariate') ?? childElement(element, si, 'listBivariateUnc');
+        const emptyListBivariateUnc = lbEl?.name.localName === 'listBivariateUnc' && childElements(lbEl).length === 0;
+        if (lbEl !== undefined && !emptyListBivariateUnc) {
             listBiv = tryParseBivariateUncertaintyContainer(lbEl, false);
             if (listBiv === undefined) {
                 return undefined;
@@ -1281,7 +1296,7 @@ export class DSIComplexList {
         }
 
         let multiUnc: DSIRegionMU | undefined;
-        const mEl = childElement(element, si, 'measurementUncertaintyMultivariate');
+        const mEl = childElement(element, si, 'measurementUncertaintyMultivariate') ?? DSIRegionMU.legacyContainer(element);
         if (mEl !== undefined) {
             multiUnc = DSIRegionMU.tryParseContainer(mEl);
             if (multiUnc === undefined) {
@@ -1317,6 +1332,7 @@ export class DSIComplexList {
                 listUnitPhase,
                 listUnitPid:              DSIUnitPid.tryReadFrom(element, 'listUnitPid'),
                 listUnitPhasePid:         DSIUnitPid.tryReadFrom(element, 'listUnitPhPid'),
+                emptyListBivariateUnc,
                 listBivariateUncertainty: listBiv,
                 multivariateUncertainty:  multiUnc,
             });

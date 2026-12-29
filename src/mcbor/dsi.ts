@@ -322,7 +322,7 @@ function encodeRegionMU(region: DSIRegionMU): CborMap {
         )),
     );
     const entries: CborEntry[] = [
-        [cbor.text('kind'), cbor.text('regionMU')],
+        [cbor.text('kind'), cbor.text(region.legacy ? 'legacyRegion' : 'regionMU')],
         [cbor.text('regionKind'), cbor.text(region.regionKind)],
         [cbor.text('covarianceMatrix'), cbor.array(matrixCols)],
         [cbor.text('coverageFactor'), encodeDsiDecimal(region.coverageFactor)],
@@ -358,6 +358,7 @@ function decodeRegionMUFromMap(map: ReadonlyMap<string, CborValue>): DSIRegionMU
     const decodedProb = prob !== undefined ? decodeDsiProbability(prob, 'regionMU.coverageProbability') : undefined;
     const dof         = map.get('degreesOfFreedom');
     return new DSIRegionMU({
+        legacy: reqText(map, 'kind', 'regionMU') === 'legacyRegion',
         regionKind:          rk,
         covarianceMatrix:    new DSICovarianceMatrix(cols),
         coverageFactor:      decodeDsiDecimal(reqField(map, 'coverageFactor', 'regionMU'), 'regionMU.coverageFactor'),
@@ -370,7 +371,7 @@ function decodeRegionMUFromMap(map: ReadonlyMap<string, CborValue>): DSIRegionMU
 function decodeRegionMU(val: CborValue): DSIRegionMU {
     const map  = expectMap(val, 'regionMU');
     const kind = reqText(map, 'kind', 'regionMU');
-    if (kind !== 'regionMU') {
+    if (kind !== 'regionMU' && kind !== 'legacyRegion') {
         throw invalidMcbor(`Expected 'regionMU', got '${kind}'.`);
     }
     return decodeRegionMUFromMap(map);
@@ -389,7 +390,7 @@ function encodeMultiUnc(unc: DSIMultivariateUncertainty | DSIBivariateUncertaint
 function decodeMultiUnc(val: CborValue): DSIMultivariateUncertainty {
     const map  = expectMap(val, 'DsiMultiUnc');
     const kind = reqText(map, 'kind', 'DsiMultiUnc');
-    if (kind === 'regionMU') {
+    if (kind === 'regionMU' || kind === 'legacyRegion') {
         return decodeRegionMUFromMap(map);
     }
     if (kind === 'multiDependenciesMU') {
@@ -458,7 +459,7 @@ function encodeDSIRealMap(real: DSIReal): CborMap {
     pushOptInt(entries, 'significantDigit', real.significantDigit);
     pushOptText(entries, 'dateTime', real.dateTime);
     if (real.uncertainty !== undefined) {
-        entries.push([cbor.text('uncertainty'), encodeUnivariateUnc(real.uncertainty)]);
+        entries.push([cbor.text(real.legacyRowWrapper ? 'measurementUncertaintyUnivaraite' : 'uncertainty'), encodeUnivariateUnc(real.uncertainty)]);
     }
     return cbor.map(entries);
 }
@@ -467,10 +468,17 @@ export function encodeDSIReal(real: DSIReal, registry?: UnitRegistry): CborValue
     return tryEncodeDirectTag44252(real, registry) ?? encodeDSIRealMap(real);
 }
 
+function spelling(map: ReadonlyMap<string, CborValue>, current: string, historic: string): string {
+    if (map.has(current) && map.has(historic)) {
+        throw invalidMcbor('Conflicting D-SI spellings for ' + current);
+    }
+    return map.has(historic) ? historic : current;
+}
+
 function decodeDSIRealFromMap(map: ReadonlyMap<string, CborValue>): DSIReal {
     const qkVal  = map.get('quantityKind');
     const upVal  = map.get('unitPid');
-    const uncVal = map.get('uncertainty');
+    const uncVal = map.get(spelling(map, 'uncertainty', 'measurementUncertaintyUnivaraite'));
     return new DSIReal({
         value:            decodeDsiDecimal(reqField(map, 'value', 'DsiRealMap'), 'DsiRealMap.value'),
         unit:             reqText(map, 'unit', 'DsiRealMap'),
@@ -480,6 +488,7 @@ function decodeDSIRealFromMap(map: ReadonlyMap<string, CborValue>): DSIReal {
         unitPid:          upVal !== undefined  ? decodeUnitPid(upVal, 'DsiRealMap.unitPid')              : undefined,
         significantDigit: optSafeInt(map, 'significantDigit', 'DsiRealMap'),
         dateTime:         optText(map, 'dateTime', 'DsiRealMap'),
+        legacyRowWrapper: map.has('measurementUncertaintyUnivaraite'),
         uncertainty:      uncVal !== undefined ? decodeUnivariateUnc(uncVal)                             : undefined,
     });
 }
@@ -552,6 +561,9 @@ function encodeDSIConstant(constant: DSIConstant): CborMap {
     }
     pushOptInt(entries, 'significantDigit', constant.significantDigit);
     pushOptText(entries, 'dateTime', constant.dateTime);
+    if (constant.legacyUncertainty !== undefined) {
+        entries.push([cbor.text('uncertainty'), encodeDsiDecimal(constant.legacyUncertainty)]);
+    }
     if (constant.valueStandardMU !== undefined) {
         entries.push([cbor.text('valueStandardMU'), encodeDsiDecimal(constant.valueStandardMU)]);
     }
@@ -574,6 +586,7 @@ function encodeDSIConstant(constant: DSIConstant): CborMap {
 function decodeDSIConstantFromMap(map: ReadonlyMap<string, CborValue>): DSIConstant {
     const qkVal   = map.get('quantityKind');
     const upVal   = map.get('unitPid');
+    const legacy = map.get('uncertainty');
     const uStdVal = map.get('valueStandardMU');
     const p1Val   = map.get('distributionParameter1');
     const p2Val   = map.get('distributionParameter2');
@@ -588,6 +601,7 @@ function decodeDSIConstantFromMap(map: ReadonlyMap<string, CborValue>): DSIConst
         unitPid:                upVal !== undefined   ? decodeUnitPid(upVal, 'DsiConstant.unitPid')              : undefined,
         significantDigit:       optSafeInt(map, 'significantDigit', 'DsiConstant'),
         dateTime:               optText(map, 'dateTime', 'DsiConstant'),
+        legacyUncertainty: legacy !== undefined ? decodeDsiDecimal(legacy, 'DsiConstant.uncertainty') : undefined,
         valueStandardMU:        uStdVal !== undefined ? decodeDsiDecimal(uStdVal, 'DsiConstant.valueStandardMU') : undefined,
         distribution:           optText(map, 'distribution', 'DsiConstant'),
         distributionParameter1: p1Val !== undefined   ? decodeDsiDecimal(p1Val, 'DsiConstant.distributionParameter1') : undefined,
@@ -708,9 +722,9 @@ function encodeDSIRealList(list: DSIRealList, registry?: UnitRegistry): CborMap 
     if (list.listUnitPid !== undefined) {
         entries.push([cbor.text('listUnitPid'), encodeDsiPid(list.listUnitPid)]);
     }
-    pushOptInt(entries, 'listSignificantDigit', list.listSignificantDigit);
+    pushOptInt(entries, list.legacyDigit ? 'listsignificantDigit' : 'listSignificantDigit', list.listSignificantDigit);
     if (list.listUnivariateUncertainty !== undefined) {
-        entries.push([cbor.text('listUnivariateUncertainty'), encodeUnivariateUnc(list.listUnivariateUncertainty)]);
+        entries.push([cbor.text(list.legacyListUncertainty ? 'listUnivariateUnc' : 'listUnivariateUncertainty'), encodeUnivariateUnc(list.listUnivariateUncertainty)]);
     }
     if (list.multivariateUncertainty !== undefined) {
         entries.push([cbor.text('multivariateUncertainty'), encodeRegionMU(list.multivariateUncertainty)]);
@@ -721,14 +735,14 @@ function encodeDSIRealList(list: DSIRealList, registry?: UnitRegistry): CborMap 
 function decodeDSIRealListFromMap(map: ReadonlyMap<string, CborValue>, registry?: UnitRegistry): DSIRealList {
     const listQk   = map.get('listQuantityKind');
     const listUpid = map.get('listUnitPid');
-    const listUncV = map.get('listUnivariateUncertainty');
+    const listUncV = map.get(spelling(map, 'listUnivariateUncertainty', 'listUnivariateUnc'));
     const multiVal = map.get('multivariateUncertainty');
     const listUnc  = listUncV !== undefined ? decodeUnivariateUnc(listUncV) : undefined;
 
     const rawItems = reqArray(map, 'items', 'DsiRealList', item => decodeDSIReal(item, registry));
     const quantityKind = listQk !== undefined ? decodeQuantityKindPid(listQk, 'DsiRealList.listQuantityKind') : undefined;
     const unitPid = listUpid !== undefined ? decodeUnitPid(listUpid, 'DsiRealList.listUnitPid') : undefined;
-    const digit = optSafeInt(map, 'listSignificantDigit', 'DsiRealList');
+    const digit = optSafeInt(map, spelling(map, 'listSignificantDigit', 'listsignificantDigit'), 'DsiRealList');
     const items = rawItems.map(item => item.with({
         quantityKind:     item.quantityKind ?? quantityKind,
         unitPid:          item.unitPid ?? unitPid,
@@ -744,6 +758,8 @@ function decodeDSIRealListFromMap(map: ReadonlyMap<string, CborValue>, registry?
         listUnit:                  optText(map, 'listUnit', 'DsiRealList'),
         listUnitPid:               unitPid,
         listSignificantDigit:      digit,
+        legacyDigit: map.has('listsignificantDigit'),
+        legacyListUncertainty: map.has('listUnivariateUnc'),
         listUnivariateUncertainty: listUnc,
         multivariateUncertainty:   multiVal !== undefined ? decodeRegionMU(multiVal)                                      : undefined,
     });
@@ -845,7 +861,9 @@ function encodeDSIComplexList(list: DSIComplexList): CborMap {
     if (list.listUnitPhasePid !== undefined) {
         entries.push([cbor.text('listUnitPhasePid'), encodeDsiPid(list.listUnitPhasePid)]);
     }
-    if (list.listBivariateUncertainty !== undefined) {
+    if (list.emptyListBivariateUnc) {
+        entries.push([cbor.text('emptyListBivariateUnc'), cbor.bool(true)]);
+    } else if (list.listBivariateUncertainty !== undefined) {
         entries.push([cbor.text('listBivariateUncertainty'), encodeMultiUnc(list.listBivariateUncertainty)]);
     }
     if (list.multivariateUncertainty !== undefined) {
@@ -860,6 +878,10 @@ function decodeDSIComplexListFromMap(map: ReadonlyMap<string, CborValue>): DSICo
     const listPhP  = map.get('listUnitPhasePid');
     const listBiv  = map.get('listBivariateUncertainty');
     const multiVal = map.get('multivariateUncertainty');
+    const emptyListBivariateUnc = map.has('emptyListBivariateUnc');
+    if (emptyListBivariateUnc && (listBiv !== undefined || !reqBool(map, 'emptyListBivariateUnc', 'DsiComplexList'))) {
+        throw invalidMcbor('Invalid empty listBivariateUnc marker.');
+    }
     const inherited = listBiv !== undefined ? decodeMultiUnc(listBiv) : undefined;
     return new DSIComplexList({
         items:                    reqArray(map, 'items', 'DsiComplexList', item => decodeDSIComplex(item, inherited)),
@@ -870,6 +892,7 @@ function decodeDSIComplexListFromMap(map: ReadonlyMap<string, CborValue>): DSICo
         listUnitPhase:            optText(map, 'listUnitPhase', 'DsiComplexList'),
         listUnitPid:              listUpid !== undefined ? decodeUnitPid(listUpid, 'DsiComplexList.listUnitPid')            : undefined,
         listUnitPhasePid:         listPhP !== undefined  ? decodeUnitPid(listPhP, 'DsiComplexList.listUnitPhasePid')        : undefined,
+        emptyListBivariateUnc,
         listBivariateUncertainty: inherited,
         multivariateUncertainty:  multiVal !== undefined ? decodeRegionMU(multiVal)                                         : undefined,
     });
