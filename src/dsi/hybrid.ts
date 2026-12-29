@@ -156,7 +156,7 @@ export class DSIHybrid<T extends IDSIQuantityNode = IDSIQuantityNode> {
      * preferring `preferredUnit` (e.g. `Units.WattHour` for EV charging energy) when present.
      */
     tryGetMetrologicalValue(preferredUnit?: number | UnitDefinition | UnitRef): MetrologicalValue | undefined {
-        const targetRef: UnitRef | undefined = preferredUnit === undefined
+        const targetRef = preferredUnit === undefined
             ? undefined
             : (typeof preferredUnit === 'number'
                 ? unitById(preferredUnit)

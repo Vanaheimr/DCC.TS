@@ -216,7 +216,7 @@ export function encodeCertificateProjectionToMcbor(
         readonly registry?: UnitRegistry | undefined;
     },
 ): Uint8Array {
-    const projection: DCCMetrologyProjection = 'administrativeData' in certificateOrProjection
+    const projection = 'administrativeData' in certificateOrProjection
         ? projectCertificateToJson(certificateOrProjection, {
               lang:     options?.lang,
               registry: options?.registry,

@@ -19,7 +19,7 @@ import { CoseHeaders, CoseSign, CoseSignature, HeaderLabel, bytesEqual } from '@
 import { cbor } from '@vanaheimr/metrological-cbor';
 import type { DigitalCalibrationCertificate } from '../dcc/certificate.js';
 import { DCCMcborError } from '../errors.js';
-import type { DCCSignatureAlgorithm, DCCSigningKey, DCCVerificationKey } from '../signatures/profiles.js';
+import type { DCCSignatureAlgorithm, DCCSigningKey } from '../signatures/profiles.js';
 import { Verification, signatureLimit } from '../signatures/verification.js';
 import type { DCCSignatureResult, DCCVerifyOptions } from '../signatures/xml.js';
 import {
@@ -269,7 +269,7 @@ export const DCCMcborSignature = Object.freeze({
                 if (report.audit) await report.audit.signed(input, bytes, {
                     signerProtected: await report.audit.bytes(protectedHeaderBytes),
                 });
-                let candidateKeys: readonly DCCVerificationKey[] | undefined = report.keys;
+                let candidateKeys = report.keys;
                 if (candidateKeys === undefined && report.importer !== undefined) {
                     const resolvedAlg = candidates[0];
                     if (embeddedSpki === undefined || resolvedAlg === undefined) {
