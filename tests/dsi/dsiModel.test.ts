@@ -71,6 +71,37 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const minimalXml = readFileSync(resolve(root, 'tests', 'assets', 'minimal_v3.4.0.xml'), 'utf8');
 
 describe('PTB D-SI v2.3.0 domain model (src/dsi/)', () => {
+    it('preserves deprecated scalar uncertainty and its decimal scale', () => {
+        const input = parseXml('<real xmlns="https://ptb.de/si"><value>10</value><unit>\\volt</unit>' +
+            '<expandedUnc><uncertainty>0.100</uncertainty><coverageFactor>2</coverageFactor>' +
+            '<coverageProbability>0.95</coverageProbability></expandedUnc></real>');
+        const real = DSIReal.parse(input.root);
+        expect(real.uncertainty).toMatchObject({ kind: 'expandedMU', legacy: true });
+        const values = descendantElements(real.toXml(), DCCSchema.SI_NAMESPACE_URI, 'uncertainty');
+        expect(values.map(elementText)).toEqual(['0.100']);
+    });
+
+    it('broadcasts each interval column independently and rejects partial columns', () => {
+        const xml = '<realListXMLList xmlns="https://ptb.de/si">' +
+            '<valueXMLList>1 2 3</valueXMLList><unitXMLList>\\volt</unitXMLList>' +
+            '<measurementUncertaintyUnivariateXMLList><coverageIntervalMUXMLList>' +
+            '<valueStandardMUXMLList>0.100</valueStandardMUXMLList>' +
+            '<intervalMinXMLList>0.9 1.9 2.9</intervalMinXMLList><intervalMaxXMLList>1.1 2.1 3.1</intervalMaxXMLList>' +
+            '<coverageProbabilityXMLList>0.95</coverageProbabilityXMLList><distributionXMLList>normal</distributionXMLList>' +
+            '<distrParameter1XMLList>0.01 0.020 0.03</distrParameter1XMLList><distrParameter2XMLList>0.400</distrParameter2XMLList>' +
+            '<degreesOfFreedomXMLList>10 INF 12</degreesOfFreedomXMLList>' +
+            '</coverageIntervalMUXMLList></measurementUncertaintyUnivariateXMLList></realListXMLList>';
+        const list = DSIRealListXmlList.parse(parseXml(xml).root);
+        expect(list.univariateUncertainties).toHaveLength(3);
+        expect(list.univariateUncertainties?.[1]).toEqual(new DSICoverageIntervalMU({
+            valueStandardMU: '0.100', intervalMin: '1.9', intervalMax: '2.1', coverageProbability: '0.95',
+            distribution: 'normal', distributionParameter1: '0.020', distributionParameter2: '0.400', degreesOfFreedom: 'INF',
+        }));
+        const values = descendantElements(list.toXml(), DCCSchema.SI_NAMESPACE_URI, 'distrParameter1XMLList');
+        expect(values.map(elementText)).toEqual(['0.01 0.020 0.03']);
+        expect(DSIRealListXmlList.tryParse(parseXml(xml.replace('0.020 0.03', '0.020')).root)).toBeUndefined();
+    });
+
     it('checks the full covariance matrix exactly without changing its entries', () => {
         function matrix(rows: (string | number)[][]): DSICovarianceMatrix {
             return new DSICovarianceMatrix(rows.map(col => col.map(v => covarianceComponent(v, '\\volt\\tothe{2}'))));

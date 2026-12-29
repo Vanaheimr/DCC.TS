@@ -187,7 +187,7 @@ function encodeUnivariateUnc(unc: DSIUnivariateUncertainty): CborMap {
 
         case 'expandedMU': {
             const entries: CborEntry[] = [
-                [cbor.text('kind'), cbor.text('expandedMU')],
+                [cbor.text('kind'), cbor.text(unc.legacy ? 'expandedUnc' : 'expandedMU')],
                 [cbor.text('valueExpandedMU'), encodeDsiDecimal(unc.valueExpandedMU)],
                 [cbor.text('coverageFactor'), encodeDsiDecimal(unc.coverageFactor)],
             ];
@@ -212,7 +212,7 @@ function encodeUnivariateUnc(unc: DSIUnivariateUncertainty): CborMap {
 
         case 'coverageIntervalMU': {
             const entries: CborEntry[] = [
-                [cbor.text('kind'), cbor.text('coverageIntervalMU')],
+                [cbor.text('kind'), cbor.text(unc.legacy ? 'coverageInterval' : 'coverageIntervalMU')],
                 [cbor.text('valueStandardMU'), encodeDsiDecimal(unc.valueStandardMU)],
                 [cbor.text('intervalMin'), encodeDsiDecimal(unc.intervalMin)],
                 [cbor.text('intervalMax'), encodeDsiDecimal(unc.intervalMax)],
@@ -260,6 +260,7 @@ function decodeUnivariateUnc(val: CborValue): DSIUnivariateUncertainty {
             });
         }
 
+        case 'expandedUnc':
         case 'expandedMU': {
             const prob = map.get('coverageProbability');
             const p1   = map.get('distributionParameter1');
@@ -268,6 +269,7 @@ function decodeUnivariateUnc(val: CborValue): DSIUnivariateUncertainty {
             const corr = map.get('correlations');
             const decodedProb = prob !== undefined ? decodeDsiProbability(prob, 'expandedMU.coverageProbability') : undefined;
             return new DSIExpandedMU({
+                legacy: kind === 'expandedUnc',
                 valueExpandedMU:        decodeDsiDecimal(reqField(map, 'valueExpandedMU', 'expandedMU'), 'expandedMU.valueExpandedMU'),
                 coverageFactor:         decodeDsiDecimal(reqField(map, 'coverageFactor', 'expandedMU'), 'expandedMU.coverageFactor'),
                 coverageProbability:    decodedProb === 'NaN' ? undefined : decodedProb,
@@ -279,6 +281,7 @@ function decodeUnivariateUnc(val: CborValue): DSIUnivariateUncertainty {
             });
         }
 
+        case 'coverageInterval':
         case 'coverageIntervalMU': {
             const prob = map.get('coverageProbability');
             const p1   = map.get('distributionParameter1');
@@ -287,6 +290,7 @@ function decodeUnivariateUnc(val: CborValue): DSIUnivariateUncertainty {
             const corr = map.get('correlations');
             const decodedProb = prob !== undefined ? decodeDsiProbability(prob, 'coverageIntervalMU.coverageProbability') : undefined;
             return new DSICoverageIntervalMU({
+                legacy: kind === 'coverageInterval',
                 valueStandardMU:        decodeDsiDecimal(reqField(map, 'valueStandardMU', 'coverageIntervalMU'), 'coverageIntervalMU.valueStandardMU'),
                 intervalMin:            decodeDsiDecimal(reqField(map, 'intervalMin', 'coverageIntervalMU'), 'coverageIntervalMU.intervalMin'),
                 intervalMax:            decodeDsiDecimal(reqField(map, 'intervalMax', 'coverageIntervalMU'), 'coverageIntervalMU.intervalMax'),

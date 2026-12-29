@@ -9,6 +9,13 @@ Until 1.0.0 the public API may change in minor releases.
 
 ## [Unreleased]
 
+### Fixed
+
+- Preserve deprecated D-SI expanded uncertainties and coverage intervals in
+  XML and mCBOR-DCC. Reading the new binary kinds requires an updated decoder.
+- Retain both distribution parameters and degrees of freedom in uncertainty
+  lists. Each column accepts either a shared value or one value per measurement.
+
 ### Added
 
 - XMLDSig and COSE verification results expose `domainValidity` for the

@@ -33,7 +33,7 @@ import {
 import { DSIError } from '../errors.js';
 import { DCCSchema } from '../schemas/dccSchema.js';
 import {
-    childElement,
+    childElements,
     childText,
     createXmlElement,
     qname,
@@ -200,7 +200,9 @@ export class DSIReal {
             children.push(textElement(si, 'dateTime', 'si', this.dateTime));
         }
         if (this.uncertainty !== undefined) {
-            children.push(this.uncertainty.toContainerElement('measurementUncertaintyUnivariate'));
+            children.push('legacy' in this.uncertainty && this.uncertainty.legacy
+                ? this.uncertainty.toChoiceElement()
+                : this.uncertainty.toContainerElement('measurementUncertaintyUnivariate'));
         }
 
         return createXmlElement(DSIReal.XML_NAME, { children });
@@ -418,9 +420,17 @@ export class DSIReal {
         }
 
         let uncertaintyVal = inherited?.listUncertainty;
-        const muEl = childElement(element, si, 'measurementUncertaintyUnivariate');
+        const choices = childElements(element, si).filter(e =>
+            e.name.localName === 'measurementUncertaintyUnivariate' ||
+            e.name.localName === 'expandedUnc' || e.name.localName === 'coverageInterval');
+        if (choices.length > 1) {
+            return undefined;
+        }
+        const muEl = choices[0];
         if (muEl !== undefined) {
-            const parsedMu = tryParseUnivariateUncertaintyContainer(muEl);
+            const parsedMu = tryParseUnivariateUncertaintyContainer(
+                muEl.name.localName === 'measurementUncertaintyUnivariate' ? muEl : element,
+            );
             if (parsedMu === undefined) {
                 return undefined;
             }

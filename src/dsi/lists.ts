@@ -413,8 +413,9 @@ export class DSIRealListXmlList {
             throw new DSIError('ERR_DSI_LIST_INVALID', 'Invalid integer inside significantDigitXMLList.');
         }
         if (uncs !== undefined && uncs.length > 1) {
-            const firstKind = uncs[0]?.kind;
-            if (uncs.some(u => u.kind !== firstKind)) {
+            const first = uncs[0];
+            const legacy = first !== undefined && 'legacy' in first && first.legacy;
+            if (uncs.some(u => u.kind !== first?.kind || ('legacy' in u && u.legacy) !== legacy)) {
                 throw new DSIError(
                     'ERR_DSI_LIST_INVALID',
                     'All entries in measurementUncertaintyUnivariateXMLList must share the same uncertainty model type.',
@@ -676,7 +677,13 @@ export class DSIRealListXmlList {
         }
 
         let univUncs: readonly DSIUnivariateUncertainty[] | undefined;
-        const uEl = childElement(element, si, 'measurementUncertaintyUnivariateXMLList');
+        const choices = childElements(element, si).filter(e =>
+            e.name.localName === 'measurementUncertaintyUnivariateXMLList' ||
+            e.name.localName === 'expandedUncXMLList' || e.name.localName === 'coverageIntervalXMLList');
+        if (choices.length > 1) {
+            return undefined;
+        }
+        const uEl = choices[0];
         if (uEl !== undefined) {
             univUncs = tryParseUnivariateUncertaintyXmlList(uEl, vals.length);
             if (univUncs === undefined) {
@@ -713,6 +720,25 @@ export class DSIRealListXmlList {
 
 }
 
+function appendUncertaintyColumns(
+    children: XmlElement[],
+    items: readonly (DSIExpandedMU | DSIStandardMU | DSICoverageIntervalMU)[],
+): void {
+    const si = DCCSchema.SI_NAMESPACE_URI;
+    if (items.every(x => x.distribution !== undefined && x.distribution.trim().length > 0)) {
+        children.push(textElement(si, 'distributionXMLList', 'si', joinXmlList(collapseIfUniform(items.map(x => (x.distribution ?? '').trim())))));
+    }
+    if (items.every(x => x.distributionParameter1 !== undefined)) {
+        children.push(textElement(si, 'distrParameter1XMLList', 'si', joinXmlList(collapseIfUniform(items.map(x => formatDSIDecimal(x.distributionParameter1 as DecimalNumber))))));
+    }
+    if (items.every(x => x.distributionParameter2 !== undefined)) {
+        children.push(textElement(si, 'distrParameter2XMLList', 'si', joinXmlList(collapseIfUniform(items.map(x => formatDSIDecimal(x.distributionParameter2 as DecimalNumber))))));
+    }
+    if (items.every(x => x.degreesOfFreedom !== undefined)) {
+        children.push(textElement(si, 'degreesOfFreedomXMLList', 'si', joinXmlList(collapseIfUniform(items.map(x => formatDSIDof(x.degreesOfFreedom as DSIDegreesOfFreedom))))));
+    }
+}
+
 function serializeUnivariateUncertaintyXmlList(list: readonly DSIUnivariateUncertainty[]): XmlElement {
     const si    = DCCSchema.SI_NAMESPACE_URI;
     const first = list[0];
@@ -724,21 +750,13 @@ function serializeUnivariateUncertaintyXmlList(list: readonly DSIUnivariateUncer
         case 'expandedMU': {
             const items = list as readonly DSIExpandedMU[];
             const children: XmlElement[] = [
-                textElement(si, 'valueExpandedMUXMLList', 'si', joinXmlList(items.map(x => formatDSIDecimal(x.valueExpandedMU)))),
+                textElement(si, first.legacy ? 'uncertaintyXMLList' : 'valueExpandedMUXMLList', 'si', joinXmlList(items.map(x => formatDSIDecimal(x.valueExpandedMU)))),
                 textElement(si, 'coverageFactorXMLList', 'si', joinXmlList(collapseIfUniform(items.map(x => formatDSIDecimal(x.coverageFactor))))),
                 textElement(si, 'coverageProbabilityXMLList', 'si', joinXmlList(collapseIfUniform(items.map(x => formatDSIProbability(x.coverageProbability))))),
             ];
-            if (items.every(x => x.distribution !== undefined && x.distribution.trim().length > 0)) {
-                children.push(textElement(si, 'distributionXMLList', 'si', joinXmlList(collapseIfUniform(items.map(x => (x.distribution ?? '').trim())))));
-            }
-            if (items.every(x => x.distributionParameter1 !== undefined)) {
-                children.push(textElement(si, 'distrParameter1XMLList', 'si', joinXmlList(collapseIfUniform(items.map(x => formatDSIDecimal(x.distributionParameter1 as DecimalNumber))))));
-            }
-            if (items.every(x => x.distributionParameter2 !== undefined)) {
-                children.push(textElement(si, 'distrParameter2XMLList', 'si', joinXmlList(collapseIfUniform(items.map(x => formatDSIDecimal(x.distributionParameter2 as DecimalNumber))))));
-            }
-            if (items.every(x => x.degreesOfFreedom !== undefined)) {
-                children.push(textElement(si, 'degreesOfFreedomXMLList', 'si', joinXmlList(collapseIfUniform(items.map(x => formatDSIDof(x.degreesOfFreedom as DSIDegreesOfFreedom))))));
+            appendUncertaintyColumns(children, items);
+            if (first.legacy) {
+                return createXmlElement(qname(si, 'expandedUncXMLList', 'si'), { children });
             }
             return createXmlElement(qname(si, 'measurementUncertaintyUnivariateXMLList', 'si'), {
                 children: [createXmlElement(qname(si, 'expandedMUXMLList', 'si'), { children })],
@@ -750,18 +768,7 @@ function serializeUnivariateUncertaintyXmlList(list: readonly DSIUnivariateUncer
             const children: XmlElement[] = [
                 textElement(si, 'valueStandardMUXMLList', 'si', joinXmlList(items.map(x => formatDSIDecimal(x.valueStandardMU)))),
             ];
-            if (items.every(x => x.distribution !== undefined && x.distribution.trim().length > 0)) {
-                children.push(textElement(si, 'distributionXMLList', 'si', joinXmlList(collapseIfUniform(items.map(x => (x.distribution ?? '').trim())))));
-            }
-            if (items.every(x => x.distributionParameter1 !== undefined)) {
-                children.push(textElement(si, 'distrParameter1XMLList', 'si', joinXmlList(collapseIfUniform(items.map(x => formatDSIDecimal(x.distributionParameter1 as DecimalNumber))))));
-            }
-            if (items.every(x => x.distributionParameter2 !== undefined)) {
-                children.push(textElement(si, 'distrParameter2XMLList', 'si', joinXmlList(collapseIfUniform(items.map(x => formatDSIDecimal(x.distributionParameter2 as DecimalNumber))))));
-            }
-            if (items.every(x => x.degreesOfFreedom !== undefined)) {
-                children.push(textElement(si, 'degreesOfFreedomXMLList', 'si', joinXmlList(collapseIfUniform(items.map(x => formatDSIDof(x.degreesOfFreedom as DSIDegreesOfFreedom))))));
-            }
+            appendUncertaintyColumns(children, items);
             return createXmlElement(qname(si, 'measurementUncertaintyUnivariateXMLList', 'si'), {
                 children: [createXmlElement(qname(si, 'standardMUXMLList', 'si'), { children })],
             });
@@ -770,16 +777,14 @@ function serializeUnivariateUncertaintyXmlList(list: readonly DSIUnivariateUncer
         case 'coverageIntervalMU': {
             const items = list as readonly DSICoverageIntervalMU[];
             const children: XmlElement[] = [
-                textElement(si, 'valueStandardMUXMLList', 'si', joinXmlList(items.map(x => formatDSIDecimal(x.valueStandardMU)))),
+                textElement(si, first.legacy ? 'standardUncXMLList' : 'valueStandardMUXMLList', 'si', joinXmlList(items.map(x => formatDSIDecimal(x.valueStandardMU)))),
                 textElement(si, 'intervalMinXMLList', 'si', joinXmlList(items.map(x => formatDSIDecimal(x.intervalMin)))),
                 textElement(si, 'intervalMaxXMLList', 'si', joinXmlList(items.map(x => formatDSIDecimal(x.intervalMax)))),
                 textElement(si, 'coverageProbabilityXMLList', 'si', joinXmlList(collapseIfUniform(items.map(x => formatDSIProbability(x.coverageProbability))))),
             ];
-            if (items.every(x => x.distribution !== undefined && x.distribution.trim().length > 0)) {
-                children.push(textElement(si, 'distributionXMLList', 'si', joinXmlList(collapseIfUniform(items.map(x => (x.distribution ?? '').trim())))));
-            }
-            if (items.every(x => x.degreesOfFreedom !== undefined)) {
-                children.push(textElement(si, 'degreesOfFreedomXMLList', 'si', joinXmlList(collapseIfUniform(items.map(x => formatDSIDof(x.degreesOfFreedom as DSIDegreesOfFreedom))))));
+            appendUncertaintyColumns(children, items);
+            if (first.legacy) {
+                return createXmlElement(qname(si, 'coverageIntervalXMLList', 'si'), { children });
             }
             return createXmlElement(qname(si, 'measurementUncertaintyUnivariateXMLList', 'si'), {
                 children: [createXmlElement(qname(si, 'coverageIntervalMUXMLList', 'si'), { children })],
@@ -805,124 +810,108 @@ function tryParseUnivariateUncertaintyXmlList(
 ): readonly DSIUnivariateUncertainty[] | undefined {
     const si = DCCSchema.SI_NAMESPACE_URI;
 
-    const exp = childElement(container, si, 'expandedMUXMLList');
-    if (exp !== undefined) {
-        const uVals = tryParseDSIDecimalList(childText(exp, si, 'valueExpandedMUXMLList'));
-        const kVals = tryParseDSIDecimalList(childText(exp, si, 'coverageFactorXMLList'));
-        if (uVals === undefined || kVals === undefined ||
-            (uVals.length !== 1 && uVals.length !== expectedCount) ||
-            uVals.some(isNegative) ||
-            (kVals.length !== 1 && kVals.length !== uVals.length && kVals.length !== expectedCount) ||
-            kVals.some(k => compareDecimal(k, DECIMAL_ONE) < 0)) {
-            return undefined;
-        }
-
-        const probTokens = splitXmlList(childText(exp, si, 'coverageProbabilityXMLList'));
-        if (probTokens.length !== 1 && probTokens.length !== uVals.length && probTokens.length !== expectedCount) {
-            return undefined;
-        }
-        const probs: DSIProbability[] = [];
-        for (const tok of probTokens) {
-            const p = tryParseDSIProbability(tok);
-            if (p === undefined) {
-                return undefined;
-            }
-            // NaN is a present D-SI token, including when shared by all rows.
-            probs.push(p);
-        }
-
-        const distTokens = splitXmlList(childText(exp, si, 'distributionXMLList'));
-        const dofTokens  = splitXmlList(childText(exp, si, 'degreesOfFreedomXMLList'));
-        const dofs: (DSIDegreesOfFreedom | undefined)[] = [];
-        for (const tok of dofTokens) {
-            const d = tryParseDSIDof(tok);
-            if (!d.ok) {
-                return undefined;
-            }
-            dofs.push(d.value);
-        }
-
-        const targetLen = uVals.length >= kVals.length
-            ? (uVals.length >= probTokens.length ? uVals.length : probTokens.length)
-            : (kVals.length >= probTokens.length ? kVals.length : probTokens.length);
-
-        const list: DSIExpandedMU[] = [];
-        for (let i = 0; i < targetLen; i++) {
-            list.push(new DSIExpandedMU({
-                valueExpandedMU:     pickItem(uVals, i),
-                coverageFactor:      pickItem(kVals, i),
-                coverageProbability: pickItem(probs, i),
-                distribution:        distTokens.length > 0 ? pickItem(distTokens, i) : undefined,
-                degreesOfFreedom:    dofs.length > 0       ? pickItem(dofs, i)       : undefined,
-            }));
-        }
-        return Object.freeze(list);
+    const legacy = container.name.localName !== 'measurementUncertaintyUnivariateXMLList';
+    const choices = legacy ? [container] : childElements(container);
+    const choice = choices[0];
+    if (choices.length !== 1 || choice?.name.namespaceUri !== si) {
+        return undefined;
     }
 
-    const std = childElement(container, si, 'standardMUXMLList');
-    if (std !== undefined) {
-        const uVals = tryParseDSIDecimalList(childText(std, si, 'valueStandardMUXMLList'));
-        if (uVals === undefined || (uVals.length !== 1 && uVals.length !== expectedCount) || uVals.some(isNegative)) {
+    const expanded = choice.name.localName === (legacy ? 'expandedUncXMLList' : 'expandedMUXMLList');
+    const interval = choice.name.localName === (legacy ? 'coverageIntervalXMLList' : 'coverageIntervalMUXMLList');
+    if (expanded || interval || choice.name.localName === 'standardMUXMLList') {
+        // A shared magnitude does not imply shared bounds, distribution or other parameters.
+        let count = 1;
+        const validLength = (length: number): boolean => {
+            if (length === expectedCount) {
+                count = expectedCount;
+            }
+            return length === 1 || length === expectedCount;
+        };
+        const decimals = (name: string): DecimalNumber[] | undefined => {
+            const values = tryParseDSIDecimalList(childText(choice, si, name));
+            return values !== undefined && validLength(values.length) ? values : undefined;
+        };
+
+        const magnitude = expanded ? (legacy ? 'uncertaintyXMLList' : 'valueExpandedMUXMLList')
+                                   : (legacy ? 'standardUncXMLList' : 'valueStandardMUXMLList');
+        const values = decimals(magnitude);
+        const factors = expanded ? decimals('coverageFactorXMLList') : [];
+        const mins = interval ? decimals('intervalMinXMLList') : [];
+        const maxs = interval ? decimals('intervalMaxXMLList') : [];
+        if (values === undefined || values.some(isNegative) || mins === undefined || maxs === undefined ||
+            factors === undefined || factors.some(k => compareDecimal(k, DECIMAL_ONE) < 0)) {
             return undefined;
         }
 
-        const distTokens = splitXmlList(childText(std, si, 'distributionXMLList'));
-        const dofTokens  = splitXmlList(childText(std, si, 'degreesOfFreedomXMLList'));
-        const dofs: (DSIDegreesOfFreedom | undefined)[] = [];
-        for (const tok of dofTokens) {
-            const d = tryParseDSIDof(tok);
-            if (!d.ok) {
+        const probabilities: DSIProbability[] = [];
+        if (expanded || interval) {
+            const tokens = splitXmlList(childText(choice, si, 'coverageProbabilityXMLList'));
+            if (!validLength(tokens.length)) {
                 return undefined;
             }
-            dofs.push(d.value);
+            for (const token of tokens) {
+                const probability = tryParseDSIProbability(token);
+                if (probability === undefined) {
+                    return undefined;
+                }
+                probabilities.push(probability);
+            }
         }
 
-        const list: DSIStandardMU[] = [];
-        for (let i = 0; i < uVals.length; i++) {
-            list.push(new DSIStandardMU({
-                valueStandardMU:  pickItem(uVals, i),
-                distribution:     distTokens.length > 0 ? pickItem(distTokens, i) : undefined,
-                degreesOfFreedom: dofs.length > 0       ? pickItem(dofs, i)       : undefined,
-            }));
+        const distribution = childText(choice, si, 'distributionXMLList');
+        const names = splitXmlList(distribution);
+        if (distribution !== undefined && !validLength(names.length)) {
+            return undefined;
         }
-        return Object.freeze(list);
-    }
-
-    const ci = childElement(container, si, 'coverageIntervalMUXMLList');
-    if (ci !== undefined) {
-        const uVals = tryParseDSIDecimalList(childText(ci, si, 'valueStandardMUXMLList'));
-        const mins  = tryParseDSIDecimalList(childText(ci, si, 'intervalMinXMLList'));
-        const maxs  = tryParseDSIDecimalList(childText(ci, si, 'intervalMaxXMLList'));
-        if (uVals === undefined || mins === undefined || maxs === undefined ||
-            uVals.length !== mins.length || uVals.length !== maxs.length ||
-            (uVals.length !== 1 && uVals.length !== expectedCount) ||
-            uVals.some(isNegative)) {
+        const p1 = childElement(choice, si, 'distrParameter1XMLList') === undefined ? [] : decimals('distrParameter1XMLList');
+        const p2 = childElement(choice, si, 'distrParameter2XMLList') === undefined ? [] : decimals('distrParameter2XMLList');
+        if (p1 === undefined || p2 === undefined || (legacy && (p1.length > 0 || p2.length > 0))) {
             return undefined;
         }
 
-        const probTokens = splitXmlList(childText(ci, si, 'coverageProbabilityXMLList'));
-        if (probTokens.length !== 1 && probTokens.length !== uVals.length) {
-            return undefined;
-        }
-        const probs: DSIProbability[] = [];
-        for (const tok of probTokens) {
-            const p = tryParseDSIProbability(tok);
-            if (p === undefined) {
+        const dofs: DSIDegreesOfFreedom[] = [];
+        const degrees = childText(choice, si, 'degreesOfFreedomXMLList');
+        if (degrees !== undefined) {
+            const tokens = splitXmlList(degrees);
+            if (legacy || !validLength(tokens.length)) {
                 return undefined;
             }
-            probs.push(p);
+            for (const token of tokens) {
+                const dof = tryParseDSIDof(token);
+                if (!dof.ok || dof.value === undefined ||
+                    (typeof dof.value !== 'string' && compareDecimal(dof.value, DECIMAL_ONE) < 0)) {
+                    return undefined;
+                }
+                dofs.push(dof.value);
+            }
         }
 
-        const distTokens = splitXmlList(childText(ci, si, 'distributionXMLList'));
-        const list: DSICoverageIntervalMU[] = [];
-        for (let i = 0; i < uVals.length; i++) {
-            list.push(new DSICoverageIntervalMU({
-                valueStandardMU:     pickItem(uVals, i),
-                intervalMin:         pickItem(mins, i),
-                intervalMax:         pickItem(maxs, i),
-                coverageProbability: pickItem(probs, i),
-                distribution:        distTokens.length > 0 ? pickItem(distTokens, i) : undefined,
-            }));
+        const list: DSIUnivariateUncertainty[] = [];
+        for (let i = 0; i < count; i++) {
+            const value = pickItem(values, i);
+            const common = {
+                distribution: names.length > 0 ? pickItem(names, i) : undefined,
+                distributionParameter1: p1.length > 0 ? pickItem(p1, i) : undefined,
+                distributionParameter2: p2.length > 0 ? pickItem(p2, i) : undefined,
+                degreesOfFreedom: dofs.length > 0 ? pickItem(dofs, i) : undefined,
+            };
+            if (expanded) {
+                list.push(new DSIExpandedMU({
+                    ...common, legacy, valueExpandedMU: value,
+                    coverageFactor: pickItem(factors, i),
+                    coverageProbability: pickItem(probabilities, i),
+                }));
+            } else if (interval) {
+                list.push(new DSICoverageIntervalMU({
+                    ...common, legacy, valueStandardMU: value,
+                    intervalMin: pickItem(mins, i),
+                    intervalMax: pickItem(maxs, i),
+                    coverageProbability: pickItem(probabilities, i),
+                }));
+            } else {
+                list.push(new DSIStandardMU({ ...common, valueStandardMU: value }));
+            }
         }
         return Object.freeze(list);
     }

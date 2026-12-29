@@ -365,6 +365,8 @@ export class DSIStandardMU {
  * Options for constructing a {@link DSIExpandedMU}.
  */
 export interface DSIExpandedMUOptions {
+    /** Preserve the deprecated D-SI expandedUnc representation. */
+    readonly legacy?: boolean | undefined;
     readonly valueExpandedMU:         DecimalInput;
     readonly coverageFactor:          DecimalInput;
     readonly coverageProbability?:    DecimalInput | undefined;
@@ -379,6 +381,7 @@ export interface DSIExpandedMUOptions {
  * D-SI v2.3.0 expanded measurement uncertainty (`si:expandedMUType`).
  */
 export class DSIExpandedMU {
+    readonly legacy: boolean;
 
     readonly kind = 'expandedMU' as const;
     readonly valueExpandedMU:        DecimalNumber;
@@ -391,6 +394,11 @@ export class DSIExpandedMU {
     readonly correlations:           DSICorrelations | undefined;
 
     constructor(options: DSIExpandedMUOptions) {
+        this.legacy = options.legacy ?? false;
+        if (this.legacy && (options.distributionParameter1 !== undefined || options.distributionParameter2 !== undefined ||
+            options.degreesOfFreedom !== undefined || options.correlations !== undefined)) {
+            throw new DSIError('ERR_DSI_UNCERTAINTY_INVALID', 'Unsupported fields in deprecated D-SI uncertainty.');
+        }
         const val = toDecimalNumber(options.valueExpandedMU);
         const k   = toDecimalNumber(options.coverageFactor);
 
@@ -435,7 +443,7 @@ export class DSIExpandedMU {
     toChoiceElement(): XmlElement {
         const si = DCCSchema.SI_NAMESPACE_URI;
         const children = [
-            textElement(si, 'valueExpandedMU', 'si', formatDSIDecimal(this.valueExpandedMU)),
+            textElement(si, this.legacy ? 'uncertainty' : 'valueExpandedMU', 'si', formatDSIDecimal(this.valueExpandedMU)),
             textElement(si, 'coverageFactor', 'si', formatDSIDecimal(this.coverageFactor)),
             textElement(si, 'coverageProbability', 'si', formatDSIProbability(this.coverageProbability)),
         ];
@@ -447,7 +455,7 @@ export class DSIExpandedMU {
             this.degreesOfFreedom,
             this.correlations,
         );
-        return createXmlElement(qname(si, 'expandedMU', 'si'), { children });
+        return createXmlElement(qname(si, this.legacy ? 'expandedUnc' : 'expandedMU', 'si'), { children });
     }
 
     toContainerElement(containerLocalName = 'measurementUncertaintyUnivariate'): XmlElement {
@@ -472,7 +480,8 @@ export class DSIExpandedMU {
 
     static tryParse(element: XmlElement): DSIExpandedMU | undefined {
         const si   = DCCSchema.SI_NAMESPACE_URI;
-        const uVal = tryParseDSIDecimal(childText(element, si, 'valueExpandedMU'));
+        const legacy = element.name.localName === 'expandedUnc';
+        const uVal = tryParseDSIDecimal(childText(element, si, legacy ? 'uncertainty' : 'valueExpandedMU'));
         const kVal = tryParseDSIDecimal(childText(element, si, 'coverageFactor'));
         const prob = tryParseDSIProbability(childText(element, si, 'coverageProbability'));
 
@@ -489,6 +498,7 @@ export class DSIExpandedMU {
 
         try {
             return new DSIExpandedMU({
+                legacy,
                 valueExpandedMU:        uVal,
                 coverageFactor:         kVal,
                 coverageProbability:    prob === 'NaN' ? undefined : prob,
@@ -509,6 +519,8 @@ export class DSIExpandedMU {
  * Options for constructing a {@link DSICoverageIntervalMU}.
  */
 export interface DSICoverageIntervalMUOptions {
+    /** Preserve the deprecated D-SI coverageInterval representation. */
+    readonly legacy?: boolean | undefined;
     readonly valueStandardMU:         DecimalInput;
     readonly intervalMin:             DecimalInput;
     readonly intervalMax:             DecimalInput;
@@ -525,6 +537,7 @@ export interface DSICoverageIntervalMUOptions {
  * supporting asymmetric coverage intervals `[intervalMin, intervalMax]`.
  */
 export class DSICoverageIntervalMU {
+    readonly legacy: boolean;
 
     readonly kind = 'coverageIntervalMU' as const;
     readonly valueStandardMU:        DecimalNumber;
@@ -538,6 +551,11 @@ export class DSICoverageIntervalMU {
     readonly correlations:           DSICorrelations | undefined;
 
     constructor(options: DSICoverageIntervalMUOptions) {
+        this.legacy = options.legacy ?? false;
+        if (this.legacy && (options.distributionParameter1 !== undefined || options.distributionParameter2 !== undefined ||
+            options.degreesOfFreedom !== undefined || options.correlations !== undefined)) {
+            throw new DSIError('ERR_DSI_UNCERTAINTY_INVALID', 'Unsupported fields in deprecated D-SI uncertainty.');
+        }
         const uStd = toDecimalNumber(options.valueStandardMU);
         const min  = toDecimalNumber(options.intervalMin);
         const max  = toDecimalNumber(options.intervalMax);
@@ -578,7 +596,7 @@ export class DSICoverageIntervalMU {
     toChoiceElement(): XmlElement {
         const si = DCCSchema.SI_NAMESPACE_URI;
         const children = [
-            textElement(si, 'valueStandardMU', 'si', formatDSIDecimal(this.valueStandardMU)),
+            textElement(si, this.legacy ? 'standardUnc' : 'valueStandardMU', 'si', formatDSIDecimal(this.valueStandardMU)),
             textElement(si, 'intervalMin', 'si', formatDSIDecimal(this.intervalMin)),
             textElement(si, 'intervalMax', 'si', formatDSIDecimal(this.intervalMax)),
             textElement(si, 'coverageProbability', 'si', formatDSIProbability(this.coverageProbability)),
@@ -591,7 +609,7 @@ export class DSICoverageIntervalMU {
             this.degreesOfFreedom,
             this.correlations,
         );
-        return createXmlElement(qname(si, 'coverageIntervalMU', 'si'), { children });
+        return createXmlElement(qname(si, this.legacy ? 'coverageInterval' : 'coverageIntervalMU', 'si'), { children });
     }
 
     toContainerElement(containerLocalName = 'measurementUncertaintyUnivariate'): XmlElement {
@@ -613,7 +631,8 @@ export class DSICoverageIntervalMU {
 
     static tryParse(element: XmlElement): DSICoverageIntervalMU | undefined {
         const si     = DCCSchema.SI_NAMESPACE_URI;
-        const uVal   = tryParseDSIDecimal(childText(element, si, 'valueStandardMU'));
+        const legacy = element.name.localName === 'coverageInterval';
+        const uVal = tryParseDSIDecimal(childText(element, si, legacy ? 'standardUnc' : 'valueStandardMU'));
         const minVal = tryParseDSIDecimal(childText(element, si, 'intervalMin'));
         const maxVal = tryParseDSIDecimal(childText(element, si, 'intervalMax'));
         const prob   = tryParseDSIProbability(childText(element, si, 'coverageProbability'));
@@ -629,6 +648,7 @@ export class DSICoverageIntervalMU {
 
         try {
             return new DSICoverageIntervalMU({
+                legacy,
                 valueStandardMU:        uVal,
                 intervalMin:            minVal,
                 intervalMax:            maxVal,
@@ -827,7 +847,7 @@ export function univariateUncertaintyFromMetrological(u: Uncertainty): DSIStanda
 export function tryParseUnivariateUncertaintyContainer(container: XmlElement): DSIUnivariateUncertainty | undefined {
     const si = DCCSchema.SI_NAMESPACE_URI;
 
-    const expanded = childElement(container, si, 'expandedMU');
+    const expanded = childElement(container, si, 'expandedMU') ?? childElement(container, si, 'expandedUnc');
     if (expanded !== undefined) {
         return DSIExpandedMU.tryParse(expanded);
     }
@@ -837,7 +857,7 @@ export function tryParseUnivariateUncertaintyContainer(container: XmlElement): D
         return DSIStandardMU.tryParse(standard);
     }
 
-    const interval = childElement(container, si, 'coverageIntervalMU');
+    const interval = childElement(container, si, 'coverageIntervalMU') ?? childElement(container, si, 'coverageInterval');
     if (interval !== undefined) {
         return DSICoverageIntervalMU.tryParse(interval);
     }
