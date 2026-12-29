@@ -92,8 +92,8 @@
     "prepublishOnly": "npm run verify"
   },
   "dependencies": {
-    "@vanaheimr/cose": "^0.20.0",
-    "@vanaheimr/metrological-cbor": "^0.15.0"
+    "@vanaheimr/cose": "^0.21.0",
+    "@vanaheimr/metrological-cbor": "^0.16.0"
   },
   "peerDependencies": {
     "typescript": ">=5.4"

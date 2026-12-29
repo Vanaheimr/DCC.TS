@@ -94,7 +94,7 @@ npm install @vanaheimr/dcc @vanaheimr/metrological-cbor
 ```
 
 - **Entry points:**
-  - `@vanaheimr/dcc` — core DCC/D-SI domain model, XML/XSD/Schematron validators, `DCCXmlSignature` & `DCCMcborSignature` signers/verifiers, `mCBOR-DCC` codec, and GUM/Monte Carlo/calibration/conformity/Eichrecht metrology (direct dependencies `@vanaheimr/metrological-cbor` `^0.15.0` and `@vanaheimr/cose` `^0.20.0`).
+  - `@vanaheimr/dcc` — core DCC/D-SI domain model, XML/XSD/Schematron validators, `DCCXmlSignature` & `DCCMcborSignature` signers/verifiers, `mCBOR-DCC` codec, and GUM/Monte Carlo/calibration/conformity/Eichrecht metrology (direct dependencies `@vanaheimr/metrological-cbor` `^0.16.0` and `@vanaheimr/cose` `^0.21.0`).
   - `@vanaheimr/dcc/crypto` — optional key generation, SPKI/PKCS#8/encrypted PEM import & export, and cryptographic providers (`DCCKey`) backed by standard WebCrypto and bundled `@noble/curves`, `@noble/hashes`, and `@noble/post-quantum`.
 - **Module format:** ESM (`dist/index.js`, `dist/crypto.js`) with TypeScript declarations. CommonJS code can load it with `require()`. TypeScript projects that compile to CommonJS need `module: node20` or `nodenext`.
 - **Environments:** Node.js `>= 24.11.0`, Browsers, Web Workers, Deno, Cloudflare Workers (`platform: "neutral"`).

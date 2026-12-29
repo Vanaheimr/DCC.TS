@@ -26,6 +26,7 @@ Until 1.0.0 the public API may change in minor releases.
 
 ### Changed
 
+- Update `@vanaheimr/cose` to `^0.21.0` and `@vanaheimr/metrological-cbor` to `^0.16.0`.
 - Apply structural limits to existing XML trees. Check nested COSE headers
   during inspection, both mJSON projection paths and the final signed envelope.
 - Bound calibration tables, covariance dimensions and individual D-SI decimal

@@ -1,7 +1,7 @@
 # DCC v1 signature compatibility
 
 Both the attached mCBOR-DCC certificate and the detached audit proofs use
-[`@vanaheimr/cose`](https://github.com/Vanaheimr/COSE.TS) 0.20.0 or a compatible
+[`@vanaheimr/cose`](https://github.com/Vanaheimr/COSE.TS) 0.21.0 or a compatible
 patch. Its public API provides `CoseHeaders`, `CoseSignature`, `CoseSign` and
 `CoseSign.toBeSigned`. The latter constructs the RFC 9052 `Sig_structure` from
 the original protected byte strings, the payload and the external AAD.
@@ -113,7 +113,7 @@ binding. Signatures without a certificate are unaffected.
 DCC checks the leaf key against the verifying key. Certificate path, issuer,
 validity period and revocation checks remain the caller's responsibility.
 Embedded keys alone never establish trust. The [binding tests](../tests/coseCertificates.test.ts)
-also exercise COSE.TS 0.20.0 `verifyWithCertificateChain` for P-384. For Ed25519
+also exercise COSE.TS 0.21.0 `verifyWithCertificateChain` for P-384. For Ed25519
 that API expects the fully specified algorithm −19 from the X.509 public key,
 while DCC v1 retains the shared EdDSA identifier −8. Verify DCC signatures
 through the DCC profile and evaluate the certificate path separately.
