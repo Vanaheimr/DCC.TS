@@ -71,6 +71,41 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const minimalXml = readFileSync(resolve(root, 'tests', 'assets', 'minimal_v3.4.0.xml'), 'utf8');
 
 describe('PTB D-SI v2.3.0 domain model (src/dsi/)', () => {
+    it('writes shared real-list metadata once and preserves row overrides', () => {
+        const input = parseXml('<realList xmlns="https://ptb.de/si">' +
+            '<listQuantityTypeQUDT>voltage</listQuantityTypeQUDT><listUnit>\\volt</listUnit>' +
+            '<listUnitPidSIDF>V</listUnitPidSIDF><listSignificantDigit>4</listSignificantDigit>' +
+            '<real><value>1.200</value></real>' +
+            '<real><value>2.00</value><unitPidQUDT>other</unitPidQUDT><significantDigit>3</significantDigit></real>' +
+            '</realList>');
+        const list = DSIRealList.parse(input.root);
+        expect(list.items[0]?.quantityKind).toEqual(list.listQuantityKind);
+        expect(list.items[0]?.significantDigit).toBe(4);
+        const xml = list.toXml();
+        const si = DCCSchema.SI_NAMESPACE_URI;
+        expect(descendantElements(xml, si, 'quantityTypeQUDT')).toHaveLength(0);
+        expect(descendantElements(xml, si, 'unitPidSIDF')).toHaveLength(0);
+        expect(descendantElements(xml, si, 'unitPidQUDT').map(elementText)).toEqual(['other']);
+        expect(descendantElements(xml, si, 'significantDigit').map(elementText)).toEqual(['3']);
+    });
+
+    it('keeps the common complex uncertainty on the list and the override on its row', () => {
+        const cell = (value: string): string => '<covariance><value>' + value + '</value><unit>\\volt\\tothe{2}</unit></covariance>';
+        const region = (factor: string): string => '<ellipsoidalRegionMU><covarianceMatrix>' +
+            '<column>' + cell('1') + cell('0') + '</column><column>' + cell('0') + cell('1') + '</column>' +
+            '</covarianceMatrix><coverageFactor>' + factor + '</coverageFactor>' +
+            '<coverageProbability>0.95</coverageProbability></ellipsoidalRegionMU>';
+        const input = parseXml('<complexList xmlns="https://ptb.de/si"><listUnit>\\volt</listUnit>' +
+            '<listMeasurementUncertaintyBivariate>' + region('2') + '</listMeasurementUncertaintyBivariate>' +
+            '<complex><valueReal>1</valueReal><valueImag>0</valueImag></complex>' +
+            '<complex><valueReal>2</valueReal><valueImag>1</valueImag>' +
+            '<measurementUncertaintyBivariate>' + region('3') + '</measurementUncertaintyBivariate></complex></complexList>');
+        const list = DSIComplexList.parse(input.root);
+        expect(list.items[0]?.bivariateUncertainty).toBe(list.listBivariateUncertainty);
+        expect(descendantElements(list.toXml(), DCCSchema.SI_NAMESPACE_URI, 'coverageFactor').map(elementText))
+            .toEqual(['2', '3']);
+    });
+
     it('preserves deprecated scalar uncertainty and its decimal scale', () => {
         const input = parseXml('<real xmlns="https://ptb.de/si"><value>10</value><unit>\\volt</unit>' +
             '<expandedUnc><uncertainty>0.100</uncertainty><coverageFactor>2</coverageFactor>' +

@@ -35,6 +35,7 @@ import {
     DSIRealIntervalXmlList,
     DSIRealList,
     DSIRealListXmlList,
+    realListRowForWire,
     type DSIListMember,
 } from '../dsi/lists.js';
 import { DSIQuantityKindPid, DSIUnitPid, type DSIPidFramework } from '../dsi/pids.js';
@@ -596,7 +597,7 @@ function decodeDSIConstantFromMap(map: ReadonlyMap<string, CborValue>): DSIConst
     });
 }
 
-function encodeDSIComplex(complex: DSIComplex): CborMap {
+function encodeDSIComplex(complex: DSIComplex, inherited?: DSIBivariateUncertainty): CborMap {
     const entries: CborEntry[] = [
         [cbor.text('dsi'), cbor.text('complex')],
         [cbor.text('form'), cbor.text(complex.form)],
@@ -624,13 +625,13 @@ function encodeDSIComplex(complex: DSIComplex): CborMap {
         entries.push([cbor.text('unitPhasePid'), encodeDsiPid(complex.unitPhasePid)]);
     }
     pushOptText(entries, 'dateTime', complex.dateTime);
-    if (complex.bivariateUncertainty !== undefined) {
+    if (complex.bivariateUncertainty !== undefined && complex.bivariateUncertainty !== inherited) {
         entries.push([cbor.text('bivariateUncertainty'), encodeMultiUnc(complex.bivariateUncertainty)]);
     }
     return cbor.map(entries);
 }
 
-function decodeDSIComplexFromMap(map: ReadonlyMap<string, CborValue>): DSIComplex {
+function decodeDSIComplexFromMap(map: ReadonlyMap<string, CborValue>, inherited?: DSIBivariateUncertainty): DSIComplex {
     const form  = reqText(map, 'form', 'DsiComplex');
     const first = decodeDsiDecimal(reqField(map, 'first', 'DsiComplex'), 'DsiComplex.first');
     const sec   = decodeDsiDecimal(reqField(map, 'second', 'DsiComplex'), 'DsiComplex.second');
@@ -659,7 +660,7 @@ function decodeDSIComplexFromMap(map: ReadonlyMap<string, CborValue>): DSIComple
             quantityKind:         qkVal !== undefined ? decodeQuantityKindPid(qkVal, 'DsiComplex.quantityKind') : undefined,
             unitPid:              upVal !== undefined ? decodeUnitPid(upVal, 'DsiComplex.unitPid')              : undefined,
             dateTime:             optText(map, 'dateTime', 'DsiComplex'),
-            bivariateUncertainty: biv !== undefined   ? decodeMultiUnc(biv)                                     : undefined,
+            bivariateUncertainty: biv !== undefined   ? decodeMultiUnc(biv)                                     : inherited,
         });
     }
     if (form === 'polar') {
@@ -675,28 +676,23 @@ function decodeDSIComplexFromMap(map: ReadonlyMap<string, CborValue>): DSIComple
             unitPid:              upVal !== undefined ? decodeUnitPid(upVal, 'DsiComplex.unitPid')              : undefined,
             unitPhasePid:         phPid !== undefined ? decodeUnitPid(phPid, 'DsiComplex.unitPhasePid')         : undefined,
             dateTime:             optText(map, 'dateTime', 'DsiComplex'),
-            bivariateUncertainty: biv !== undefined   ? decodeMultiUnc(biv)                                     : undefined,
+            bivariateUncertainty: biv !== undefined   ? decodeMultiUnc(biv)                                     : inherited,
         });
     }
     throw invalidMcbor(`Invalid DsiComplex.form '${form}'.`);
 }
 
-function decodeDSIComplex(val: CborValue): DSIComplex {
+function decodeDSIComplex(val: CborValue, inherited?: DSIBivariateUncertainty): DSIComplex {
     const map = expectMap(val, 'DsiComplex');
     const dsi = reqText(map, 'dsi', 'DsiComplex');
     if (dsi !== 'complex') {
         throw invalidMcbor(`Expected D-SI 'complex', got '${dsi}'.`);
     }
-    return decodeDSIComplexFromMap(map);
+    return decodeDSIComplexFromMap(map, inherited);
 }
 
 function encodeDSIRealList(list: DSIRealList, registry?: UnitRegistry): CborMap {
-    const encodedItems = list.items.map(item => {
-        const stripped = list.listUnivariateUncertainty !== undefined && item.uncertainty === list.listUnivariateUncertainty
-            ? item.with({ uncertainty: undefined })
-            : item;
-        return encodeDSIReal(stripped, registry);
-    });
+    const encodedItems = list.items.map(item => encodeDSIReal(realListRowForWire(list, item), registry));
     const entries: CborEntry[] = [
         [cbor.text('dsi'), cbor.text('realList')],
         [cbor.text('items'), cbor.array(encodedItems)],
@@ -730,18 +726,24 @@ function decodeDSIRealListFromMap(map: ReadonlyMap<string, CborValue>, registry?
     const listUnc  = listUncV !== undefined ? decodeUnivariateUnc(listUncV) : undefined;
 
     const rawItems = reqArray(map, 'items', 'DsiRealList', item => decodeDSIReal(item, registry));
-    const items    = listUnc !== undefined
-        ? rawItems.map(r => (r.uncertainty === undefined ? r.with({ uncertainty: listUnc }) : r))
-        : rawItems;
+    const quantityKind = listQk !== undefined ? decodeQuantityKindPid(listQk, 'DsiRealList.listQuantityKind') : undefined;
+    const unitPid = listUpid !== undefined ? decodeUnitPid(listUpid, 'DsiRealList.listUnitPid') : undefined;
+    const digit = optSafeInt(map, 'listSignificantDigit', 'DsiRealList');
+    const items = rawItems.map(item => item.with({
+        quantityKind:     item.quantityKind ?? quantityKind,
+        unitPid:          item.unitPid ?? unitPid,
+        significantDigit: item.significantDigit ?? digit,
+        uncertainty:      item.uncertainty ?? listUnc,
+    }));
 
     return new DSIRealList({
         items,
         label:                     optText(map, 'label', 'DsiRealList'),
         dateTime:                  optText(map, 'dateTime', 'DsiRealList'),
-        listQuantityKind:          listQk !== undefined   ? decodeQuantityKindPid(listQk, 'DsiRealList.listQuantityKind') : undefined,
+        listQuantityKind:          quantityKind,
         listUnit:                  optText(map, 'listUnit', 'DsiRealList'),
-        listUnitPid:               listUpid !== undefined ? decodeUnitPid(listUpid, 'DsiRealList.listUnitPid')            : undefined,
-        listSignificantDigit:      optSafeInt(map, 'listSignificantDigit', 'DsiRealList'),
+        listUnitPid:               unitPid,
+        listSignificantDigit:      digit,
         listUnivariateUncertainty: listUnc,
         multivariateUncertainty:   multiVal !== undefined ? decodeRegionMU(multiVal)                                      : undefined,
     });
@@ -824,7 +826,7 @@ function decodeDSIRealIntervalXmlListFromMap(map: ReadonlyMap<string, CborValue>
 function encodeDSIComplexList(list: DSIComplexList): CborMap {
     const entries: CborEntry[] = [
         [cbor.text('dsi'), cbor.text('complexList')],
-        [cbor.text('items'), cbor.array(list.items.map(encodeDSIComplex))],
+        [cbor.text('items'), cbor.array(list.items.map(item => encodeDSIComplex(item, list.listBivariateUncertainty)))],
     ];
     pushOptNonEmptyText(entries, 'label', list.label);
     pushOptText(entries, 'dateTime', list.dateTime);
@@ -858,8 +860,9 @@ function decodeDSIComplexListFromMap(map: ReadonlyMap<string, CborValue>): DSICo
     const listPhP  = map.get('listUnitPhasePid');
     const listBiv  = map.get('listBivariateUncertainty');
     const multiVal = map.get('multivariateUncertainty');
+    const inherited = listBiv !== undefined ? decodeMultiUnc(listBiv) : undefined;
     return new DSIComplexList({
-        items:                    reqArray(map, 'items', 'DsiComplexList', decodeDSIComplex),
+        items:                    reqArray(map, 'items', 'DsiComplexList', item => decodeDSIComplex(item, inherited)),
         label:                    optText(map, 'label', 'DsiComplexList'),
         dateTime:                 optText(map, 'dateTime', 'DsiComplexList'),
         listQuantityKind:         listQk !== undefined   ? decodeQuantityKindPid(listQk, 'DsiComplexList.listQuantityKind') : undefined,
@@ -867,7 +870,7 @@ function decodeDSIComplexListFromMap(map: ReadonlyMap<string, CborValue>): DSICo
         listUnitPhase:            optText(map, 'listUnitPhase', 'DsiComplexList'),
         listUnitPid:              listUpid !== undefined ? decodeUnitPid(listUpid, 'DsiComplexList.listUnitPid')            : undefined,
         listUnitPhasePid:         listPhP !== undefined  ? decodeUnitPid(listPhP, 'DsiComplexList.listUnitPhasePid')        : undefined,
-        listBivariateUncertainty: listBiv !== undefined  ? decodeMultiUnc(listBiv)                                          : undefined,
+        listBivariateUncertainty: inherited,
         multivariateUncertainty:  multiVal !== undefined ? decodeRegionMU(multiVal)                                         : undefined,
     });
 }

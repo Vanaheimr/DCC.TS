@@ -156,6 +156,21 @@ function tryReadUnitPidXmlList(
 // 1. DSIRealList (<si:realList>)
 // ---------------------------------------------------------------------------
 
+/** Remove inherited real-list fields only for the XML and mCBOR representations. */
+export function realListRowForWire(list: DSIRealList, item: DSIReal): DSIReal {
+    const sameKind = list.listQuantityKind?.equals(item.quantityKind);
+    const sameUnit = list.listUnitPid?.equals(item.unitPid);
+    const sameDigit = list.listSignificantDigit !== undefined && item.significantDigit === list.listSignificantDigit;
+    const sameUncertainty = list.listUnivariateUncertainty !== undefined && item.uncertainty === list.listUnivariateUncertainty;
+    if (!sameKind && !sameUnit && !sameDigit && !sameUncertainty) return item;
+    return item.with({
+        quantityKind:     sameKind ? undefined : item.quantityKind,
+        unitPid:          sameUnit ? undefined : item.unitPid,
+        significantDigit: sameDigit ? undefined : item.significantDigit,
+        uncertainty:      sameUncertainty ? undefined : item.uncertainty,
+    });
+}
+
 export interface DSIRealListOptions {
     readonly items:                      readonly DSIReal[];
     readonly label?:                     string | undefined;
@@ -241,9 +256,7 @@ export class DSIRealList {
 
         for (const item of this.items) {
             const includeLocalUnit = this.listUnit === undefined || !item.unit.equals(this.listUnit);
-            const itemToWrite      = this.listUnivariateUncertainty !== undefined && item.uncertainty === this.listUnivariateUncertainty
-                ? item.with({ uncertainty: undefined })
-                : item;
+            const itemToWrite = realListRowForWire(this, item);
             children.push(itemToWrite.toXml({ includeUnit: includeLocalUnit }));
         }
 
@@ -1221,7 +1234,10 @@ export class DSIComplexList {
         for (const item of this.items) {
             const canOmitUnits = this.listUnit !== undefined && item.unit.equals(this.listUnit) &&
                 (item.form === 'cartesian' || (this.listUnitPhase !== undefined && item.unitPhase?.equals(this.listUnitPhase) === true));
-            children.push(item.toXml({ includeUnits: !canOmitUnits }));
+            children.push(item.toXml({
+                includeUnits: !canOmitUnits,
+                includeUncertainty: item.bivariateUncertainty !== this.listBivariateUncertainty,
+            }));
         }
 
         if (this.multivariateUncertainty !== undefined) {

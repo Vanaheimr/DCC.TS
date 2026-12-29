@@ -173,7 +173,7 @@ export class DSIComplex {
         });
     }
 
-    toXml(options?: { readonly includeUnits?: boolean | undefined }): XmlElement {
+    toXml(options?: { readonly includeUnits?: boolean | undefined; includeUncertainty?: boolean | undefined }): XmlElement {
         const includeUnits = options?.includeUnits ?? true;
         const si           = DCCSchema.SI_NAMESPACE_URI;
         const children: XmlElement[] = [];
@@ -215,7 +215,7 @@ export class DSIComplex {
         if (this.dateTime !== undefined) {
             children.push(textElement(si, 'dateTime', 'si', this.dateTime));
         }
-        if (this.bivariateUncertainty !== undefined) {
+        if (options?.includeUncertainty !== false && this.bivariateUncertainty !== undefined) {
             if (this.bivariateUncertainty.kind === 'regionMU') {
                 children.push(this.bivariateUncertainty.toContainerXml('measurementUncertaintyBivariate'));
             } else {
