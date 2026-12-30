@@ -1,10 +1,8 @@
-# Digital Calibration Certificate — `@vanaheimr/dcc`
+# Digital Calibration Certificates for TypeScript
 
 [![CI](https://github.com/Vanaheimr/DCC.TS/actions/workflows/ci.yml/badge.svg)](https://github.com/Vanaheimr/DCC.TS/actions/workflows/ci.yml)
 [![Nightly](https://github.com/Vanaheimr/DCC.TS/actions/workflows/nightly.yml/badge.svg)](https://github.com/Vanaheimr/DCC.TS/actions/workflows/nightly.yml)
 [![npm](https://img.shields.io/npm/v/@vanaheimr/dcc.svg)](https://www.npmjs.com/package/@vanaheimr/dcc)
-[![DCC Conformance](https://github.com/Vanaheimr/DCCConformanceTests/actions/workflows/ci.yml/badge.svg)](https://github.com/Vanaheimr/DCCConformanceTests)
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
 Pure TypeScript implementation of the **PTB Digital Calibration Certificate (DCC v3.4.0)** and **Digital System of Units (D-SI v2.3.0)** standards — supporting both standard **DCC-XML (W3C XMLDSig)** and **100% lossless deterministic binary `mCBOR-DCC (v1)` (RFC 9052 `COSE_Sign` CBOR Tag `98`)** tightly integrated with [`@vanaheimr/metrological-cbor`](https://github.com/Vanaheimr/MetrologicalCBOR.TS) (**IANA CBOR Tag 44252**).
 
