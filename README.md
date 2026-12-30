@@ -708,6 +708,34 @@ coordinate, including any prefix conversion. An indeterminate D-SI unit
 comparison is an error. The default expansion factor is 2. A factor alone
 does not determine a coverage probability or distribution.
 
+#### Uncertainty budgets and central coverage
+
+```ts
+const inputs = DCCGum.fromCorrelations([1, 2], [[1, 0], [0, 1]]);
+const budget = inputs.budgetForProbability([1, -1], [10, 20], '0.95');
+// budget.coverage.effectiveDegreesOfFreedom ≈ 27.7778, tableDegreesOfFreedom = 27
+// budget.result.coverageFactor ≈ 2.05183
+const correlated = model.budget([2, 12], '2');
+```
+
+For a single output, each row reports its sensitivity, standard uncertainty,
+signed contribution and diagonal variance. Each nonzero covariance appears
+once with zero-based indices, correlation and the complete signed cross term.
+Allocation splits each pair equally. An allocated fraction can be negative
+or exceed one. It is absent when the total variance is zero.
+
+For [JCGM 100, G.6.4](https://www.bipm.org/documents/20126/2071204/JCGM_100_2008_E.pdf)
+supply independent contributions and one degree of freedom per input
+(1 to 10²⁸, `'INF'` for a known variance). The exact Welch–Satterthwaite
+ratio is truncated only for selecting the Student-t factor. With all active
+variances known the normal limit allows correlations. Zero output variance
+and finite-degree estimates with active cross terms require the fixed-factor
+API instead. The caller must assess the distributional assumptions.
+
+`DCCGum.studentFactor(probability, degreesOfFreedom)` accepts central probabilities
+from 10⁻¹² through 1 − 10⁻¹². The factor rounds to 16 fractional places.
+Use up to 28 decimal places for probabilities and input degrees.
+
 For calibration curves, `evaluateCorrelated(live, correlations, k)` expects one row
 and column per point correction in increasing indication order, followed by
 the live reading. The knot positions are fixed. Within the selected segment

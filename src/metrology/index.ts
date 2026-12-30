@@ -24,6 +24,7 @@ export {
 export { DCCDecisionRule, type DCCDecisionMode } from './decisionRule.js';
 export * from './jointConformity.js';
 export { DCCGum, type DCCGumCorrelations, type DCCGumOutputs, type DCCGumResult } from './gum.js';
+export type { DCCGumContribution, DCCGumPair, DCCGumCoverage, DCCGumBudget } from './budget.js';
 export * from './quantities.js';
 export * from './cborJson.js';
 export type { DCCGumIntervalComparison, DCCGumValidationOptions, DCCGumValidationResult } from './gumValidation.js';

@@ -16,6 +16,8 @@
  */
 
 import { checkDimension } from './limits.js';
+import { budget, type DCCGumBudget } from './budget.js';
+import { studentFactor } from './student.js';
 import {
     compareDecimal, decimal, exponentOf, integer, isNegative, mantissaOf, scaleOf,
     type DecimalNumber,
@@ -127,6 +129,25 @@ export class DCCGum {
     /** Snapshot of the input covariance used for propagation, in input order. */
     get inputCovariance(): readonly (readonly DecimalNumber[])[] {
         return this.matrix.map(column => column.slice());
+    }
+
+    /** Central Student-t factor for finite degrees or the normal limit ('INF'). */
+    static readonly studentFactor = studentFactor;
+
+    /** Attribute diagonal and signed covariance terms at a specified coverage factor. */
+    budget(sensitivities: readonly DecimalInput[], coverageFactor: DecimalInput = 2): DCCGumBudget {
+        checkDimension(sensitivities.length);
+        const c = decimals(sensitivities);
+        return budget(this.matrix, c, k => this.propagate(c, k), x => root(x, one), coverageFactor);
+    }
+
+    /** Estimate a two-sided expansion under JCGM 100 G.6.4. Use 'INF' for known variances. */
+    budgetForProbability(sensitivities: readonly DecimalInput[], degreesOfFreedom: readonly DecimalInput[],
+                         probability: DecimalInput = '0.95'): DCCGumBudget {
+        checkDimension(sensitivities.length);
+        checkDimension(degreesOfFreedom.length);
+        const c = decimals(sensitivities);
+        return budget(this.matrix, c, k => this.propagate(c, k), x => root(x, one), one, degreesOfFreedom, probability);
     }
 
     /** Propagate one row of signed sensitivity coefficients. */
