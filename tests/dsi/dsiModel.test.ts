@@ -46,6 +46,15 @@ import {
     DSIQuantity,
     DSIQuantityKindPid,
     DSIReal,
+    decodeDccReading,
+    encodeDccReading,
+    isDSINegativeZero,
+    formatDSIDecimal,
+    absDecimal,
+    multiplyDecimal,
+    multiplyPreservingScale,
+    parseDSIDecimal,
+    encodeDSIRealToMcbor,
     DSIRealInterval,
     DSIRealIntervalXmlList,
     DSIRealList,
@@ -69,6 +78,42 @@ import {
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const minimalXml = readFileSync(resolve(root, 'tests', 'assets', 'minimal_v3.4.0.xml'), 'utf8');
+
+describe('D-SI negative zero', () => {
+    it('retains the sign and every shared decimal scale without altering tag 44252', () => {
+        for (let scale = 0; scale <= 28; scale++) {
+            const token = scale === 0 ? '-0' : '-0.' + '0'.repeat(scale);
+            const real = new DSIReal({ value: token, unit: '\\volt' });
+            const bytes = encodeDccReading(real);
+            const copy = decodeDccReading(bytes);
+            expect(isDSINegativeZero(real.value)).toBe(true);
+            expect(formatDSIDecimal(copy.value)).toBe(token);
+            expect(formatDSIDecimal(absDecimal(real.value))).toBe(token.slice(1));
+            expect(encodeDccReading(copy)).toEqual(bytes);
+            expect(encodeDccReading(new DSIReal({ value: token.slice(1), unit: '\\volt' }))).not.toEqual(bytes);
+            expect(() => encodeDSIRealToMcbor(real)).toThrow();
+        }
+        expect(formatDSIDecimal(new DSIReal({ value: -0, unit: '\\volt' }).value)).toBe('-0');
+    });
+
+    it('retains the sign and scale through unit factors', () => {
+        const zero = parseDSIDecimal('-0.00');
+        expect(formatDSIDecimal(parseDSIDecimal('-0e2'))).toBe('-0');
+        expect(formatDSIDecimal(multiplyDecimal(zero, parseDSIDecimal('3.6')))).toBe('-0.000');
+        expect(formatDSIDecimal(multiplyPreservingScale(zero, parseDSIDecimal('3.6')))).toBe('-0.00');
+        expect(formatDSIDecimal(multiplyDecimal(zero, parseDSIDecimal('-1')))).toBe('0.00');
+    });
+
+    it('rejects alternate encodings and values outside the signed-zero profile', () => {
+        const bytes = encodeDccReading(new DSIReal({ value: '-0.00', unit: '\\volt' }));
+        for (const token of ['+0.00', '-0.01', '-00.0', ' -0.0', '-0e00']) {
+            const bad = bytes.slice();
+            bad.set(new TextEncoder().encode(token), bytes.length - 5);
+            expect(() => decodeDccReading(bad)).toThrow();
+        }
+        expect(() => encodeDccReading(new DSIReal({ value: '-0.' + '0'.repeat(29), unit: '\\volt' }))).toThrow();
+    });
+});
 
 describe('PTB D-SI v2.3.0 domain model (src/dsi/)', () => {
     it('writes shared real-list metadata once and preserves row overrides', () => {

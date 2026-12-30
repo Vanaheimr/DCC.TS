@@ -388,6 +388,13 @@ instructions are unsupported.
 
 ### 4. Lossless `mCBOR-DCC (v1)`, `COSE_Sign` (Tag `98`), and XMLDSig Preservation
 
+For a standalone `DSIReal`, use `encodeDccReading` and `decodeDccReading`.
+These functions preserve negative zero at scales 0–28 using a D-SI map with
+a text value such as `"-0.00"`. The tag-only `encodeDSIRealToMcbor` rejects
+this case. Use `isDSINegativeZero(real.value)` to inspect the sign and
+`formatDSIDecimal(real.value)` to recover the signed decimal text. Pass a
+string to preserve fractional zeros in both Node.js and the browser.
+
 [`@vanaheimr/cose`](https://github.com/Vanaheimr/COSE.TS) handles COSE headers, envelopes and `Sig_structure` for certificates and detached audit proofs. DCC keeps its [59 signature profiles](https://github.com/Vanaheimr/DCC.TS/blob/master/docs/cose.md), asynchronous key providers and trust policies. Browser builds must resolve both direct dependencies and the transitive `@noble/*` imports of COSE.TS.
 
 With `certificateDer`, DCC signs the entire X.509 chain by default. Choose `certificateBinding: 'x5t'` to bind just the DER leaf by SHA-256. Set `requireProtectedCertificate: true` to require a certificate for every signer. Older unprotected chains now require explicit opt-in. See [X.509 binding and migration](https://github.com/Vanaheimr/DCC.TS/blob/master/docs/cose.md#x509-signer-binding).

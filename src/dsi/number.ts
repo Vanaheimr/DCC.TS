@@ -41,6 +41,16 @@ import { DCCMetrologyError, DSIError } from '../errors.js';
  */
 export type DecimalInput = DecimalNumber | string | bigint | number;
 
+/** The sign of a D-SI zero is metadata. Numeric comparison still treats both zeros as equal. */
+export function isDSINegativeZero(value: DecimalNumber): boolean {
+    return 'negativeZero' in value && value.negativeZero === true && isZero(value);
+}
+
+function signedZero(value: DecimalNumber, negative: boolean): DecimalNumber {
+    if (!negative || !isZero(value)) return value;
+    return Object.freeze({ ...value, negativeZero: true });
+}
+
 /**
  * A D-SI coverage probability (`[0, 1]` without scientific notation, or `'NaN'`).
  */
@@ -97,7 +107,7 @@ export function toDecimalNumber(input: DecimalInput): DecimalNumber {
                 `Non-integer JavaScript number (${String(input)}) is rejected to preserve exact metrological precision; pass a decimal string (e.g. "${String(input)}") or DecimalNumber instead.`,
             );
         }
-        return integer(input);
+        return signedZero(integer(input), Object.is(input, -0));
     }
     return parseDSIDecimal(input);
 }
@@ -123,7 +133,7 @@ export function parseDSIDecimal(text: string): DecimalNumber {
     }
 
     try {
-        return parseDecimal(normalized);
+        return signedZero(parseDecimal(normalized), normalized.startsWith('-'));
     } catch (err) {
         throw new DSIError('ERR_DSI_NUMBER_SYNTAX', `'${text}' is not a valid D-SI decimal value.`, { cause: err });
     }
@@ -149,6 +159,7 @@ export function tryParseDSIDecimal(text: string | undefined): DecimalNumber | un
  * preserving both trailing zeros (`800.00`) and non-negative decimal fraction exponents (`5e2`).
  */
 export function formatDSIDecimal(value: DecimalNumber): string {
+    if (isDSINegativeZero(value)) return formatPositionalDecimal(value);
     if (value.kind === 'decimal' && value.exponent >= 0) {
         return `${value.mantissa.toString()}e${String(value.exponent)}`;
     }
@@ -159,7 +170,8 @@ export function formatDSIDecimal(value: DecimalNumber): string {
  * Formats a {@link DecimalNumber} strictly in positional (non-scientific) notation.
  */
 export function formatPositionalDecimal(value: DecimalNumber): string {
-    return formatDecimal(value);
+    if (!isDSINegativeZero(value)) return formatDecimal(value);
+    return exponentOf(value) >= 0 ? '-0' : '-' + formatDecimal(value);
 }
 
 /**
@@ -339,7 +351,7 @@ export function scaleDecimalByPowerOfTen(value: DecimalNumber, power: number): D
         return value;
     }
     const nextExp = exponentOf(value) + power;
-    return makeCanonicalDecimal(mantissaOf(value), nextExp);
+    return signedZero(makeCanonicalDecimal(mantissaOf(value), nextExp), isDSINegativeZero(value));
 }
 
 /**
@@ -347,10 +359,12 @@ export function scaleDecimalByPowerOfTen(value: DecimalNumber, power: number): D
  */
 export function multiplyDecimal(left: DecimalNumber, right: DecimalNumber): DecimalNumber {
     const m = mantissaOf(left) * mantissaOf(right);
-    if (left.kind === 'int' && right.kind === 'int') {
-        return integer(m);
-    }
-    return makeCanonicalDecimal(m, exponentOf(left) + exponentOf(right));
+    return signedProduct(m, exponentOf(left) + exponentOf(right), left, right);
+}
+
+function signedProduct(m: bigint, exponent: number, left: DecimalNumber, right: DecimalNumber): DecimalNumber {
+    const negative = (isNegative(left) || isDSINegativeZero(left)) !== (isNegative(right) || isDSINegativeZero(right));
+    return signedZero(makeCanonicalDecimal(m, exponent), negative);
 }
 
 /**
@@ -370,7 +384,7 @@ export function multiplyPreservingScale(value: DecimalNumber, factorValue: Decim
         rawExp += 1;
     }
 
-    return makeCanonicalDecimal(m, rawExp);
+    return signedProduct(m, m === 0n ? minExp : rawExp, value, factorValue);
 }
 
 /**
@@ -394,7 +408,7 @@ export function subtractDecimal(left: DecimalNumber, right: DecimalNumber): Deci
  */
 export function absDecimal(value: DecimalNumber): DecimalNumber {
     const m = mantissaOf(value);
-    if (m >= 0n) {
+    if (m >= 0n && !isDSINegativeZero(value)) {
         return value;
     }
     return value.kind === 'int' ? integer(-m) : decimal(-m, value.exponent);

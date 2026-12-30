@@ -45,6 +45,7 @@ import {
     DECIMAL_ZERO,
     absDecimal,
     formatDSIDecimal,
+    isDSINegativeZero,
     isValidXsdDateTime,
     multiplyDecimal,
     scaleDecimalByPowerOfTen,
@@ -265,6 +266,16 @@ export class DSIReal {
         readonly allowStandardUncertaintyFallback?: boolean | undefined;
         readonly registry?:                         UnitRegistry | undefined;
     }): MetrologicalValue | undefined {
+        if (isDSINegativeZero(this.value)) return undefined;
+        const projected = this.project(options);
+        if (projected?.uncertainty && isDSINegativeZero(projected.uncertainty.magnitude)) return undefined;
+        return projected;
+    }
+
+    private project(options?: {
+        readonly allowStandardUncertaintyFallback?: boolean | undefined;
+        readonly registry?: UnitRegistry | undefined;
+    }): MetrologicalValue | undefined {
         let mu = undefined;
         if (this.uncertainty !== undefined) {
             mu = this.uncertainty.tryToMetrologicalUncertainty(options?.allowStandardUncertaintyFallback ?? false);
@@ -312,7 +323,7 @@ export class DSIReal {
             return false;
         }
 
-        const certMv = this.tryToMetrologicalValue({ allowStandardUncertaintyFallback: true });
+        const certMv = this.project({ allowStandardUncertaintyFallback: true });
         if (certMv === undefined) {
             return false;
         }

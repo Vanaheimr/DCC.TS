@@ -35,6 +35,8 @@ import { checkInput, decodeBounded, type DCCMcborLimits } from './limits.js';
 export type { DCCMcborLimits } from './limits.js';
 import { DigitalCalibrationCertificate, type DCCParseOptions } from '../dcc/certificate.js';
 import { formatDSIDecimal } from '../dsi/number.js';
+import type { DSIReal } from '../dsi/real.js';
+import { decodeDSIReal, encodeDSIReal } from './dsi.js';
 import { DCCError, DCCMcborError, DCCXmlError } from '../errors.js';
 import {
     decodeDCCAdministrativeData,
@@ -82,6 +84,23 @@ export const SELF_DESCRIBED_CBOR_TAG = 55799;
 
 /** RFC 9052 `COSE_Sign` CBOR Tag (`0xd862`). */
 export const COSE_SIGN_TAG = signTag;
+
+/** Encode a single lossless mCBOR-DCC reading as Tag 44252 or DsiRealMap. */
+export function encodeDccReading(real: DSIReal): Uint8Array {
+    const bytes = encode(encodeDSIReal(real), { floats: 'shortest', mapKeys: 'sorted' });
+    checkInput(bytes);
+    return bytes;
+}
+
+/** Decode one canonical mCBOR-DCC reading, including negative zero. */
+export function decodeDccReading(bytes: Uint8Array, limits?: DCCMcborLimits): DSIReal {
+    const real = decodeDSIReal(decodeBounded(bytes, limits));
+    const canonical = encodeDccReading(real);
+    if (bytes.length !== canonical.length || !bytes.every((b, i) => b === canonical[i])) {
+        throw invalidMcbor('Noncanonical mCBOR-DCC reading.');
+    }
+    return real;
+}
 
 
 /**

@@ -31,6 +31,7 @@ import type {
     DSIDegreesOfFreedom,
     DSIProbability,
 } from '../dsi/number.js';
+import { formatPositionalDecimal, isDSINegativeZero, parseDSIDecimal } from '../dsi/number.js';
 import { DCCMcborError } from '../errors.js';
 import {
     XML_NAMESPACE_URI,
@@ -249,6 +250,11 @@ export function readRefAttrs(map: ReadonlyMap<string, CborValue>, what: string):
 // ---------------------------------------------------------------------------
 
 export function encodeDsiDecimal(num: DecimalNumber): CborValue {
+    if (isDSINegativeZero(num)) {
+        const token = formatPositionalDecimal(num);
+        if (token.length > 31) throw invalidMcbor('Negative zero exceeds 28 fractional digits.');
+        return cbor.text(token);
+    }
     if (num.kind === 'int') {
         return cbor.int(num.value);
     }
@@ -259,6 +265,10 @@ export function encodeDsiDecimal(num: DecimalNumber): CborValue {
 }
 
 export function decodeDsiDecimal(item: CborValue, what: string): DecimalNumber {
+    if (item.type === 'text') {
+        if (!/^-0(?:\.0{1,28})?$/.test(item.value)) throw invalidMcbor('Invalid negative zero in ' + what);
+        return parseDSIDecimal(item.value);
+    }
     if (item.type === 'int') {
         return integer(item.value);
     }

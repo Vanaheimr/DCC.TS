@@ -25,6 +25,7 @@ export {
     formatDSIDof,
     formatDSIProbability,
     formatPositionalDecimal,
+    isDSINegativeZero,
     isValidXsdDateTime,
     joinXmlList,
     multiplyDecimal,
