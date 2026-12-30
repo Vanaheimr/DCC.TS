@@ -135,3 +135,4 @@ catches up on its own.
 | 0.4.0 | Schematron validation, GUM & Monte Carlo, conformity decisions, audit reports, packages, policies & `dcc-audit` CLI, COSE signatures via `@vanaheimr/cose`, ESM only | 2026-12-22 | **npm, 2026-12-22** (75 files, 2.66 MB unpacked, shasum `395707de23e6fdd182057168903edc5c77629544`) |
 | 0.5.0 | X.509 certificates bound to the COSE signature (`x5chain` or `x5t`), `@vanaheimr/cose` 0.20.0, Noble updates | 2026-12-22 | **npm, 2026-12-22** (75 files, 2.65 MB unpacked, shasum `8dca8deca9dbce72dac927957f0cb9f2fd609b20`) |
 | 0.6.0 | Lossless round trips for deprecated D-SI uncertainties and regions, strict document verdict (`accepted`), limits for XML trees and nested COSE, `@vanaheimr/cose` 0.21.0 | 2026-12-30 | **npm, 2026-12-30** (75 files, 2.68 MB unpacked, shasum `78a4a45e02ad0df772c7368c619adff2f3d22410`) |
+| 0.7.0 | GUM uncertainty budgets, Student-t coverage factors and signed zero in D-SI XML and mCBOR-DCC | 2026-12-30 | pending |

@@ -9,6 +9,26 @@ Until 1.0.0 the public API may change in minor releases.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-30
+
+### Added
+
+- `DCCGum.budget()` reports individual variance contributions and signed
+  covariance terms. `budgetForProbability()` computes effective degrees of
+  freedom and a coverage factor for a specified central probability.
+  `DCCGum.studentFactor()` also exposes the Student-t factor directly.
+- `encodeDccReading()` and `decodeDccReading()` exchange standalone D-SI
+  readings as tag 44252 or a real map. `isDSINegativeZero()` exposes the sign
+  of a zero reading.
+
+### Fixed
+
+- Preserve negative zero and its decimal scale in XML and mCBOR-DCC in
+  Node.js and browsers, including complex lists and hybrid quantities.
+  The binary real map carries signed zero as text at scales 0–28.
+  Update older readers before exchanging these values. The tag-only
+  encoder rejects negative zero because tag 44252 cannot retain its sign.
+
 ## [0.6.0] - 2026-12-29
 
 Certificates that use deprecated D-SI elements now survive the round trip through
@@ -219,7 +239,8 @@ certificates and COSE signatures keep their format.
 - **Dual Neutral Build & Verification Suite:**
   - Dual ESM (`dist/index.js`) + CommonJS (`dist/index.cjs`) + TypeScript declarations (`dist/index.d.ts`) running identically in Node.js `>= 22.18` and Browsers (verified inside a zero-Node-global V8 VM sandbox and `fast-check` property-based test suite).
 
-[Unreleased]: https://github.com/Vanaheimr/DCC.TS/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/Vanaheimr/DCC.TS/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Vanaheimr/DCC.TS/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Vanaheimr/DCC.TS/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Vanaheimr/DCC.TS/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Vanaheimr/DCC.TS/compare/v0.3.0...v0.4.0

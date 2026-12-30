@@ -118,7 +118,7 @@ export async function buildDcChargerCalibrationShowcase(): Promise<DcChargerCali
             dccSoftware: [
                 new DCCSoftware({
                     name:    '@vanaheimr/dcc',
-                    release: '0.6.0',
+                    release: '0.7.0',
                     type:    'library',
                 }),
             ],
