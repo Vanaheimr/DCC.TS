@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/Vanaheimr/DCC.TS/actions/workflows/ci.yml/badge.svg)](https://github.com/Vanaheimr/DCC.TS/actions/workflows/ci.yml)
 [![Nightly](https://github.com/Vanaheimr/DCC.TS/actions/workflows/nightly.yml/badge.svg)](https://github.com/Vanaheimr/DCC.TS/actions/workflows/nightly.yml)
+[![Conformance CI](https://img.shields.io/github/actions/workflow/status/Vanaheimr/DCCConformanceTests/ci.yml?branch=master&label=Conformance%20CI)](https://github.com/Vanaheimr/DCCConformanceTests/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@vanaheimr/dcc.svg)](https://www.npmjs.com/package/@vanaheimr/dcc)
 
 Pure TypeScript implementation of the **PTB Digital Calibration Certificate (DCC v3.4.0)** and **Digital System of Units (D-SI v2.3.0)** standards — supporting both standard **DCC-XML (W3C XMLDSig)** and **100% lossless deterministic binary `mCBOR-DCC (v1)` (RFC 9052 `COSE_Sign` CBOR Tag `98`)** tightly integrated with [`@vanaheimr/metrological-cbor`](https://github.com/Vanaheimr/MetrologicalCBOR.TS) (**IANA CBOR Tag 44252**).
