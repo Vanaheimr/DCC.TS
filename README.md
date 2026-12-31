@@ -1,6 +1,6 @@
 # Digital Calibration Certificates for TypeScript
 
-[![CI](https://github.com/Vanaheimr/DCC.TS/actions/workflows/ci.yml/badge.svg)](https://github.com/Vanaheimr/DCC.TS/actions/workflows/ci.yml)
+[![CI](https://github.com/Vanaheimr/DCC.TS/actions/workflows/ci.yml/badge.svg?branch=master&event=push)](https://github.com/Vanaheimr/DCC.TS/actions/workflows/ci.yml)
 [![Nightly](https://github.com/Vanaheimr/DCC.TS/actions/workflows/nightly.yml/badge.svg)](https://github.com/Vanaheimr/DCC.TS/actions/workflows/nightly.yml)
 [![Conformance CI](https://img.shields.io/github/actions/workflow/status/Vanaheimr/DCCConformanceTests/ci.yml?branch=master&label=Conformance%20CI)](https://github.com/Vanaheimr/DCCConformanceTests/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@vanaheimr/dcc.svg)](https://www.npmjs.com/package/@vanaheimr/dcc)
