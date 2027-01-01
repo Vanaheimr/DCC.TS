@@ -1113,6 +1113,6 @@ Contributions follow [`CONTRIBUTING.md`](https://github.com/Vanaheimr/DCC.TS/blo
 
 ## License
 
-- **Library source code & Schematron profile (`schemas/v3.4.0/dcc-3.4.0-rc.4.sch`):** Licensed under the **Apache License 2.0 (`Apache-2.0`)** — Copyright (c) 2026 GraphDefined GmbH. See [`LICENSE`](https://github.com/Vanaheimr/DCC.TS/blob/master/LICENSE) and [`NOTICE`](https://github.com/Vanaheimr/DCC.TS/blob/master/NOTICE).
+- **Library source code & Schematron profile (`schemas/v3.4.0/dcc-3.4.0-rc.4.sch`):** Licensed under the **Apache License 2.0 (`Apache-2.0`)** — Copyright (c) 2027 GraphDefined GmbH. See [`LICENSE`](https://github.com/Vanaheimr/DCC.TS/blob/master/LICENSE) and [`NOTICE`](https://github.com/Vanaheimr/DCC.TS/blob/master/NOTICE).
 - **Bundled PTB & W3C XML Schemas (`schemas/v3.4.0/`):** `dcc.xsd` (Copyright (c) 2019–2026 Physikalisch-Technische Bundesanstalt) and `SI_Format.xsd` (Copyright (c) 2018–2026 Physikalisch-Technische Bundesanstalt) are distributed under the **GNU Lesser General Public License v3.0 (`LGPL-3.0`)**; see [`schemas/v3.4.0/COPYING.LESSER`](https://github.com/Vanaheimr/DCC.TS/blob/master/schemas/v3.4.0/COPYING.LESSER). `xmldsig-core-schema.xsd` is distributed under the W3C Software and Document Notice and License.
 - **Optional `@vanaheimr/dcc/crypto` entry point:** Bundles `@noble/curves`, `@noble/hashes`, and `@noble/post-quantum` (Copyright (c) Paul Miller) under the **MIT License (`MIT`)**, as documented in [`NOTICE`](https://github.com/Vanaheimr/DCC.TS/blob/master/NOTICE).

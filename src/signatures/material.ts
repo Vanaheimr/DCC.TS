@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 GraphDefined GmbH <achim.friedland@graphdefined.com>
+ * Copyright (c) 2027 GraphDefined GmbH <achim.friedland@graphdefined.com>
  * This file is part of Digital Calibration Certificate (DCC) <https://github.com/Vanaheimr/DCC.TS>
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
