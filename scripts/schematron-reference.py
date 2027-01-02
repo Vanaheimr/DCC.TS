@@ -1,4 +1,4 @@
-# Copyright (c) 2027 GraphDefined GmbH
+# Copyright (c) 2026-2027 GraphDefined GmbH
 # SPDX-License-Identifier: Apache-2.0
 """Refresh the offline SVRL corpus using the sibling DCCConformanceTests environment."""
 import gzip
